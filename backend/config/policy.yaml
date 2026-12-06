@@ -1,0 +1,9 @@
+# Scope-enforcement patterns (arch §10.2). Versioned; read by app/scope/guards.py and validators.py.
+# Phase 0: empty skeleton. The catalogue is written in Phase 5 (impl §9.1).
+version: 1
+input_guards:
+  advice: []
+  comparison: []
+  returns: []
+  account_specific: []
+output_banned: []

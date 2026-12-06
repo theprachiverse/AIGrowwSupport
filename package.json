@@ -1,0 +1,15 @@
+{
+  "name": "groww-support-corpus",
+  "private": true,
+  "type": "module",
+  "description": "Polite, robots-aware corpus collector for the Groww support knowledge base",
+  "scripts": {
+    "collect:groww": "node scripts/collect/groww.mjs",
+    "stats": "node scripts/collect/stats.mjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "playwright-core": "^1.65.2",
+    "unpdf": "^2.2.3"
+  }
+}

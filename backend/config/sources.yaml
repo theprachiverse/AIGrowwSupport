@@ -1,0 +1,12 @@
+# Source allowlist: the single source of truth for citable URLs (arch §9.1, research §8).
+# Phase 0: skeleton only. Entries come from the Milestone 1 corpus once Docs/inventory.md is filled in,
+# and the loader and `is_allowed()` arrive in Phase 3.
+#
+# One entry per citable document (never a portal or home page), with:
+#   id, url, title, publisher (AMC|AMFI|SEBI|GROWW), kind (corpus|educational), scheme?,
+#   format, refresh_mode (auto|manual), volatility (stable|volatile|mixed),
+#   m1_status (confirmed|to_confirm), verified {status, date}
+allowed_domains: [hdfcfund.com, amfiindia.com, sebi.gov.in, groww.in]
+
+schemes: []   # canonical AMFI names, scheme codes and aliases (research §2.1, §8)
+sources: []

@@ -1,0 +1,10 @@
+[project]
+name = "groww-support-bot"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastembed>=0.9.1",
+    "msvc-runtime>=14.51.36231",
+    "rank-bm25>=0.2.2",
+    "scikit-learn>=1.9.1",
+]

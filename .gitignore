@@ -1,0 +1,39 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+
+# --- Node ---
+node_modules/
+.next/
+
+# --- Secrets and local config (only .env.example is tracked) ---
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# --- Raw review exports contain PII until redacted (impl §4, research §4) ---
+data/incoming/*
+!data/incoming/.gitkeep
+
+# --- Earlier corpus-collection work: ~110 MB, includes tier-3 third-party text ---
+data/corpus/
+data/index/
+
+# --- Logs and eval artifacts (LLM request captures hold prompts) ---
+logs/
+*.log
+*.err
+eval_artifacts/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

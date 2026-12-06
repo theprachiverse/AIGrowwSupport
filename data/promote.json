@@ -1,0 +1,14 @@
+﻿{
+  "promote": [
+    {
+      "url": "https://groww.in/blog/mutual-funds-things-you-should-know-as-a-beginner",
+      "kind": "beginner_guide",
+      "reason": "User-approved: first-party beginner guide covering MF types, plans and taxation; fills concept-question gaps. Exact URL only, not the blog."
+    },
+    {
+      "url": "https://groww.in/blog/open-demat-account-on-groww",
+      "kind": "how_to_guide",
+      "reason": "User-approved 2026-12-06: Groww's own step-by-step account-opening guide; no help-center article answers 'how do I open a Groww account'. Exact URL only, not the blog."
+    }
+  ]
+}

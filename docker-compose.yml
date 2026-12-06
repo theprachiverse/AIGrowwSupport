@@ -1,0 +1,39 @@
+# Local development stack (impl §4). The frontend joins in Phase 10.
+# Run from the repo root: docker compose up --build
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_USER: groww, POSTGRES_PASSWORD: groww, POSTGRES_DB: groww }
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U groww -d groww"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside the compose network the database host is `db`, not localhost.
+      DATABASE_URL: postgresql+psycopg://groww:groww@db:5432/groww
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8000:8000"]
+
+  worker:
+    build: ./backend
+    command: python -m app.worker
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://groww:groww@db:5432/groww
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes: { pgdata: {} }

@@ -1,0 +1,66 @@
+[project]
+name = "groww-feedback"
+version = "0.1.0"
+description = "Groww multi-agent support and product feedback system (backend, worker, evals)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic>=2",
+  "pydantic-settings",
+  "sqlalchemy>=2",
+  "psycopg[binary]",
+  "alembic",
+  "pgvector",
+  "anthropic",
+  "mcp",
+  "fastembed",
+  "numpy",
+  "scikit-learn",
+  "pandas",
+  "httpx",
+  "selectolax",
+  "pypdf",
+  "apscheduler<4",
+  "structlog",
+  "pysbd",
+  "pyyaml",
+  "google-auth",
+  "python-multipart",
+  "google-play-scraper>=1.2.7",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "mypy", "ruff", "hypothesis", "types-pyyaml"]
+
+[tool.uv]
+package = false          # an application, not an installable library
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "live: calls the real Claude API (costs tokens); run with -m live",
+  "eval: runs over the assembled system (see Docs/eval.md)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+"app/scripts/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+ignore_missing_imports = true
