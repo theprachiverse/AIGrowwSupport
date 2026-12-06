@@ -48,6 +48,8 @@ Rough progress by phase count: **about 14% complete, about 30% if prototype work
 
 ## Next steps (in order)
 
+The full queue, with approvals and blockers, is in **`Docs/backlog.md`**. The short version:
+
 1. Mine about 200 real questions from help-article titles, FAQ headings and review themes, and extend the eval set.
 2. Corpus pass: dedupe by content hash and run the Phase 1 redactor over the whole corpus.
 3. Phase 2 (database), then port retrieval into `backend/app/retrieval` (Phase 3).
