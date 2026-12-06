@@ -2,7 +2,7 @@
 
 > **Written:** 2026-12-07 · **Companion to:** `Docs/status.md` (what is done) · Nothing below has been started unless it says so.
 > **Rule for every item:** respect `robots.txt`, never use `/v1/api/*`, never evade a 403/530, tag every document with a tier, redact PII, and never let tier 3 or synthetic text be cited.
-> **Approval column:** `needs OK` = ask the owner before doing it. `go` = already approved or inside an approved task.
+> **Approval column:** `go` = already approved or inside an approved task. `approved 2026-12-07` = the owner approved it in a later message. `n/a` = the plan is to skip it, so no approval is needed.
 
 ## A. Groww data that exists online and is not collected yet
 
@@ -13,15 +13,15 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 | `product-sitemap.xml` | 14 | Product pages (MTF, etc.) | **High**: first-party product explanations | Crawl, tier 2 | go |
 | `mf-collection1.xml` | 129 | MF hubs: AMC list, categories, collections | **Medium**: category and AMC explanations; our MF crawl used `mf-sitemap.xml` only | Crawl, dedupe against `groww-mf`, tier 2 | go |
 | `nfo-sitemap.xml` | 17 | New fund offers | Medium (current NFOs only, dated) | Crawl, tier 2, mark as time-sensitive | go |
-| `indices-sitemap.xml` | 41 | Index pages (Nifty etc.) | Low–medium (concept text, mostly live data) | Crawl hubs only | needs OK |
-| `trade-api-sitemap.xml` | 4 | Developer API docs | Low (not retail customer support) | Skip unless asked | needs OK |
-| `ipo-sitemap.xml` | 1,276 | `/ipo`, `/ipo/closed` hubs plus one page per IPO | Medium for the hubs; per-IPO pages are dated facts | Crawl the 2–3 hub pages plus a recent-IPO sample | needs OK |
-| `etfs-sitemap.xml` | 373 | One page per ETF | Low–medium (instrument data) | Sample only | needs OK |
-| `pms-sitemap.xml` | 556 | PMS strategies | Low | Skip | needs OK |
-| `futures-sitemap.xml` | 188 | Per-contract pages | Low | Skip | needs OK |
-| `stocks-sitemap.xml` | 4,585 | One page per stock | **Low**: live prices and company data, no FAQ value, goes stale fast | Skip | needs OK |
-| `us-stocks-sitemap.xml` | 3,895 | One page per US stock | Low | Skip | needs OK |
-| `bonds-sitemap.xml` | 7,384 | One page per bond | Low | Skip | needs OK |
+| `indices-sitemap.xml` | 41 | Index pages (Nifty etc.) | Low–medium (concept text, mostly live data) | Crawl hubs only | **approved 2026-12-07** |
+| `trade-api-sitemap.xml` | 4 | Developer API docs | Low (not retail customer support) | Skip unless asked | n/a: skipped by design (say so if you want it crawled) |
+| `ipo-sitemap.xml` | 1,276 | `/ipo`, `/ipo/closed` hubs plus one page per IPO | Medium for the hubs; per-IPO pages are dated facts | Crawl the 2–3 hub pages plus a recent-IPO sample | **approved 2026-12-07** |
+| `etfs-sitemap.xml` | 373 | One page per ETF | Low–medium (instrument data) | Sample only | **approved 2026-12-07** |
+| `pms-sitemap.xml` | 556 | PMS strategies | Low | Skip | n/a: skipped by design (say so if you want it crawled) |
+| `futures-sitemap.xml` | 188 | Per-contract pages | Low | Skip | n/a: skipped by design (say so if you want it crawled) |
+| `stocks-sitemap.xml` | 4,585 | One page per stock | **Low**: live prices and company data, no FAQ value, goes stale fast | Skip | n/a: skipped by design (say so if you want it crawled) |
+| `us-stocks-sitemap.xml` | 3,895 | One page per US stock | Low | Skip | n/a: skipped by design (say so if you want it crawled) |
+| `bonds-sitemap.xml` | 7,384 | One page per bond | Low | Skip | n/a: skipped by design (say so if you want it crawled) |
 | `*-charts`, `*-financial`, `*-share-holding`, `*-peer-comparison`, `*-sectors`, `commodity-*` | n/a | Market-data pages | None for FAQ | Skip | n/a |
 
 **Recommendation:** do `product`, `mf-collection1` and `nfo` first (about 160 pages). The big per-instrument sitemaps (stocks, bonds, US stocks) could add tens of MB, but it is mostly dated price and company data. It would hit the 100 MB number without improving answers and would dilute retrieval, so I would not add them.
@@ -36,14 +36,14 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 | B1 | Section A `go` items (`product`, `mf-collection1`, `nfo`) | Small but relevant | go |
 | B2 | Read `robots.txt`, then crawl more AMC sites: Nippon, Mirae, Axis, DSP, Motilal Oswal (Axis has AI-bot rules: verify first) | Real official data, a few MB each; most likely way past 100 MB | go |
 | B3 | Check SEBI investor and AMFI sections not yet covered | Tier 1, citable | go |
-| B4 | Franklin and ICICI via headless Edge (`playwright-core`) | Both are JS shells; per-site work, low payoff | needs OK |
-| B5 | Synthetic Q&A from tier 1–2 text, tagged tier 3 and kept in its own file | Quick size, never citable | needs OK |
+| B4 | Franklin and ICICI via headless Edge (`playwright-core`) | Both are JS shells; per-site work, low payoff | **approved 2026-12-07** |
+| B5 | Synthetic Q&A from tier 1–2 text, tagged tier 3 and kept in its own file | Quick size, never citable | **approved 2026-12-07** |
 
 ## C. Reviews
 
 | # | Step | Approval |
 |---|---|---|
-| C1 | **App Store reviews:** add `--store ios` to `collect_reviews.py` using Apple's public RSS feed (app ID 1404871703, India). Capped at the latest 500 reviews (about 3 months, about 40 a week); a separate CSV with a `store` column; same PII, Hindi, Hinglish and emoji rules. Record in the docs as an extension to the Play-Store-only scope. | **needs OK** |
+| C1 | **App Store reviews:** add `--store ios` to `collect_reviews.py` using Apple's public RSS feed (app ID 1404871703, India). Capped at the latest 500 reviews (about 3 months, about 40 a week); a separate CSV with a `store` column; same PII, Hindi, Hinglish and emoji rules. Record in the docs as an extension to the Play-Store-only scope. | **approved 2026-12-07** |
 | C2 | Copy one chosen week to `data/seed/reviews.csv` (redacted seed) | go |
 | C3 | Weekly-loop prototype on the reviews: keep `bge-small`; add extractive and keyword steps because clustering of short reviews is weak (silhouette about 0.05) | go |
 
@@ -72,7 +72,7 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 
 1. The 5 HDFC scheme URLs, and which sources were in Milestone 1.
 2. The Google Docs and Gmail MCP servers' tool names and argument schemas.
-3. A yes or no on each `needs OK` row above (App Store reviews first).
+3. ~~A yes or no on each `needs OK` row~~: **done 2026-12-07**, all were approved (see the Approval columns).
 4. Optionally the answer to "How can I change my SIP date or amount?" pasted from the app.
 5. A GitHub remote, if you want the repository pushed.
 6. Whether a git identity should replace the placeholder author on the first commit.
