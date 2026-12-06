@@ -48,6 +48,8 @@ Rough progress by phase count: **about 14% complete, about 30% if prototype work
 
 ## Next steps (in order)
 
+**Next run starts with D1 (question mining) and D3 (corpus PII and dedupe pass), per the owner on 2026-12-07.**
+
 The full queue, with approvals and blockers, is in **`Docs/backlog.md`**. The short version:
 
 1. Mine about 200 real questions from help-article titles, FAQ headings and review themes, and extend the eval set.

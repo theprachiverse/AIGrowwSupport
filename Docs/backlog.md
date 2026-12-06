@@ -79,4 +79,6 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 
 ## G. Suggested order when work resumes
 
+**Owner instruction (2026-12-07, before shutdown): the NEXT RUN STARTS WITH D1 (question mining) and D3 (corpus PII and dedupe pass).** Do these two first, before any crawling.
+
 D1 → D3 → B1 → B2 → C1 (if approved) → C3 → E2 (once the HDFC URLs arrive) → E1.
