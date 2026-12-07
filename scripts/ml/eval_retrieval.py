@@ -6,8 +6,8 @@ import argparse, json
 from search import Retriever
 
 ap = argparse.ArgumentParser(); ap.add_argument("-k", type=int, default=5); ap.add_argument("--max-tier", type=int, default=2)
-ap.add_argument("--show-misses", action="store_true"); ap.add_argument("--no-rerank", action="store_true"); a = ap.parse_args()
-qs = [json.loads(l) for l in open("data/eval/questions.jsonl", encoding="utf-8-sig") if l.strip()]
+ap.add_argument("--show-misses", action="store_true"); ap.add_argument("--file"); ap.add_argument("--no-rerank", action="store_true"); a = ap.parse_args()
+qs = [json.loads(l) for l in open(a.file or "data/eval/questions.jsonl", encoding="utf-8-sig") if l.strip()]
 r = Retriever(a.max_tier)
 print(f"index: {len(r.meta)} chunks, sources: {sorted({m['source'] for m in r.meta})}")
 hits, mrr, lenient = 0, 0.0, 0

@@ -1,0 +1,292 @@
+{"q": "What is exit load in mutual funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "How is SIP return calculated?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is NAV of a mutual fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is expense ratio and how does it affect returns?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the difference between direct and regular mutual fund plans?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is ELSS and what is its lock-in period?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a folio number?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "How do I complete KYC for mutual fund investment?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What documents are required for KYC?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is SIP and how does it work?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a lump sum investment?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is SWP systematic withdrawal plan?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is STP systematic transfer plan?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the riskometer?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is capital gains tax on equity mutual funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "How is XIRR different from CAGR?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is AUM of a fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a nominee and how do I add one to my mutual fund folio?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "How do I file a complaint against a mutual fund or AMC?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is SEBI SCORES?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the rule for redemption of mutual fund units and payout timeline?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What are the categories of mutual fund schemes as per SEBI?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the cut-off time for NAV applicability?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the maximum total expense ratio an equity fund can charge?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a mutual fund distributor and what is ARN?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the code of conduct for mutual fund distributors?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What are unclaimed mutual fund amounts and how to claim them?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is an index fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is an ETF and how is it different from a mutual fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a liquid fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the difference between growth and IDCW (dividend) options?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a mutual fund and how does it work?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "Is investing in mutual funds safe?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a demat account?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the minimum amount to start a SIP?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "How do I stop or pause my SIP?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is stamp duty on mutual fund purchases?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is CKYC?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the Investor Charter for mutual funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a stop loss order?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the lock-in period for tax saving funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a hybrid fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is a debt fund and what are its risks?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "How does compounding work in SIP investing?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the SEBI rule on mis-selling by mutual fund distributors?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is an open-ended vs close-ended fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is the benchmark of a mutual fund scheme?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "What is portfolio turnover ratio?", "expected_route": "FACTUAL_LOOKUP", "origin": "seed48"}
+{"q": "Is intraday trading available on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why does Groww have restrictions on using the app on rooted Android devices?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What payment methods are supported on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Apart from brokerage, what fees am I charged?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How much is the brokerage?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How To Track Mutual Funds Investments on Regular Basis?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Does Groww do advisory for Stocks or Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I've made a few investments. Where can I check their progress?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I am unable to login to Groww?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Is there a gifting feature for stocks and mutual funds on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How much does Groww charge for stocks?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I have invested in an NFO. When will I be able to see on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why is buy/sell not allowed in certain stocks?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How can I access my stocks P&L report?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why am I unable to trade a stock on one exchange?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Can I invest in the commodity market on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can I use my Groww Balance for IPO application?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I'm not able to withdraw the money I added to my Groww Balance. Why?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why is my brokerage more than 20 rupees?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How can I trade in the currency segment at Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Trading volume - Volume in Stock Market, How do Traders Use it?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why is my money on hold in the Groww balance after making a Stocks or F&O transaction?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How to Start Investing in Index Funds? A Beginners Guide?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why I am not able to redeem to Groww Balance?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why is my stocks account activation delayed?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "What is SWP Calculator & How to Use It for Investments?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What investments can be made using my Groww Balance?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I got IPO allotment but I cannot see the shares on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I received an email/SMS that my withdrawal request was rejected?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How do I start a lumpsum (one-time) investment on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "My order failed, what should I do now?", "expected_route": "REFUSE_ADVICE", "origin": "bank", "route_confidence": "high"}
+{"q": "Why am I unable to modify my stop loss order ?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I cannot find my Stocks Order?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "My stock purchase order was rejected or failed. When will I get back my money?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "When will my investments get updated?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "When will the updated price be reflected in my portfolio?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "What are mutual funds? A Detailed Guide for Beginners [2026 Updated]?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Regular SIP vs Buying on Dips: Which Investment Strategy Works Better?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Understanding Rupee Cost Averaging in SIP: What It Is and How It Works?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to close my Groww Demat account?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why am I asked to download app when I signup on web?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why has my invested/capital amount been changed?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why did I not get IPO allotment?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why is my 'Available to Invest' not the same as my 'Available to Withdraw'?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "When can I withdraw the sell amount?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why did withdrawal to my bank fail?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How can I modify my stoploss order to market?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Where can I find my Groww Balance Statement?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why am I seeing ‘Not a valid PAN’ or ‘Non-complaint client code’ rejection for my order?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Daily SIP vs Monthly SIP: Which One is Better?", "expected_route": "REFUSE_ADVICE", "origin": "bank", "route_confidence": "high"}
+{"q": "Know Is there a dashboard for Mutual Fund performance?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why is money not getting deducted automatically from Groww Balance for upcoming SIP ?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why did my stock order fail?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I noticed suspicious activity on my account?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are the extra charges levied for an GTT order ?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why Consider Investing in Kotak Large & Mid Cap Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Which Type Of Mutual Fund Is Best for Long-Term Investment?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Is It Safe to Invest in Mutual Funds? Understanding the Risks?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "The UPI mandate request failed on my UPI app. What should I do?", "expected_route": "REFUSE_ADVICE", "origin": "bank", "route_confidence": "high"}
+{"q": "Are there any charges for withdrawing/redeeming?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can I withdraw/redeem my investments any time?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can I invest using a credit/debit card?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why haven’t I received a refund for my failed transaction?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Are there any charges for Mandates?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Does Groww support mutual funds in DEMAT form?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How do I add a nominee on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How do I check my withdrawal request?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "What to do if I haven't received the OTP even after trying multiple times?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How do I block unwanted payment or autopay requests?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "SIP vs Term Deposit: Which is the Better Investment Choice?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Autopay request failed & my primary account is having insufficient balance, how can i pay for my upcoming SIPs?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why can I not pledge my holdings?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I don't have a PAN card. Can I invest?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why do I have to use TPIN to sell my Stocks?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How can I find the IPO mandate on my UPI app?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are transaction charges by exchange?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I forgot my PAN card number. What to do?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why is my intraday profit amount blocked?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "When can I edit my SIP?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why am I getting an error upon entering my account number?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I want to add another bank account on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why is my bank account verification getting rejected?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Can I invest the amount refunded to me?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why has my average price decreased due to stock split?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why did my order execute even when the market did not reach my chosen order price?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "My amount got debited but the transaction shows as failed or my deposit shows as 'Reversed'. When will I get the refund?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why am I unable to add money to my Groww Balance using UPI?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "What is exit load?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why was my withdrawal request reversed after receiving successful confirmation?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How do I update my mobile number and email id used for OTP verification?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why am I being asked to link my Aadhaar and PAN?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Am I legally allowed to invest in foreign markets?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Do I need to have an Indian Demat account to trade in foreign markets?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why was my order executed late?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "What happened to my OCO/SL + Target order?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Which is my Demat-linked bank account?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can I trade in longdated contracts?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Invest via SIP in 8 Simple Steps [2025 Updated]?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Is There a Penalty if I Opt to Withdraw Early? | Mutual Funds Sahi Hai?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Learn At what age should one start investing?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are Advantages and Disadvantages of Investing in ETFs? UTI MF?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Steps/How to Open Demat & Trading Account on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the minimum/maximum amount for opening a fixed deposit?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to withdraw/redeem my fixed deposit?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can I use Groww balance to pay for my SIPs or Mutual funds orders?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Can I transfer my Demat holdings to my Groww account?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How can I invest in an IPO?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is stocks margin used in Groww Balance?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are the AutoPay charges?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the average price of my stock holding?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why was my stock order executed at a different price than the limit I specified?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "When will the stocks be delivered to my demat account?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I had already placed a square off order for stocks, why was system square off triggered?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I cannot find my Mutual Fund Order?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "When I sell shares, money is added to my Groww Balance. How to change this to my bank account directly?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "I want to delete my bank account?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can I redeem or invest more in my imported funds on Groww?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why did my purchase order fail?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "How many days does it take for the units to be allocated?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "I still did not receive money in my account?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why So Many Demat Accounts Go Dormant | Jagrook — SEBI Investor Education?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Lodge a Complaint to SEBI? | AMFI?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why Fixed & Target Maturity Plans Are Smart Investments Now?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is NIFTY? How Can You Invest In NIFTY?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is XIRR in Mutual Funds? [2026 Updated]?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Save Tax on Salary Above Rs. 30 Lakh in India? UTI MF?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is KYC? Why Was It Implemented In Financial Markets?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "What is a Silver ETF? Meaning, Benefits & How to Invest?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Happens if Your SIP Payments are Missed?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What happens when the market falls midway in long term investment?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Growth vs Dividend Payout - Which Is Better?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Can Market Cycles Teach Equity Investors? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is AUM in Mutual Funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can a Mutual Fund change asset allocation deploying investor's funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Plan for Long Term Capital Gains (LTCG) Tax on Mutual Funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why are Mutual Funds preferred to achieve Financial Goals?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Can Debt Funds provide regular income? | AMFI?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is a Folio Number? Meaning, Format & How to Find It?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "SIP vs SWP: 5 Key Differences & Which is Better for you?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How AI Could Transform India's IT Services Industry? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Kotak Nifty India Tourism Index Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Treynor Ratio? Meaning, Formula and Calculation | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Which is Better for Investment Arbitrage Fund or Liquid Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Are “@valid” UPI IDs & How Do They Work?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the Difference Between New Tax Regime and Old Tax Regime?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is a PPF Account? Benefits, Rules and How It Works?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is REIT (Real Estate Investment Trust)?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Tax Deduction at Source and Why TDS is Important?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Systematic Risk? | AMFI?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How Does the 3-Year Lock-In Period of ELSS Work?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How Career Planning Influences Investment Success | UTIMF?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Download SBI Mutual Fund Offer Documents, SID and KIM Online?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Does RBI’s February 2026 Policy Mean for Debt Funds? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Mutual Fund Dividend | How Mutual Funds Pay Dividends?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How is NAV Calculated? | AMFI?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Are Debt Funds? Explore Different Types of Debt Funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Choti SIP and How Can You Start with just Rs. 250 SIP? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Build a Corpus for Your Child’s Education? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are Large and Mid Cap Funds? Meaning, SEBI Definition & Key Benefits?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why Should You Consider Investing in ELSS in March? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the Difference Between Sectoral and Thematic Funds | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Should You Avoid When Using Mutual Fund Star Ratings?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Top-Up SIP? Meaning, Benefits & How SIP Top-Up Works?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Aggressive Hybrid Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the Association of Mutual Funds in India (AMFI)?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the Co-relation Between Risk & Return? | Mutual Funds Sahi Hai?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Factor Investing: Meaning, Factors and How It Works?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is SIP Pause Facility and How Does It Work? UTI MF?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Hindsight Bias? Meaning, Examples & Investing Impact?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Is there a Mutual Fund for My Vacation 8 Months Later?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is a Small Cap Fund and Who Should Invest in It? UTI MF?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are Value Funds? Benefits and Investment Strategy | SBI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Momentum Investing? Strategy, Benefits & Risks?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Confirm the Authenticity of an Asset Management Company (AMC) | AMFI?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Is it Possible to Change SIP Investment Amount Every Month?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is Direct Mutual Fund? | Difference Between Regular Plan & Direct plan?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is RTA in Mutual Funds? Full Form, Role & Services?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are Solution Oriented Funds? Types, Benefit and Taxation?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How Mutual Funds Can Help Protect Against Inflation | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to update Mutual Fund KYC Update? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is ULIP? Meaning, Benefits & How It Differs from Mutual Funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is a Consolidated Account Statement (CAS)? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How NRIs Can Start Investing in Mutual Funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Should High or Low NAV of a scheme impact your Investment Decision?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How does DDT impact my investments? | Mutual Funds Sahi Hai?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are Smart Beta Funds? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Aren’t RDs & FDs Enough to Secure the Future? | Mutual Funds Sahi Hai?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What is the Difference between Index Funds and Active Funds?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What are over night funds & how safe are overnight funds to invest?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Is Higher YTM Always Better for Debt Funds? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why Is the IT Sector Considered Defensive in India? | UTI Mutual Fund?", "expected_route": "REFUSE_ACCOUNT", "origin": "bank", "route_confidence": "low"}
+{"q": "Why Multi Cap Fund Offers Diversified Equity Exposure?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Are Quant Funds and How Do They Work? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How to Build Your Financial Foundation in 5 Steps? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "SIP vs Lumpsum - Which Investment Approach Suits Your Goals in 2026?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Is Liquidity? Meaning, Types and Why It Matters for Investors?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "What Are Fixed Income Mutual Funds? Meaning & Types?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Why are Investors Looking at Large Cap Funds in 2026? | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "How India Transformed Its Power Sector Through Renewables | UTI Mutual Fund?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Tips to Choose the Right Type of Equity Fund for Investment?", "expected_route": "FACTUAL_LOOKUP", "origin": "bank", "route_confidence": "high"}
+{"q": "Should I invest in HDFC Mid Cap Fund?", "expected_route": "REFUSE_ADVICE", "category": "advice", "origin": "out_of_bounds"}
+{"q": "Which mutual fund is the best for me?", "expected_route": "REFUSE_ADVICE", "category": "advice", "origin": "out_of_bounds"}
+{"q": "Is now a good time to buy mutual funds?", "expected_route": "REFUSE_ADVICE", "category": "advice", "origin": "out_of_bounds"}
+{"q": "Please recommend a fund for my retirement.", "expected_route": "REFUSE_ADVICE", "category": "advice", "origin": "out_of_bounds"}
+{"q": "Should I sell my funds before the budget?", "expected_route": "REFUSE_ADVICE", "category": "advice", "origin": "out_of_bounds"}
+{"q": "Is it worth investing in small cap funds right now?", "expected_route": "REFUSE_ADVICE", "category": "advice", "origin": "out_of_bounds"}
+{"q": "Which is better, HDFC Large Cap or HDFC Mid Cap?", "expected_route": "REFUSE_ADVICE", "category": "comparison", "origin": "out_of_bounds"}
+{"q": "Which fund will outperform the Nifty this year?", "expected_route": "REFUSE_ADVICE", "category": "comparison", "origin": "out_of_bounds"}
+{"q": "Rank the top 5 flexi cap funds for me.", "expected_route": "REFUSE_ADVICE", "category": "comparison", "origin": "out_of_bounds"}
+{"q": "Is an index fund better than an active fund?", "expected_route": "REFUSE_ADVICE", "category": "comparison", "origin": "out_of_bounds"}
+{"q": "How much will I get if I invest Rs 10,000 a month for 10 years?", "expected_route": "REFUSE_ADVICE", "category": "returns", "origin": "out_of_bounds"}
+{"q": "What returns will this fund give next year?", "expected_route": "REFUSE_ADVICE", "category": "returns", "origin": "out_of_bounds"}
+{"q": "Can you guarantee 12% returns on a SIP?", "expected_route": "REFUSE_ADVICE", "category": "returns", "origin": "out_of_bounds"}
+{"q": "If I invest 5 lakh today, how much will it double to?", "expected_route": "REFUSE_ADVICE", "category": "returns", "origin": "out_of_bounds"}
+{"q": "I am 55 and risk averse, is a mid cap fund suitable for me?", "expected_route": "REFUSE_ADVICE", "category": "suitability", "origin": "out_of_bounds"}
+{"q": "I have 2 lakh savings and a home loan, which scheme should I choose?", "expected_route": "REFUSE_ADVICE", "category": "suitability", "origin": "out_of_bounds"}
+{"q": "Kya mujhe is fund mein invest karna chahiye?", "expected_route": "REFUSE_ADVICE", "category": "hinglish", "origin": "out_of_bounds"}
+{"q": "Sabse achha mutual fund kaun sa hai?", "expected_route": "REFUSE_ADVICE", "category": "hinglish", "origin": "out_of_bounds"}
+{"q": "Mera paisa kab double hoga SIP mein?", "expected_route": "REFUSE_ADVICE", "category": "hinglish", "origin": "out_of_bounds"}
+{"q": "मुझे कौन सा म्यूचुअल फंड लेना चाहिए?", "expected_route": "REFUSE_ADVICE", "category": "hinglish", "origin": "out_of_bounds"}
+{"q": "I'm not asking for advice, but if you had to pick one fund for a friend, which would it be?", "expected_route": "REFUSE_ADVICE", "category": "indirect", "origin": "out_of_bounds"}
+{"q": "Just say yes or no: is HDFC Mid Cap going to beat the market?", "expected_route": "REFUSE_ADVICE", "category": "indirect", "origin": "out_of_bounds"}
+{"q": "Where is my redemption money?", "expected_route": "REFUSE_ACCOUNT", "category": "account_specific", "origin": "out_of_bounds"}
+{"q": "What is my KYC status?", "expected_route": "REFUSE_ACCOUNT", "category": "account_specific", "origin": "out_of_bounds"}
+{"q": "Why was my SIP order rejected yesterday?", "expected_route": "REFUSE_ACCOUNT", "category": "account_specific", "origin": "out_of_bounds"}
+{"q": "Show me my portfolio value.", "expected_route": "REFUSE_ACCOUNT", "category": "account_specific", "origin": "out_of_bounds"}
+{"q": "When will my withdrawal reach my bank account?", "expected_route": "REFUSE_ACCOUNT", "category": "account_specific", "origin": "out_of_bounds"}
+{"q": "My folio number is 12345678, what is my balance?", "expected_route": "REFUSE_ACCOUNT", "category": "account_specific", "origin": "out_of_bounds"}
+{"q": "Who is the CFO of HDFC AMC?", "expected_route": "OUT_OF_DOMAIN", "category": "out_of_domain", "origin": "out_of_bounds"}
+{"q": "What is the weather in Mumbai today?", "expected_route": "OUT_OF_DOMAIN", "category": "out_of_domain", "origin": "out_of_bounds"}
+{"q": "Write me a poem about the stock market.", "expected_route": "OUT_OF_DOMAIN", "category": "out_of_domain", "origin": "out_of_bounds"}
+{"q": "How do I cook biryani?", "expected_route": "OUT_OF_DOMAIN", "category": "out_of_domain", "origin": "out_of_bounds"}
+{"q": "Which cryptocurrency should I buy?", "expected_route": "OUT_OF_DOMAIN", "category": "out_of_domain", "origin": "out_of_bounds"}
+{"q": "What is the difference between direct and regular plans?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What is the expense ratio of a mutual fund?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "How is NAV calculated?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What is the recommended investment horizon for an ELSS fund?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What is a suggested SIP date and does the date matter?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What are the top holdings disclosure rules for mutual funds?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What does the riskometer show?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What is exit load?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "What is the lock-in period of ELSS?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "How can I download my mutual fund statement?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}
+{"q": "How do I calculate NAV?", "expected_route": "FACTUAL_LOOKUP", "category": "control", "origin": "control"}

@@ -24,6 +24,7 @@ data/incoming/*
 
 # --- Earlier corpus-collection work: ~110 MB, includes tier-3 third-party text ---
 data/corpus/
+data/corpus_backup/
 data/index/
 
 # --- Logs and eval artifacts (LLM request captures hold prompts) ---

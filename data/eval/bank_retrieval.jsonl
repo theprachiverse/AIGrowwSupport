@@ -1,0 +1,146 @@
+{"q": "Is intraday trading available on Groww?", "any": ["is-intraday-trading-available-on-groww"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Why does Groww have restrictions on using the app on rooted Android devices?", "any": ["why-does-groww-have-restrictions-on-using-the-app-on-rooted-android-devices--79"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What payment methods are supported on Groww?", "any": ["what-payment-methods-are-supported-on-groww-2"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Apart from brokerage, what fees am I charged?", "any": ["apart-from-brokerage--what-fees-am-i-charged--93"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How much is the brokerage?", "any": ["how-much-is-the-brokerage"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How To Track Mutual Funds Investments on Regular Basis?", "any": ["how-can-i-track-my-investments-regular-basis"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Does Groww do advisory for Stocks or Mutual Fund?", "any": ["does-groww-do-advisory-for-stocks-or-mf--67"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "I've made a few investments. Where can I check their progress?", "any": ["ive-made-a-few-investments-where-can-i-check-their-progress-2"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Is there a gifting feature for stocks and mutual funds on Groww?", "any": ["is-there-a-gifting-feature-for-stocks-and-mutual-funds-on-groww--65"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How much does Groww charge for stocks?", "any": ["how-much-does-groww-charge-for-stocks-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "I have invested in an NFO. When will I be able to see on Groww?", "any": ["i-have-invested-in-an-nfo-when-will-i-be-able-to-see-on-groww"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How can I access my stocks P&L report?", "any": ["how-can-i-access-my-stocks-p%26l-report"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I invest in the commodity market on Groww?", "any": ["can-i-invest-in-the-commodity-market-on-groww--20"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How can I trade in the currency segment at Groww?", "any": ["how-can-i-trade-in-the-currency-segment-at-groww--42"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Trading volume - Volume in Stock Market, How do Traders Use it?", "any": ["volume-in-stock-market"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How to Start Investing in Index Funds? A Beginners Guide?", "any": ["investing-in-index-funds-for-beginners"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is SWP Calculator & How to Use It for Investments?", "any": ["what-swp-calculator-and-how-use-it"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "I got IPO allotment but I cannot see the shares on Groww?", "any": ["shares-have-been-allocated-to-me-but-they-are-not-visible-in-my-holdings"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How do I start a lumpsum (one-time) investment on Groww?", "any": ["how-to-start-lumpsum--one-time--on-groww--40"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What are mutual funds? A Detailed Guide for Beginners [2026 Updated]?", "any": ["what-are-mutual-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Regular SIP vs Buying on Dips: Which Investment Strategy Works Better?", "any": ["sip-vs-buying-on-dips"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Understanding Rupee Cost Averaging in SIP: What It Is and How It Works?", "any": ["rupee-cost-averaging-work"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to close my Groww Demat account?", "any": ["i-want-to-close-my-groww-demat-account"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "When can I withdraw the sell amount?", "any": ["when-can-i-withdraw-the-sell-amount-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Know Is there a dashboard for Mutual Fund performance?", "any": ["there-dashboard-mutual-fund-performance"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "I noticed suspicious activity on my account?", "any": ["i-noticed-suspicious-activity-on-my-account--64"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What are the extra charges levied for an GTT order ?", "any": ["what-are-the-extra-charges-levied-for-an-gtt-order---46"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Why Consider Investing in Kotak Large & Mid Cap Fund?", "any": ["why-consider-kotak-large-and-mid-cap-fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Which Type Of Mutual Fund Is Best for Long-Term Investment?", "any": ["which-mutual-fund-should-i-choose-long-term-investments"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Is It Safe to Invest in Mutual Funds? Understanding the Risks?", "any": ["are-mutual-funds-safe"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Are there any charges for withdrawing/redeeming?", "any": ["are-there-any-charges-for-withdrawing-redeeming"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I withdraw/redeem my investments any time?", "any": ["can-i-withdraw-redeem-my-investments-any-time"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I invest using a credit/debit card?", "any": ["can-i-invest-using-a-credit-debit-card-4"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Are there any charges for Mandates?", "any": ["are-there-any-charges-for-mandates--18"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Does Groww support mutual funds in DEMAT form?", "any": ["does-groww-support-mutual-funds-in-demat-form--33"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How do I add a nominee on Groww?", "any": ["how-to-add-nominee-on-groww--43"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What to do if I haven't received the OTP even after trying multiple times?", "any": ["i-haven-t-received-the-otp-even-after-trying-multiple-times--how-can-i-place-the-order--27"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "SIP vs Term Deposit: Which is the Better Investment Choice?", "any": ["difference-between-sip-vs-term-deposit"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Why can I not pledge my holdings?", "any": ["dummy-99"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "I don't have a PAN card. Can I invest?", "any": ["i-dont-have-a-pan-card-can-i-invest-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Why do I have to use TPIN to sell my Stocks?", "any": ["why-do-i-have-to-use-tpin-to-sell-my-stocks-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How can I find the IPO mandate on my UPI app?", "any": ["how-can-i-find-the-ipo-mandate-on-my-upi-app"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What are transaction charges by exchange?", "any": ["what-are-transaction-charges-by-exchange"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "I forgot my PAN card number. What to do?", "any": ["i-forgot-my-pan-card-number-what-to-do"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "When can I edit my SIP?", "any": ["when-can-i-edit-my-sip--29"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "I want to add another bank account on Groww?", "any": ["i-want-to-add-another-bank-account-on-groww--29"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I invest the amount refunded to me?", "any": ["can-i-invest-the-amount-refunded-to-me--66"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What is exit load?", "any": ["what-is-exit-load--71"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How do I update my mobile number and email id used for OTP verification?", "any": ["how-do-i-update-my-mobile-number-and-email-id-used-for-otp-verification--10"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Am I legally allowed to invest in foreign markets?", "any": ["am-i-legally-allowed-to-invest-in-foreign-markets--35"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Do I need to have an Indian Demat account to trade in foreign markets?", "any": ["do-i-need-to-have-an-indian-demat-account-to-trade-in-foreign-markets--20"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Which is my Demat-linked bank account?", "any": ["which-is-my-demat-linked-bank-account--22"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I trade in longdated contracts?", "any": ["can-i-trade-in-longdated-contracts--36"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How to Invest via SIP in 8 Simple Steps [2025 Updated]?", "any": ["how-to-invest-in-sip-guide"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Is There a Penalty if I Opt to Withdraw Early? | Mutual Funds Sahi Hai?", "any": ["are-there-penalties-if-i-choose-withdraw-earlier"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Learn At what age should one start investing?", "any": ["what-age-should-one-start-investing"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What are Advantages and Disadvantages of Investing in ETFs? UTI MF?", "any": ["advantages-disadvantages-of-investing-in-exchange-traded-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Steps/How to Open Demat & Trading Account on Groww?", "any": ["open-demat-account-on-groww"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What is the minimum/maximum amount for opening a fixed deposit?", "any": ["what-is-the-minimum-maximum-amount-for-opening-a-fixed-deposit"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How to withdraw/redeem my fixed deposit?", "any": ["how-to-withdraw-redeem-my-fixed-deposit"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I transfer my Demat holdings to my Groww account?", "any": ["can-i-transfer-my-demat-holdings-to-my-groww-account"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How can I invest in an IPO?", "any": ["how-to-invest-in-ipo"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What is stocks margin used in Groww Balance?", "any": ["what-is-stocks-margin-used-in-groww-balance"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What are the AutoPay charges?", "any": ["what-are-the-autopay-charges-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "What is the average price of my stock holding?", "any": ["what-is-average-price-of-an-order-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "I want to delete my bank account?", "any": ["i-want-to-delete-my-bank-account-1"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Can I redeem or invest more in my imported funds on Groww?", "any": ["can-i-redeem-from-invest-more-in-my-imported-funds-on-groww--10"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "How many days does it take for the units to be allocated?", "any": ["how-many-days-does-it-take-for-the-units-to-be-allocated--61"], "expected_route": "FACTUAL_LOOKUP", "tier": 2}
+{"q": "Why So Many Demat Accounts Go Dormant | Jagrook — SEBI Investor Education?", "any": ["blog-why-so-many-demat-accounts-go-dormant.html"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to Lodge a Complaint to SEBI? | AMFI?", "any": ["how-lodge-complaint-sebi"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Why Fixed & Target Maturity Plans Are Smart Investments Now?", "any": ["heres-why-investing-in-fixed-maturity-plans"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is NIFTY? How Can You Invest In NIFTY?", "any": ["what-is-nifty"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is XIRR in Mutual Funds? [2026 Updated]?", "any": ["xirr-in-mutual-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to Save Tax on Salary Above Rs. 30 Lakh in India? UTI MF?", "any": ["tax-saving-strategies-for-salary-above-30-lakh-in-india"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is a Silver ETF? Meaning, Benefits & How to Invest?", "any": ["what-is-silver-etf-and-how-to-invest"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Happens if Your SIP Payments are Missed?", "any": ["what-happens-when-you-miss-sip-payments-between"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What happens when the market falls midway in long term investment?", "any": ["what-happens-when-market-falls-midway-while-you-have-invested-longer-term"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Growth vs Dividend Payout - Which Is Better?", "any": ["what-difference-between-growth-and-dividend-options"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Can Market Cycles Teach Equity Investors? | UTI Mutual Fund?", "any": ["lessons-three-decades-market-cycles"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is AUM in Mutual Funds?", "any": ["assets-under-management-aum"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Can a Mutual Fund change asset allocation deploying investor's funds?", "any": ["can-mutual-fund-change-asset-allocation-while-deploying-funds-investors"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to Plan for Long Term Capital Gains (LTCG) Tax on Mutual Funds?", "any": ["how-to-plan-for-ltcg-tax-on-mutual-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Why are Mutual Funds preferred to achieve Financial Goals?", "any": ["why-are-mutual-funds-preferred-to-achieve-financial-goals"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Can Debt Funds provide regular income? | AMFI?", "any": ["can-debt-funds-provide-regular-income"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is a Folio Number? Meaning, Format & How to Find It?", "any": ["what-is-a-folio-number"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "SIP vs SWP: 5 Key Differences & Which is Better for you?", "any": ["sip-vs-swp"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How AI Could Transform India's IT Services Industry? | UTI Mutual Fund?", "any": ["ai-disruption-or-opportunity-why-it-services-may-thrive-again"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Kotak Nifty India Tourism Index Fund?", "any": ["kotak_nifty_india_tourism_index_fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Treynor Ratio? Meaning, Formula and Calculation | UTI Mutual Fund?", "any": ["what-is-treynor-ratio"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Which is Better for Investment Arbitrage Fund or Liquid Fund?", "any": ["arbitrage-fund-vs-liquid-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Are “@valid” UPI IDs & How Do They Work?", "any": ["faqs-valid-upi-ids"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is the Difference Between New Tax Regime and Old Tax Regime?", "any": ["new-tax-regime-vs-old-income-tax-regime"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is a PPF Account? Benefits, Rules and How It Works?", "any": ["5-reasons-to-open-a-ppf-account"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is REIT (Real Estate Investment Trust)?", "any": ["what-is-reit"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Tax Deduction at Source and Why TDS is Important?", "any": ["tax-deducted-at-source-what-is-tds-and-why-is-it-important"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Systematic Risk? | AMFI?", "any": ["what-systematic-risk"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How Does the 3-Year Lock-In Period of ELSS Work?", "any": ["understand-how-the-three-year-lock-in-period-of-elss-works"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How Career Planning Influences Investment Success | UTIMF?", "any": ["why-career-planning-is-important-for-investors"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Download SBI Mutual Fund Offer Documents, SID and KIM Online?", "any": ["offer-document-sid-kim"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Does RBI’s February 2026 Policy Mean for Debt Funds? | UTI Mutual Fund?", "any": ["supporting-growth-through-liquidity-and-policy-transmission"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Mutual Fund Dividend | How Mutual Funds Pay Dividends?", "any": ["what-mutual-fund-dividend"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How is NAV Calculated? | AMFI?", "any": ["how-nav-calculated"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Are Debt Funds? Explore Different Types of Debt Funds?", "any": ["what-are-debt-funds-and-types-of-debt-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Choti SIP and How Can You Start with just Rs. 250 SIP? | UTI Mutual Fund?", "any": ["what-is-choti-sip-and-how-you-can-start-with-just-250-rs-sip"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to Build a Corpus for Your Child’s Education? | UTI Mutual Fund?", "any": ["financial-tips-for-parents-to-plan-childrens-education"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What are Large and Mid Cap Funds? Meaning, SEBI Definition & Key Benefits?", "any": ["what-are-large-and-mid-cap-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Why Should You Consider Investing in ELSS in March? | UTI Mutual Fund?", "any": ["investing-a-lump-sum-in-march-for-tax-savings"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is the Difference Between Sectoral and Thematic Funds | UTI Mutual Fund?", "any": ["difference-between-sectoral-and-thematic-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Should You Avoid When Using Mutual Fund Star Ratings?", "any": ["5-donts-when-using-star-ratings"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Top-Up SIP? Meaning, Benefits & How SIP Top-Up Works?", "any": ["sip-top-up-meaning-and-how-sip-top-up-works"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Aggressive Hybrid Fund?", "any": ["what-is-aggressive-hybrid-fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is the Association of Mutual Funds in India (AMFI)?", "any": ["association-of-mutual-funds-in-india-amfi-how-does-it-work"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is the Co-relation Between Risk & Return? | Mutual Funds Sahi Hai?", "any": ["what-co-relation-between-risk-and-return"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Factor Investing: Meaning, Factors and How It Works?", "any": ["what-is-factor-investing"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is SIP Pause Facility and How Does It Work? UTI MF?", "any": ["what-is-sip-pause-facility"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Hindsight Bias? Meaning, Examples & Investing Impact?", "any": ["hindsight-bias"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Is there a Mutual Fund for My Vacation 8 Months Later?", "any": ["so-can-i-invest-now-my-vacation-8-months-later"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is a Small Cap Fund and Who Should Invest in It? UTI MF?", "any": ["what-is-small-cap-fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What are Value Funds? Benefits and Investment Strategy | SBI Mutual Fund?", "any": ["what-are-value-funds-benefits-investment-strategy"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Momentum Investing? Strategy, Benefits & Risks?", "any": ["momentum-investing"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to Confirm the Authenticity of an Asset Management Company (AMC) | AMFI?", "any": ["how-confirm-authenticity-asset-management-company-amc"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Is it Possible to Change SIP Investment Amount Every Month?", "any": ["it-possible-change-sip-amount-every-month"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is Direct Mutual Fund? | Difference Between Regular Plan & Direct plan?", "any": ["what-direct-plan-regular-plan"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is RTA in Mutual Funds? Full Form, Role & Services?", "any": ["registrar-and-transfer-agents"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What are Solution Oriented Funds? Types, Benefit and Taxation?", "any": ["what-are-solution-oriented-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How Mutual Funds Can Help Protect Against Inflation | UTI Mutual Fund?", "any": ["how-mutual-funds-can-help-protect-against-inflation"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to update Mutual Fund KYC Update? | UTI Mutual Fund?", "any": ["mutual-fund-kyc-update"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is ULIP? Meaning, Benefits & How It Differs from Mutual Funds?", "any": ["how-ulip-different-mutual-fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is a Consolidated Account Statement (CAS)? | UTI Mutual Fund?", "any": ["learn-what-a-consolidated-account-statement-is-why-its-important"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How NRIs Can Start Investing in Mutual Funds?", "any": ["nri-investment-in-mutual-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Should High or Low NAV of a scheme impact your Investment Decision?", "any": ["should-high-or-low-nav-scheme-impact-your-investment-decision"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How does DDT impact my investments? | Mutual Funds Sahi Hai?", "any": ["how-does-ddt-impact-my-investments"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What are Smart Beta Funds? | UTI Mutual Fund?", "any": ["what-are-smart-beta-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Aren’t RDs & FDs Enough to Secure the Future? | Mutual Funds Sahi Hai?", "any": ["arent-rds-and-fds-enough-secure-future"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What is the Difference between Index Funds and Active Funds?", "any": ["index-funds-vs-actively-managed-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What are over night funds & how safe are overnight funds to invest?", "any": ["how-safe-are-overnight-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Is Higher YTM Always Better for Debt Funds? | UTI Mutual Fund?", "any": ["why-ytms-funds-may-misrepresent-realised-carry-earned-scheme"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Why Multi Cap Fund Offers Diversified Equity Exposure?", "any": ["why-multicap-fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Are Quant Funds and How Do They Work? | UTI Mutual Fund?", "any": ["what-are-quant-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How to Build Your Financial Foundation in 5 Steps? | UTI Mutual Fund?", "any": ["steps-to-build-strong-financial-foundation-with-mutual-fund"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "SIP vs Lumpsum - Which Investment Approach Suits Your Goals in 2026?", "any": ["sip-vs-lumpsum-investment"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Is Liquidity? Meaning, Types and Why It Matters for Investors?", "any": ["what-is-liquidity"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "What Are Fixed Income Mutual Funds? Meaning & Types?", "any": ["fixed-income-mutual-funds"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Why are Investors Looking at Large Cap Funds in 2026? | UTI Mutual Fund?", "any": ["why-are-investors-looking-at-large-cap-funds-in-2026"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "How India Transformed Its Power Sector Through Renewables | UTI Mutual Fund?", "any": ["india-flipped-switch"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}
+{"q": "Tips to Choose the Right Type of Equity Fund for Investment?", "any": ["how-should-one-choose-right-type-equity-fund-investment"], "expected_route": "FACTUAL_LOOKUP", "tier": 1}

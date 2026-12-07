@@ -1,0 +1,217 @@
+{
+ "matched_reviews": 1199,
+ "total_reviews": 2585,
+ "sim_min": 0.7,
+ "themes_without_article": [
+  {
+   "reviews": 120,
+   "terms": [
+    "app",
+    "good",
+    "good app",
+    "easy",
+    "use"
+   ],
+   "examples": [
+    "good app one of the best app",
+    "very good app and easy use",
+    "very good APP COMPARE TO OTHERS"
+   ]
+  },
+  {
+   "reviews": 88,
+   "terms": [
+    "working",
+    "app",
+    "update",
+    "slow",
+    "properly"
+   ],
+   "examples": [
+    "previously its a good app. after updates its showing so many errors",
+    "after the last update it is very very slow. please fix as soon as possible",
+    "few weeks back:This app is getting slow in execution. i have faced quite a few times and invited loss. Company n eds to work on it as highest priority. The lag "
+   ]
+  },
+  {
+   "reviews": 83,
+   "terms": [
+    "app",
+    "worst",
+    "worst app",
+    "money",
+    "don"
+   ],
+   "examples": [
+    "this is a cheating platform, nothing is fair, they only cheat the customers & rob their money, I have enough experiences with them. customer service is less tha",
+    "worst app to much brokerage and glitch ,I got 2000 as profit but when I press for exit there was 500 loss.never try this app",
+    "This is the worst app.Buying is one price, Buy is another. If you buy, the price falls, if you sell, the price rises. No one should download this app, which is "
+   ]
+  },
+  {
+   "reviews": 72,
+   "terms": [
+    "easy",
+    "use",
+    "easy use",
+    "simple",
+    "nice"
+   ],
+   "examples": [
+    "Very easy to use and user friendly.",
+    "easy to use and user friendly interface.",
+    "It's simple to use and user friendly. Very good experience."
+   ]
+  },
+  {
+   "reviews": 69,
+   "terms": [
+    "trading",
+    "best",
+    "app",
+    "best trading",
+    "platform"
+   ],
+   "examples": [
+    "This app is very useful for trading.",
+    "The application is very smoothly working, it's a best application for trading i would like to suggest others.",
+    "BEST TRADING APP I EVER SEEN"
+   ]
+  },
+  {
+   "reviews": 62,
+   "terms": [
+    "need",
+    "good",
+    "charges",
+    "high",
+    "volume"
+   ],
+   "examples": [
+    "good, make it a little more user friendly",
+    "it is a good platform and is continuously adding new features. please add more Indicators line showing volume in each candles",
+    "It is hard to focus on nunbers and letters. So please increase the font size. Apart from that all features are easily accessible."
+   ]
+  },
+  {
+   "reviews": 53,
+   "terms": [
+    "app",
+    "experience",
+    "ui",
+    "ai",
+    "add"
+   ],
+   "examples": [
+    "5 star is not enough for this app, but this app is very trustable. I would like to request keep this trust as several Era’s",
+    "App is excellent. I have a suggestion. Please give a 'Select all' option in set alert so that deletion of alerts will be easy",
+    "Great app, best UI hands down. One point of feedback would be that there's no home button anywhere, so when you search multiple stocks/funds back to back, you n"
+   ]
+  },
+  {
+   "reviews": 51,
+   "terms": [
+    "customer",
+    "support",
+    "service",
+    "customer support",
+    "worst"
+   ],
+   "examples": [
+    "Worst customer support experience. It has been several days, and my account activation issue is still unresolved despite raising the query. There is no proper r",
+    "customer support is very bad . Human agents are not replying in chat and there is a very large time of waiting to connect to human on call and there is no optio",
+    "customer service is very poor . they are just avoiding instead of solving querry . very very worst experience ."
+   ]
+  },
+  {
+   "reviews": 48,
+   "terms": [
+    "good",
+    "thank",
+    "aap",
+    "nice",
+    "service"
+   ],
+   "examples": [
+    "excellent service provider, I feel very good",
+    "I am having a great experience",
+    "your service so very helpful thanks to you"
+   ]
+  },
+  {
+   "reviews": 48,
+   "terms": [
+    "na",
+    "hai",
+    "aa",
+    "se",
+    "ho"
+   ],
+   "examples": [
+    "m toh ek dum Ambani jesa bn gya hu",
+    "Ami maldangar amit bolchi rana da , ami groww install kora lol khalam go",
+    "khup chaan app ahhe Grow. UI pan mast ahhe"
+   ]
+  },
+  {
+   "reviews": 43,
+   "terms": [
+    "good",
+    "best",
+    "money",
+    "platform",
+    "earn"
+   ],
+   "examples": [
+    "it is good pralfrom of the finance",
+    "Nice way to earn more money",
+    "nice for middle class people to earn"
+   ]
+  },
+  {
+   "reviews": 41,
+   "terms": [
+    "easy",
+    "understand",
+    "beginners",
+    "good",
+    "easy understand"
+   ],
+   "examples": [
+    "Easy Interface, best for beginners and intermediate users",
+    "user friendly interface and make it easy to beginners loved it",
+    "it is so easy to understand and operate applications. even new users find it very easy."
+   ]
+  },
+  {
+   "reviews": 32,
+   "terms": [
+    "grow",
+    "groww",
+    "app",
+    "best",
+    "easy"
+   ],
+   "examples": [
+    "Very very nice app is Groww.",
+    "I really liked using the Grow application and had a very good experience. Thank you so much. Keep doing what you're doing.",
+    "good work groww iam work this app"
+   ]
+  },
+  {
+   "reviews": 31,
+   "terms": [
+    "chart",
+    "update",
+    "charts",
+    "add",
+    "indicator"
+   ],
+   "examples": [
+    "chart hanging fix it otherwise I will uninstall this app",
+    "If we have to see the chart of any company, then in 5 minutes the chart gets so badly legged or stops working that we have to close the app and restart it again",
+    "Everything in option & chain was going well before update and the candle and line chart in my app is not getting sync, the candle chart is now getting worse to "
+   ]
+  }
+ ]
+}
