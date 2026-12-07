@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.agents.weekly import explainer as explainer_agent
 from app.agents.weekly import steps as llm_steps
-from app.approvals.hashing import payload_hash
+from app.approvals.actions import create_actions_for_run
 from app.db.base import make_session_factory
 from app.db.models import (
     AuditLog,
@@ -403,25 +403,10 @@ def step_validate(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         raise NeedsAttention("validation failed: " + "; ".join(sorted(set(problems))))
 
 
-def render_explainer_text(ex: Explainer) -> str:
-    lines = [str(ex.title), ""] + [f"• {b['text']}" for b in ex.bullets] + ["", "Sources: " + " · ".join(ex.links)]
-    return "\n".join(lines)
-
-
 def step_create_actions(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
     pulse = s.scalars(select(Pulse).where(Pulse.weekly_run_id == ctx.run_id)).one()
     ex = s.scalars(select(Explainer).where(Explainer.weekly_run_id == ctx.run_id)).one()
-    heading = f"Weekly Pulse {ctx.iso_year}-W{ctx.iso_week:02d}"
-    specs = [
-        ("GDOC_APPEND_PULSE", pulse.id, {"doc_id": settings.gdoc_pulse_doc_id}, {"heading": heading, "text": str(pulse.body)}),
-        ("GDOC_APPEND_EXPLAINER", ex.id, {"doc_id": settings.gdoc_pulse_doc_id}, {"heading": f"Explainer {ex.code}", "text": render_explainer_text(ex)}),
-        ("GMAIL_DRAFT_PULSE", pulse.id, {"to": "env:GMAIL_PULSE_TO"},  # recipients resolve from config at execution: no addresses in the DB
-         {"subject": heading, "body": str(pulse.body) + "\n\n" + render_explainer_text(ex)}),
-        ("PUBLISH_CANONICAL_EXPLAINER", ex.id, {}, {"explainer_id": ex.id, "ref": ex.code}),
-    ]  # fmt: skip
-    for typ, subject_id, target, payload in specs:
-        s.add(PendingAction(weekly_run_id=ctx.run_id, type=typ, subject_id=subject_id, target=target, payload=payload,
-                            payload_hash=payload_hash({"type": typ, "target": target, "payload": payload}), status="awaiting_approval"))  # fmt: skip
+    create_actions_for_run(s, run, pulse, ex)
     pulse.status, ex.status = "pending_approval", "pending_approval"
 
 
