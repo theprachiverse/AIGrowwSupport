@@ -1,0 +1,293 @@
+"""Phase 9: every endpoint through the TestClient against a test database; role checks included (impl 13)."""
+
+import io
+
+import pytest
+from sqlalchemy import func, select
+
+from app.db.models import AuditLog, Draft, Explainer, Job, PendingAction, Question, Review
+from app.pipelines.response_loop import respond
+from app.pipelines.weekly_loop import run_weekly
+from tests.api.conftest import hdr
+from tests.pipelines.test_weekly_loop import csv_path, reviews, write_csv  # noqa: F401
+
+
+# ---------- auth ----------
+@pytest.mark.parametrize(
+    "headers,code", [({}, 401), (hdr("nope"), 401), (hdr("stranger"), 403), (hdr("unverified"), 403)]
+)
+def test_auth_rejections(client, headers, code):
+    assert client.get("/queue", headers=headers).status_code == code
+
+
+def test_health_is_public_and_responses_carry_a_request_id(client):
+    r = client.get("/health")
+    assert r.status_code == 200 and r.json() == {"status": "ok"} and len(r.headers["x-request-id"]) == 16
+
+
+def test_cors_allows_only_the_frontend_origin(client):
+    ok = client.options("/queue", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"})
+    bad = client.options("/queue", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    assert "access-control-allow-origin" not in bad.headers
+
+
+def test_openapi_lists_every_endpoint(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    for p in ("/questions", "/questions/import", "/queue", "/drafts/{draft_id}", "/drafts/{draft_id}/approve", "/drafts/{draft_id}/reject",
+              "/weekly-runs", "/weekly-runs/upload", "/weekly-runs/{run_id}", "/themes/{theme_id}/reviews", "/actions", "/actions/{action_id}/approve",
+              "/actions/{action_id}/reject", "/actions/{action_id}/mark-verified", "/sources", "/claims", "/explainers", "/explainers/{explainer_id}/retire",
+              "/health", "/metrics"):  # fmt: skip
+        assert p in paths, p
+
+
+# ---------- questions and drafts ----------
+def test_question_intake_redacts_at_the_edge_and_queues_a_job(client, factory):
+    r = client.post("/questions", json={"text": "My PAN is ABCDE1234F, what is exit load?"}, headers=hdr("sup"))
+    assert r.status_code == 201 and r.json()["pii_redacted"] is True
+    with factory() as s:
+        q = s.get(Question, r.json()["id"])
+        assert "ABCDE1234F" not in q.text and q.pii_redacted
+        job = s.scalars(select(Job)).one()
+        assert job.kind == "respond" and job.payload == {"question_id": q.id}
+        assert "ABCDE1234F" not in str([(a.meta) for a in s.scalars(select(AuditLog))])
+
+
+def test_validation_errors_never_echo_the_input(client):
+    r = client.post("/questions", json={"text": "9876543210"[:2]}, headers=hdr("sup"))
+    assert r.status_code == 422 and "98" not in r.text.replace("loc", "")
+
+
+def test_import_questions_csv(client, factory):
+    csv = "question\nWhat is NAV?\nhi\nWhat is ELSS lock-in?\n"
+    r = client.post(
+        "/questions/import", files={"file": ("q.csv", io.BytesIO(csv.encode()), "text/csv")}, headers=hdr("sup")
+    )
+    assert r.json() == {"created": 2, "skipped": 1}
+    bad = client.post(
+        "/questions/import", files={"file": ("q.csv", io.BytesIO(b"foo\nx\n"), "text/csv")}, headers=hdr("sup")
+    )
+    assert bad.status_code == 422
+    big = "question\n" + "\n".join(f"What is thing number {i}?" for i in range(201))
+    assert (
+        client.post(
+            "/questions/import", files={"file": ("q.csv", io.BytesIO(big.encode()), "text/csv")}, headers=hdr("sup")
+        ).status_code
+        == 413
+    )
+
+
+def _drafted(client, factory, store, allowlist, script, text="What is exit load?"):
+    qid = client.post("/questions", json={"text": text}, headers=hdr("sup")).json()["id"]
+    respond(qid, factory=factory, store=store, allowlist=allowlist)
+    return qid
+
+
+def test_queue_edit_approve_and_reject_a_draft(client, factory, store, allowlist, script):
+
+    qid = _drafted(client, factory, store, allowlist, script)
+    items = client.get("/queue?status=ready", headers=hdr("sup")).json()
+    if not items:
+        items = client.get("/queue?status=flagged", headers=hdr("sup")).json()
+    assert len(items) == 1 and items[0]["question"]["id"] == qid
+    d = items[0]["draft"]
+    assert d["citation_url"].startswith("https://") and d["footer"].startswith("Last updated")
+    edited = client.patch(f"/drafts/{d['id']}", json={"body": d["body"] + " Edited."}, headers=hdr("sup"))
+    assert edited.status_code == 200 and edited.json()["version"] == 2
+    leak = client.patch(f"/drafts/{d['id']}", json={"body": "Call me on 9876543210"}, headers=hdr("sup"))
+    assert leak.status_code == 422 and "9876543210" not in leak.text
+    assert client.post(f"/drafts/{d['id']}/approve", headers=hdr("sup")).json()["status"] == "approved"
+    assert client.post(f"/drafts/{d['id']}/approve", headers=hdr("sup")).status_code == 409
+    assert client.post(f"/drafts/{d['id']}/reject", json={"reason": "late"}, headers=hdr("sup")).status_code == 409
+    assert client.patch("/drafts/9999", json={"body": "x"}, headers=hdr("sup")).status_code == 404
+
+
+def test_reject_draft_with_a_reason(client, factory, store, allowlist, script):
+    _drafted(client, factory, store, allowlist, script)
+    with factory() as s:
+        did = s.scalars(select(Draft)).one().id
+    r = client.post(f"/drafts/{did}/reject", json={"reason": "wrong source"}, headers=hdr("sup"))
+    assert r.status_code == 200 and r.json()["status"] == "rejected"
+    assert client.post(f"/drafts/{did}/reject", json={"reason": ""}, headers=hdr("sup")).status_code == 422
+
+
+def test_queue_lists_undrafted_questions_as_queued(client):
+    client.post("/questions", json={"text": "What is NAV?"}, headers=hdr("sup"))
+    q = client.get("/queue?status=queued", headers=hdr("sup")).json()
+    assert len(q) == 1 and q[0]["draft"] is None
+
+
+# ---------- weekly ----------
+def test_trigger_defaults_to_previous_week_and_validates(client, factory):
+    r = client.post("/weekly-runs", json={}, headers=hdr("sup"))
+    assert r.status_code == 202 and 1 <= r.json()["iso_week"] <= 53
+    with factory() as s:
+        job = s.scalars(select(Job).where(Job.kind == "weekly_loop")).one()
+        assert job.payload["iso_year"] == r.json()["iso_year"] and job.payload["force"] == 0
+    assert client.post("/weekly-runs", json={"iso_year": 2026}, headers=hdr("sup")).status_code == 422
+    assert (
+        client.post("/weekly-runs", json={"iso_year": 2025, "iso_week": 53}, headers=hdr("sup")).status_code == 422
+    )  # 2025 has 52 ISO weeks
+    assert (
+        client.post(
+            "/weekly-runs", json={"iso_year": 2026, "iso_week": 49, "force": True}, headers=hdr("sup")
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/weekly-runs", json={"iso_year": 2026, "iso_week": 49, "force": True}, headers=hdr("apr")
+        ).status_code
+        == 202
+    )
+
+
+def test_upload_reviews_csv_redacts_and_reports(client, factory):
+    csv = (
+        "review_id,date,rating,text\n"
+        "a1,2026-12-01,2,Withdraw stuck and call 9876543210 please sort this out\n"
+        "a2,2026-12-02,1,9876543210 9876543211 ABCDE1234F\n"
+        "a1,2026-12-03,1,Duplicate id should be skipped by the importer\n"
+    )
+    r = client.post(
+        "/weekly-runs/upload", files={"file": ("r.csv", io.BytesIO(csv.encode()), "text/csv")}, headers=hdr("sup")
+    )
+    assert r.status_code == 201 and (
+        r.json()["rows_kept"],
+        r.json()["rows_dropped_pii"],
+        r.json()["rows_duplicate"],
+    ) == (1, 1, 1)
+    with factory() as s:
+        assert "9876543210" not in s.scalars(select(Review)).one().text
+    assert (
+        client.post(
+            "/weekly-runs/upload", files={"file": ("r.csv", io.BytesIO(b"a,b\n1,2\n"), "text/csv")}, headers=hdr("sup")
+        ).status_code
+        == 422
+    )
+
+
+@pytest.fixture
+def weekly(client, factory, store, allowlist, script, csv_path):  # noqa: F811
+    write_csv(csv_path, reviews(30))
+    return run_weekly(2026, 49, factory=factory, store=store, allowlist=allowlist)
+
+
+def test_run_list_detail_and_theme_traceability(client, weekly):
+    runs = client.get("/weekly-runs", headers=hdr("sup")).json()
+    assert runs[0]["id"] == weekly and runs[0]["status"] == "awaiting_approval"
+    d = client.get(f"/weekly-runs/{weekly}", headers=hdr("sup")).json()
+    assert 3 <= len(d["themes"]) <= 5 and d["pulse"]["word_count"] <= 250 and len(d["pulse"]["quotes"]) == 3
+    assert d["explainer"]["status"] == "pending_approval" and len(d["actions"]) == 4 and d["confusion"]["statement"]
+    th = client.get(f"/themes/{d['themes'][0]['id']}/reviews?limit=5", headers=hdr("sup")).json()
+    assert th["total"] == d["themes"][0]["review_count"] and len(th["reviews"]) == 5 and "distance" in th["reviews"][0]
+    assert client.get("/weekly-runs/9999", headers=hdr("sup")).status_code == 404
+    assert client.get("/themes/9999/reviews", headers=hdr("sup")).status_code == 404
+
+
+# ---------- actions ----------
+def test_support_cannot_approve_actions_but_can_list_them(client, weekly):
+    acts = client.get("/actions", headers=hdr("sup")).json()
+    assert len(acts) == 4 and all(a["validators"] and a["payload_hash"] for a in acts)
+    pulse = next(a for a in acts if a["type"] == "GDOC_APPEND_PULSE")
+    assert f"ref: A-{pulse['id']}" in pulse["payload_preview"] and pulse["destination"]["kind"] == "google_doc"
+    r = client.post(f"/actions/{pulse['id']}/approve", json={"payload_hash": pulse["payload_hash"]}, headers=hdr("sup"))
+    assert r.status_code == 403
+    assert client.post(f"/actions/{pulse['id']}/reject", headers=hdr("sup")).status_code == 403
+
+
+def test_approver_flow_hash_conflict_and_single_action(client, factory, weekly):
+    acts = {a["type"]: a for a in client.get("/actions", headers=hdr("apr")).json()}
+    a = acts["GMAIL_DRAFT_PULSE"]
+    assert (
+        client.post(f"/actions/{a['id']}/approve", json={"payload_hash": "0" * 64}, headers=hdr("apr")).status_code
+        == 409
+    )
+    assert (
+        client.post(f"/actions/{a['id']}/approve", json={"payload_hash": "short"}, headers=hdr("apr")).status_code
+        == 422
+    )
+    ok = client.post(f"/actions/{a['id']}/approve", json={"payload_hash": a["payload_hash"]}, headers=hdr("apr"))
+    assert ok.status_code == 200
+    assert (
+        client.post(
+            f"/actions/{a['id']}/approve", json={"payload_hash": a["payload_hash"]}, headers=hdr("apr")
+        ).status_code
+        == 409
+    )
+    with factory() as s:
+        assert s.scalar(select(func.count()).select_from(Job).where(Job.kind == "execute_action")) == 1
+        assert (
+            s.scalar(select(func.count()).select_from(PendingAction).where(PendingAction.status == "awaiting_approval"))
+            == 3
+        )
+    assert (
+        client.post(f"/actions/{acts['GDOC_APPEND_PULSE']['id']}/reject", headers=hdr("apr")).json()["status"]
+        == "rejected"
+    )
+
+
+def test_mark_verified_resolves_unknown_outcomes(client, factory, weekly):
+    from sqlalchemy import update
+
+    acts = client.get("/actions", headers=hdr("apr")).json()
+    a1, a2 = acts[0]["id"], acts[1]["id"]
+    with factory() as s, s.begin():
+        s.execute(
+            update(PendingAction)
+            .where(PendingAction.id.in_([a1, a2]))
+            .values(status="needs_verification", approved_by="x", approved_hash="h")
+        )
+    assert (
+        client.post(f"/actions/{a1}/mark-verified", json={"outcome": "executed"}, headers=hdr("sup")).status_code == 403
+    )
+    assert (
+        client.post(f"/actions/{a1}/mark-verified", json={"outcome": "executed"}, headers=hdr("apr")).json()["status"]
+        == "executed"
+    )
+    back = client.post(f"/actions/{a2}/mark-verified", json={"outcome": "not_executed"}, headers=hdr("apr")).json()
+    assert back["status"] == "awaiting_approval"
+    with factory() as s:
+        assert s.get(PendingAction, a2).approved_hash is None  # needs a fresh approval
+    assert (
+        client.post(f"/actions/{a1}/mark-verified", json={"outcome": "executed"}, headers=hdr("apr")).status_code == 409
+    )
+    assert client.post(f"/actions/{a1}/mark-verified", json={"outcome": "maybe"}, headers=hdr("apr")).status_code == 422
+
+
+# ---------- explainers, sources, metrics ----------
+def test_explainers_list_and_retire(client, factory, weekly):
+    from app.approvals import executor
+
+    acts = {a["type"]: a for a in client.get("/actions", headers=hdr("apr")).json()}
+    pub = acts["PUBLISH_CANONICAL_EXPLAINER"]
+    client.post(f"/actions/{pub['id']}/approve", json={"payload_hash": pub["payload_hash"]}, headers=hdr("apr"))
+    executor.execute(pub["id"], factory)
+    exs = client.get("/explainers?status=published", headers=hdr("sup")).json()
+    assert len(exs) == 1 and exs[0]["times_reused"] == 0
+    eid = exs[0]["id"]
+    assert client.post(f"/explainers/{eid}/retire", json={"reason": "outdated"}, headers=hdr("sup")).status_code == 403
+    assert (
+        client.post(f"/explainers/{eid}/retire", json={"reason": "outdated"}, headers=hdr("apr")).json()["status"]
+        == "retired"
+    )
+    assert client.post(f"/explainers/{eid}/retire", json={"reason": "again"}, headers=hdr("apr")).status_code == 409
+    with factory() as s:
+        assert s.get(Explainer, eid).retired_reason == "outdated"
+
+
+def test_claims_need_exactly_one_filter_and_sources_list(client, store, allowlist, factory, script):
+    assert client.get("/claims", headers=hdr("sup")).status_code == 422
+    assert client.get("/claims?draft_id=1&explainer_id=1", headers=hdr("sup")).status_code == 422
+    _drafted(client, factory, store, allowlist, script)
+    with factory() as s:
+        did = s.scalars(select(Draft)).one().id
+    claims = client.get(f"/claims?draft_id={did}", headers=hdr("sup")).json()
+    assert claims and claims[0]["source_url"].startswith("https://") and claims[0]["chunk_text"]
+    assert any(s["url"] == claims[0]["source_url"] for s in client.get("/sources", headers=hdr("sup")).json())
+
+
+def test_metrics_requires_auth_and_reports_counts(client, factory, weekly):
+    assert client.get("/metrics").status_code == 401
+    m = client.get("/metrics", headers=hdr("sup")).json()
+    assert m["actions"] == {"awaiting_approval": 4} and m["last_weekly_run"]["status"] == "awaiting_approval"

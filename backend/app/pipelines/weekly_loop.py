@@ -509,7 +509,7 @@ def run_weekly(
     return run_id
 
 
-register("weekly_loop")(lambda iso_year, iso_week: run_weekly(int(iso_year), int(iso_week)))
+register("weekly_loop")(lambda iso_year, iso_week, force=0: run_weekly(int(iso_year), int(iso_week), force=bool(int(force))))
 
 
 def last_completed_week(today: date) -> tuple[int, int]:

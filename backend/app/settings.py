@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "eval", "prod"] = "dev"
     database_url: str = "postgresql+psycopg://groww:groww@localhost:5432/groww"
     tz_name: str = "Asia/Kolkata"
+    frontend_origin: str = "http://localhost:3000"
 
     # --- Claude (worker only) ---
     anthropic_api_key: str = ""

@@ -1,11 +1,16 @@
 """FastAPI app factory. Routers arrive in Phase 9; the privacy hooks are wired here from Phase 1."""
 
 import os
+import uuid
+from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import actions, drafts, explainers, health, questions, sources, weekly
 from app.privacy.errors import install_error_handlers
 from app.privacy.logging import configure_logging
+from app.settings import settings
 
 # Credential isolation (impl 11): only the worker may hold Google / MCP credentials. The API only records decisions.
 WORKER_ONLY_ENV = (
@@ -25,12 +30,21 @@ def create_app() -> FastAPI:
     configure_logging()  # PII-scrubbing log pipeline, before anything can log
     app = FastAPI(title="Groww Support & Feedback API", version="0.1.0")
     install_error_handlers(app)  # 422 bodies never echo input values
+    app.add_middleware(
+        CORSMiddleware, allow_origins=[settings.frontend_origin], allow_methods=["GET", "POST", "PATCH"],
+        allow_headers=["Authorization", "Content-Type"], expose_headers=["X-Request-ID"],
+    )  # fmt: skip
 
-    @app.get("/health")
-    def health() -> dict[str, str]:
-        # Deliberately minimal: no environment, version or dependency details.
-        return {"status": "ok"}
+    @app.middleware("http")
+    async def request_id(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        # No body or query logging anywhere: the id is the only thing that ties a log line to a request.
+        rid = uuid.uuid4().hex[:16]
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        return response
 
+    for r in (health.router, questions.router, drafts.router, weekly.router, actions.router, sources.router, explainers.router):
+        app.include_router(r)
     return app
 
 
