@@ -59,13 +59,14 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 
 ## E. Implementation phases (`implementation.md`)
 
-| # | Step | Blocked on |
+| # | Step | State |
 |---|---|---|
-| E1 | Phase 2: database, job queue, scheduler | Postgres/pgvector; Docker is not installed locally |
-| E2 | Phase 3: port `scripts/ml` retrieval to `backend/app/retrieval`; `sources.yaml` + `is_allowed()` | Owner: the 5 HDFC URLs and the M1 source list |
-| E3 | Phases 4–6: LLM wrapper, response loop, weekly loop | Anthropic API key; `policy.yaml` catalogue |
-| E4 | Phase 7: approval gate and MCP executor | Owner: Google Docs and Gmail MCP tool names and schemas |
-| E5 | Phases 8–13: loop connection, API/auth, frontend, evals, deployment, demo | Earlier phases |
+| E1 | Phase 2: database, job queue, scheduler | **Built** (SQLite-verified); PostgreSQL paths need Docker |
+| E2 | Phase 3: retrieval + allowlist | **Built**; allowlist is a dev fallback until the M1 list arrives |
+| E3 | Phases 4-6: LLM wrapper, response loop, weekly loop | **Built** with a scripted model; live run needs an API key |
+| E4 | Phase 7: approval gate, MCP executor | **Built** in mock mode; live needs the M2 tool schemas |
+| E5 | Phase 8, 9, 11: loop connection, API/auth, evals | **Built** |
+| E5b | Phases 10, 12, 13: frontend, deployment, demo | Not started |
 | E6 | First real `docker compose up` and a first CI run on GitHub | Docker installed; a GitHub remote |
 
 ## F. Owner input still needed
@@ -79,6 +80,4 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 
 ## G. Suggested order when work resumes
 
-**Owner instruction (2026-12-07, before shutdown): the NEXT RUN STARTS WITH D1 (question mining) and D3 (corpus PII and dedupe pass).** Do these two first, before any crawling.
-
-D1 → D3 → B1 → B2 → C1 (if approved) → C3 → E2 (once the HDFC URLs arrive) → E1.
+D1 and D3 are **done** (2026-12-07). Next: B1 → B2 → C1 → C2, D5, then the frontend (Phase 10) and deployment (Phase 12).
