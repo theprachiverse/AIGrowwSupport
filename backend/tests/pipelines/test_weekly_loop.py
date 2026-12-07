@@ -1,0 +1,249 @@
+"""Phase 6/8: the weekly loop, end to end with a scripted model and a fake embedder (impl 10, 12 tests)."""
+
+import csv
+
+import pytest
+from sqlalchemy import func, select
+
+from app.db.models import (
+    Confusion,
+    Explainer,
+    PendingAction,
+    Pulse,
+    PulseQuote,
+    PulseRepeatedQuestion,
+    Question,
+    Review,
+    Theme,
+    ThemeReview,
+    WeeklyRun,
+)
+from app.pipelines import connect
+from app.pipelines.questions import create_question
+from app.pipelines.weekly_loop import MAX_WORDS, Ctx, run_weekly, validate_run, word_count
+from app.settings import settings
+
+THEMES = {
+    "kyc": "My kyc verification keeps getting rejected even after I upload every document again",
+    "payment": "The payment failed twice and my bank still deducted the money from my account",
+    "withdraw": "Withdraw request is stuck for days and the money has not reached my bank yet",
+    "crash": "The app crash every time I open the portfolio screen after the latest update",
+}
+DAYS = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]
+
+
+def write_csv(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["review_id", "date", "iso_week", "rating", "text", "app_version"])
+        w.writerows(rows)
+
+
+def reviews(n_per_theme, extra=()):
+    rows, i = [], 0
+    for k, base in enumerate(THEMES.values()):
+        for j in range(n_per_theme[k] if isinstance(n_per_theme, list) else n_per_theme):
+            rows.append([f"r{i}", DAYS[i % 7], "2026-W49", 1 + (k % 3), f"{base} number {j}", "1.0"])
+            i += 1
+    rows += list(extra)
+    return rows
+
+
+@pytest.fixture
+def csv_path(tmp_path, monkeypatch):
+    p = tmp_path / "reviews.csv"
+    monkeypatch.setattr(settings, "reviews_csv_path", str(p))
+    monkeypatch.setattr(settings, "gdoc_pulse_doc_id", "doc-1")
+    monkeypatch.setattr(settings, "gmail_pulse_to", ["growth@example.com"])
+    return p
+
+
+def go(factory, store, allowlist, **kw):
+    return run_weekly(2026, 49, factory=factory, store=store, allowlist=allowlist, **kw)
+
+
+def test_full_run_reaches_awaiting_approval_with_four_pending_actions(factory, store, allowlist, script, csv_path):
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert (run.status, run.step, run.attention_reason) == ("awaiting_approval", "create_actions", None)
+        assert run.stats["reviews"] == 120 and run.stats["short_excluded"] == 0
+        themes = s.scalars(select(Theme).where(Theme.weekly_run_id == rid).order_by(Theme.rank)).all()
+        assert 3 <= len(themes) <= 5 and [t.is_top3 for t in themes][:3] == [True] * 3
+        assert all(
+            s.scalar(select(func.count()).select_from(ThemeReview).where(ThemeReview.theme_id == t.id)) for t in themes
+        )
+        assert len({t.label for t in themes}) == len(themes)
+        pulse = s.scalars(select(Pulse)).one()
+        assert word_count(pulse.body) <= MAX_WORDS and pulse.word_count == word_count(pulse.body)
+        quotes = s.scalars(select(PulseQuote)).all()
+        assert len(quotes) == 3 and all(f'"{s.get(Review, q.review_id).text}"' in pulse.body for q in quotes)
+        assert len(pulse.actions) == 3 and "Week 49, 30 Nov – 06 Dec 2026" in pulse.body
+        ex = s.scalars(select(Explainer)).one()
+        assert (
+            ex.status == "pending_approval"
+            and len(ex.links) == 2
+            and 1 <= len(ex.bullets) <= 6
+            and ex.code == "CE-2026-W49-01"
+        )
+        acts = s.scalars(select(PendingAction)).all()
+        assert sorted(a.type for a in acts) == [
+            "GDOC_APPEND_EXPLAINER",
+            "GDOC_APPEND_PULSE",
+            "GMAIL_DRAFT_PULSE",
+            "PUBLISH_CANONICAL_EXPLAINER",
+        ]
+        assert {a.status for a in acts} == {"awaiting_approval"} and all(len(a.payload_hash) == 64 for a in acts)
+        assert validate_run(s, Ctx(factory, store, allowlist, rid, 2026, 49)) == []
+        assert s.scalar(select(func.count()).select_from(Confusion)) == 1
+
+
+def test_rerun_without_force_is_a_no_op_and_force_makes_a_new_revision(factory, store, allowlist, script, csv_path):
+    write_csv(csv_path, reviews(30))
+    first = go(factory, store, allowlist)
+    assert go(factory, store, allowlist) == first
+    second = go(factory, store, allowlist, force=True)
+    with factory() as s:
+        assert second != first and s.get(WeeklyRun, second).revision == 2
+        assert s.get(WeeklyRun, second).status == "awaiting_approval"
+        assert s.scalar(select(func.count()).select_from(Review)) == 120  # the CSV was not imported twice
+
+
+def test_low_volume_week_still_produces_a_pulse_and_says_so(factory, store, allowlist, script, csv_path):
+    write_csv(csv_path, reviews([3, 3, 2, 2]))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        assert s.get(WeeklyRun, rid).status == "awaiting_approval"
+        assert s.scalar(select(func.count()).select_from(Theme)) == 1
+        assert "low review volume" in s.scalars(select(Pulse)).one().body
+
+
+def test_empty_week_needs_attention(factory, store, allowlist, script, csv_path):
+    write_csv(csv_path, [["x", "2026-01-05", "2026-W02", "5", "great app for investing in funds", "1"]])
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "no reviews" in run.attention_reason
+
+
+def test_short_reviews_are_counted_but_not_clustered(factory, store, allowlist, script, csv_path):
+    extra = [[f"s{i}", DAYS[i % 7], "2026-W49", "5", "good app", "1"] for i in range(10)]
+    write_csv(csv_path, reviews(30, extra))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        st = s.get(WeeklyRun, rid).stats
+        assert (st["reviews"], st["clustered"], st["short_excluded"]) == (130, 120, 10)
+        assert "10 too short to theme" in s.scalars(select(Pulse)).one().body
+
+
+def test_pii_reviews_are_redacted_dropped_or_kept_out_of_quotes(factory, store, allowlist, script, csv_path):
+    pii = [
+        [
+            "p1",
+            DAYS[0],
+            "2026-W49",
+            "1",
+            "withdraw stuck please call me on 9876543210 about my withdraw request today",
+            "1",
+        ],
+        ["p2", DAYS[1], "2026-W49", "1", "9876543210 9876543211 ABCDE1234F", "1"],  # mostly PII: dropped
+    ]
+    write_csv(csv_path, reviews(30, pii))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        texts = [str(r.text) for r in s.scalars(select(Review))]
+        assert not any("9876543210" in t or "ABCDE1234F" in t for t in texts)
+        assert s.scalars(select(Review).where(Review.external_review_id == "p2")).first() is None
+        p1 = s.scalars(select(Review).where(Review.external_review_id == "p1")).one()
+        assert p1.had_pii and "[REDACTED_PHONE]" in p1.text
+        assert p1.id not in {q.review_id for q in s.scalars(select(PulseQuote))}
+        assert s.get(WeeklyRun, rid).status == "awaiting_approval"
+
+
+def test_crashed_run_resumes_after_the_last_completed_step_without_duplicates(
+    factory, store, allowlist, script, csv_path, monkeypatch
+):
+    write_csv(csv_path, reviews(30))
+    from app.agents.weekly import steps
+
+    real = steps.label_theme
+    monkeypatch.setattr(steps, "label_theme", lambda **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError):
+        go(factory, store, allowlist)
+    with factory() as s:
+        run = s.scalars(select(WeeklyRun)).one()
+        assert (run.status, run.step) == ("failed", "cluster")
+        before = s.scalar(select(func.count()).select_from(Theme))
+    monkeypatch.setattr(steps, "label_theme", real)
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        assert s.get(WeeklyRun, rid).status == "awaiting_approval"
+        assert s.scalar(select(func.count()).select_from(Theme)) == before  # resumed at `label`, cluster not repeated
+        assert s.scalar(select(func.count()).select_from(WeeklyRun)) == 1
+
+
+def test_duplicate_theme_names_are_made_unique(factory, store, allowlist, script, csv_path):
+    script.duplicate_labels = True
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        labels = [t.label for t in s.scalars(select(Theme).where(Theme.weekly_run_id == rid))]
+        assert len(labels) == len(set(x.lower() for x in labels)) and len(labels) >= 3
+
+
+def test_pulse_over_250_words_is_retried_then_needs_attention(factory, store, allowlist, script, csv_path):
+    script.pulse_words = 120
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "pulse" in run.attention_reason
+        assert script.calls.count("pulse") == 3 and s.scalar(select(func.count()).select_from(Pulse)) == 0
+
+
+def test_explainer_needs_two_official_sources(factory, store, allowlist, script, csv_path):
+    script.explainer_single_source = True
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "explainer" in run.attention_reason
+        assert s.scalar(select(func.count()).select_from(PendingAction)) == 0  # nothing reaches the approval gate
+
+
+def _ask_factual(factory, n, text="What is exit load?", week_now=None):
+    with factory() as s, s.begin():
+        for _ in range(n):
+            q = create_question(s, text, now=week_now)
+            connect.assign_question_cluster(s, q, "What is exit load?", "exit_load", None)
+
+
+def test_five_repeats_in_a_week_surface_in_the_pulse(factory, store, allowlist, script, csv_path):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    now = datetime(2026, 12, 3, 12, tzinfo=ZoneInfo("Asia/Kolkata"))  # inside ISO week 2026-W49
+    _ask_factual(factory, 5, week_now=now)
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        body = s.scalars(select(Pulse)).one().body
+        assert "Repeated support questions" in body and '"What is exit load?" (5×)' in body
+        assert s.scalars(select(PulseRepeatedQuestion)).one().count == 5
+        assert s.get(WeeklyRun, rid).stats["repeated"][0]["n"] == 5
+
+
+def test_four_repeats_do_not_surface(factory):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    now = datetime(2026, 12, 3, 12, tzinfo=ZoneInfo("Asia/Kolkata"))
+    _ask_factual(factory, 4, week_now=now)
+    with factory() as s:
+        assert connect.repeated_questions(s, 2026, 49) == []
+        assert s.scalar(select(func.count()).select_from(Question)) == 4
+    _ask_factual(factory, 1, week_now=now)
+    with factory() as s:
+        assert [r.n for r in connect.repeated_questions(s, 2026, 49)] == [5]
+        assert connect.repeated_questions(s, 2026, 50) == []

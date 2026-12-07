@@ -214,4 +214,7 @@ def respond(
         raise
 
 
+from app.pipelines import connect  # noqa: E402
+
+AFTER_DRAFT.append(connect.after_draft)
 register("respond")(lambda question_id: respond(question_id))

@@ -1,6 +1,7 @@
 """Shared fakes for pipeline tests: scripted LLM client, in-memory corpus store, SQLite session factory."""
 
 import json
+import re
 from datetime import date
 from types import SimpleNamespace as NS
 from typing import Any
@@ -73,6 +74,9 @@ class Script:
         self.rag_mode = "answer"  # answer | not_covered | bad_number | refuse
         self.review = lambda draft: {"compliant": True, "flags": []}
         self.classify_refuses = False
+        self.duplicate_labels = False
+        self.pulse_words = 0
+        self.explainer_single_source = False
 
     def _rag(self, kw: dict[str, Any]) -> Any:
         msgs = kw["messages"]
@@ -95,8 +99,70 @@ class Script:
         return text(json.dumps({"status": "answered", "answer_sentences": sentences, "citation_chunk_id": cid,
                                 "claims": [{"text": sentences[0], "chunk_id": cid}], "docs_searched": ["Exit load explained"]}))  # fmt: skip
 
+    # ----- weekly roles -----
+    def _weekly(self, system: str, kw: dict[str, Any]) -> Any | None:
+        user = kw["messages"][0]["content"] if isinstance(kw["messages"][0]["content"], str) else ""
+        if system.startswith("You label one cluster"):
+            self.calls.append("label")
+            kw_terms = [w for w in ("kyc", "payment", "withdraw", "crash") if w in user.lower()]
+            word = kw_terms[0] if kw_terms else "other"
+            cat = {"kyc": "kyc", "payment": "payments", "withdraw": "withdrawals", "crash": "app_performance"}.get(
+                word, "other"
+            )
+            if self.duplicate_labels:
+                word = "same"
+            return text(
+                json.dumps(
+                    {
+                        "label": cat,
+                        "display_name": f"{word.title()} issues",
+                        "description": f"Users report {word} problems.",
+                    }
+                )
+            )
+        if system.startswith("You read app store reviews"):
+            self.calls.append("confusion")
+            first = re.search(r"Theme (\d+)", user)
+            ids = [int(x) for x in re.findall(r"\[(\d+)\]", user.split("Theme", 2)[1])][:4]
+            return text(
+                json.dumps(
+                    {
+                        "statement": "Why does the withdrawal take so long to arrive?",
+                        "theme_id": int(first.group(1)),
+                        "evidence_review_ids": ids,
+                    }
+                )
+            )
+        if system.startswith("You write the parts"):
+            self.calls.append("pulse")
+            n_themes = len(re.findall(r"^\d+\. ", user.split("Recurring confusion")[0], re.M))
+            cand = [int(x) for x in re.findall(r"^\[(\d+)\]", user.split("Quote candidates:")[1], re.M)]
+            quotes = cand[:3]
+            filler = " word" * self.pulse_words
+            return text(json.dumps({"theme_lines": [f"Users report problem {i}{filler}" for i in range(n_themes)], "confusion_line": "Withdrawal timing is unclear.",
+                                    "quote_review_ids": quotes, "actions": ["Explain withdrawal timing in app", "Add a status tracker", "Clarify KYC steps"]}))  # fmt: skip
+        if system.startswith("You write a canonical factual explainer"):
+            self.calls.append("explainer")
+            results = [
+                b
+                for m in kw["messages"]
+                if m["role"] == "user" and isinstance(m["content"], list)
+                for b in m["content"]
+            ]
+            if not results:
+                return tool_use("search_corpus", query="exit load kyc", scheme=None)
+            bullets = [{"text": "A typical exit load is 1% if redeemed within 12 months.", "chunk_id": "c1"},
+                       {"text": "KYC is mandatory before investing in mutual funds.", "chunk_id": "c2"}]  # fmt: skip
+            if self.explainer_single_source:
+                bullets = bullets[:1]
+            return text(json.dumps({"title": "Withdrawal and exit load basics", "bullets": bullets}))
+        return None
+
     def create(self, **kw: Any) -> Any:
         system = kw["system"][0]["text"]
+        weekly = self._weekly(system, kw)
+        if weekly is not None:
+            return weekly
         if system.startswith("You route questions"):
             self.calls.append("orchestrator")
             if self.classify_refuses:
@@ -111,11 +177,26 @@ class Script:
         return self._rag(kw)
 
 
+TOPICS = ("kyc", "payment", "withdraw", "crash")
+
+
+def fake_embed_passages(texts: list[str], batch_size: int = 64) -> list[list[float]]:
+    out = []
+    for tx in texts:
+        v = [0.0] * 384
+        k = next((j for j, w in enumerate(TOPICS) if w in tx.lower()), 4)
+        v[k] = 1.0
+        v[10 + (hash(tx) % 50)] = 0.05  # small deterministic-per-process noise
+        out.append(v)
+    return out
+
+
 @pytest.fixture
 def script(monkeypatch):
     s = Script()
     llm.set_client(NS(beta=NS(messages=NS(create=s.create))))
     monkeypatch.setattr(embed, "embed_query", lambda q: list(E0))
+    monkeypatch.setattr(embed, "embed_passages", fake_embed_passages)
     monkeypatch.setattr("app.llm.trace.make_session_factory", lambda *_: lambda: None)  # traces go through session=...
     yield s
     llm.set_client(None)

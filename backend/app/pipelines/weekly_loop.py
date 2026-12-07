@@ -1,0 +1,533 @@
+"""Weekly loop: CSV -> themes -> confusion -> pulse + canonical explainer -> `awaiting_approval` (impl 10, PS 4.1).
+
+A step runner with persisted progress: `weekly_runs.step` is the last completed step, so a crashed run resumes after
+it. Each step first deletes the rows it (and every later step) owns for this run, so a re-run never duplicates.
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.agents.weekly import explainer as explainer_agent
+from app.agents.weekly import steps as llm_steps
+from app.approvals.hashing import payload_hash
+from app.db.base import make_session_factory
+from app.db.models import (
+    AuditLog,
+    CanonicalChunk,
+    Confusion,
+    Explainer,
+    PendingAction,
+    Pulse,
+    PulseQuote,
+    PulseRepeatedQuestion,
+    Review,
+    ReviewUpload,
+    Theme,
+    ThemeReview,
+    WeeklyRun,
+)
+from app.jobs.handlers import register
+from app.llm.client import LLMRefusal
+from app.pipelines import connect
+from app.pipelines.weekly import ingest
+from app.pipelines.weekly.cluster import cluster_reviews, is_substantive
+from app.privacy.types import PIILeakError, assert_clean
+from app.retrieval.persist import ensure_chunk, vector_of
+from app.retrieval.sources import Allowlist
+from app.scope.validators import output_banned
+from app.settings import settings
+
+log = logging.getLogger("weekly_loop")
+
+STEPS = [
+    "ingest",
+    "cluster",
+    "label",
+    "rank",
+    "confusion",
+    "repeated_questions",
+    "pulse",
+    "explainer",
+    "validate",
+    "create_actions",
+]
+STATUS_FOR_STEP = {
+    "ingest": "ingesting", "cluster": "clustering", "label": "clustering", "rank": "clustering",
+    "confusion": "generating", "repeated_questions": "generating", "pulse": "generating", "explainer": "generating",
+    "validate": "validating", "create_actions": "validating",
+}  # fmt: skip
+MAX_WORDS, MAX_PULSE_ATTEMPTS = 250, 3
+CONFUSION_REVIEWS_PER_THEME, LABEL_REVIEWS = 25, 20
+
+
+class NeedsAttention(Exception):
+    """The run cannot continue without a human (no data, a generator that keeps failing its checks)."""
+
+
+@dataclass
+class Ctx:
+    factory: sessionmaker[Session]
+    store: Any
+    allowlist: Allowlist
+    run_id: int
+    iso_year: int
+    iso_week: int
+
+
+# ---------- helpers ----------
+def week_range(iso_year: int, iso_week: int) -> str:
+    a, b = ingest.week_bounds(iso_year, iso_week)
+    return f"{a:%d %b} – {b:%d %b %Y}"
+
+
+def word_count(body: str) -> int:
+    return len(body.split())
+
+
+def _purge_from(s: Session, run_id: int, step: str) -> None:
+    """Delete everything owned by `step` and the steps after it (idempotent re-runs)."""
+    later = set(STEPS[STEPS.index(step) :])
+    if "create_actions" in later:
+        s.execute(delete(PendingAction).where(PendingAction.weekly_run_id == run_id))
+    pulse_ids = list(s.scalars(select(Pulse.id).where(Pulse.weekly_run_id == run_id)))
+    if "explainer" in later:
+        ex_ids = list(s.scalars(select(Explainer.id).where(Explainer.weekly_run_id == run_id)))
+        if ex_ids:
+            s.execute(delete(CanonicalChunk).where(CanonicalChunk.explainer_id.in_(ex_ids)))
+            s.execute(delete(Explainer).where(Explainer.id.in_(ex_ids)))
+    if "pulse" in later and pulse_ids:
+        s.execute(delete(PulseQuote).where(PulseQuote.pulse_id.in_(pulse_ids)))
+        s.execute(delete(PulseRepeatedQuestion).where(PulseRepeatedQuestion.pulse_id.in_(pulse_ids)))
+        s.execute(delete(Pulse).where(Pulse.id.in_(pulse_ids)))
+    if "confusion" in later:
+        s.execute(delete(Confusion).where(Confusion.weekly_run_id == run_id))
+    if "cluster" in later:
+        theme_ids = list(s.scalars(select(Theme.id).where(Theme.weekly_run_id == run_id)))
+        if theme_ids:
+            s.execute(delete(ThemeReview).where(ThemeReview.theme_id.in_(theme_ids)))
+            s.execute(delete(Theme).where(Theme.id.in_(theme_ids)))
+
+
+def _substantive_reviews(s: Session, ctx: Ctx) -> list[Review]:
+    return [r for r in ingest.reviews_for_week(s, ctx.iso_year, ctx.iso_week) if is_substantive(str(r.text))]
+
+
+# ---------- steps ----------
+def step_ingest(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    path = Path(settings.reviews_csv_path)
+    if path.exists():
+        mtime = datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat()
+        marker = f"{path.name}@{mtime}"
+        if s.scalar(select(func.count()).select_from(ReviewUpload).where(ReviewUpload.filename == marker)) == 0:
+            up_id = ingest.import_csv(s, path, "scheduler")
+            s.get(ReviewUpload, up_id).filename = marker  # type: ignore[union-attr]  # re-import only when the file changes
+    week = ingest.reviews_for_week(s, ctx.iso_year, ctx.iso_week)
+    if not week:
+        raise NeedsAttention(f"no reviews for ISO week {ctx.iso_year}-W{ctx.iso_week:02d}")
+    subst = [r for r in week if is_substantive(str(r.text))]
+    if not subst:
+        raise NeedsAttention("no review has at least 4 words")
+    ingest.fill_embeddings(s, subst)
+    run.stats = {
+        "reviews": len(week),
+        "clustered": len(subst),
+        "short_excluded": len(week) - len(subst),
+        "low_volume": len(subst) < 20,
+    }
+
+
+def step_cluster(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    rows = _substantive_reviews(s, ctx)
+    X = np.asarray([r.embedding for r in rows], dtype=np.float32)
+    themes = cluster_reviews(X, [str(r.text) for r in rows], [r.rating for r in rows])
+    stats = dict(run.stats)
+    stats["terms"] = {}
+    for i, t in enumerate(themes, 1):
+        th = Theme(
+            weekly_run_id=ctx.run_id,
+            label=f"Theme {i}",
+            review_count=len(t.members),
+            rank=i,
+            is_top3=i <= 3,
+            centroid=t.centroid.tolist(),
+        )
+        s.add(th)
+        s.flush()
+        stats["terms"][str(th.id)] = t.top_terms
+        for m, d in zip(t.members, t.distances, strict=True):
+            s.add(ThemeReview(theme_id=th.id, review_id=rows[m].id, distance=d))
+    run.stats = stats
+
+
+def _theme_reviews(s: Session, theme_id: int, limit: int) -> list[tuple[int, str]]:
+    q = (
+        select(Review.id, Review.text)
+        .join(ThemeReview, ThemeReview.review_id == Review.id)
+        .where(ThemeReview.theme_id == theme_id)
+        .order_by(ThemeReview.distance)
+        .limit(limit)
+    )
+    return [(int(i), str(t)) for i, t in s.execute(q)]
+
+
+def step_label(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    used: set[str] = set()
+    for n, th in enumerate(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id).order_by(Theme.rank)), 1):
+        out = llm_steps.label_theme(
+            run_id=ctx.run_id, theme_no=n, rows=_theme_reviews(s, th.id, LABEL_REVIEWS),
+            terms=run.stats.get("terms", {}).get(str(th.id), []), session=s,
+        )  # fmt: skip
+        name, k = out.display_name.strip() or out.label, 2
+        while name.lower() in used:  # display names must be unique across themes
+            name, k = f"{out.display_name.strip()} ({k})", k + 1
+        used.add(name.lower())
+        th.label, th.description = (
+            assert_clean(name, what="theme label")[:80],
+            assert_clean(out.description, what="theme description"),
+        )
+
+
+def step_rank(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    themes = list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id)))
+    mean = {
+        t.id: float(s.scalar(select(func.avg(Review.rating)).join(ThemeReview, ThemeReview.review_id == Review.id).where(ThemeReview.theme_id == t.id)) or 3.0)
+        for t in themes
+    }  # fmt: skip
+    for i, t in enumerate(sorted(themes, key=lambda t: (-t.review_count, mean[t.id])), 1):
+        t.rank, t.is_top3 = i, i <= 3
+
+
+def _top3(s: Session, ctx: Ctx) -> list[Theme]:
+    return list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id, Theme.is_top3).order_by(Theme.rank)))
+
+
+def step_confusion(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    top = _top3(s, ctx)
+    out = llm_steps.find_confusion(
+        run_id=ctx.run_id, themes={t.id: _theme_reviews(s, t.id, CONFUSION_REVIEWS_PER_THEME) for t in top},
+        names={t.id: str(t.label) for t in top}, session=s,
+    )  # fmt: skip
+    s.add(Confusion(weekly_run_id=ctx.run_id, theme_id=out.theme_id, statement=assert_clean(out.statement, what="confusion"),
+                    evidence_review_ids=sorted(set(out.evidence_review_ids))))  # fmt: skip
+
+
+def step_repeated(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    rep = connect.repeated_questions(s, ctx.iso_year, ctx.iso_week)
+    run.stats = {
+        **run.stats,
+        "repeated": [{"cluster_id": r.cluster_id, "n": r.n, "text": r.canonical_text} for r in rep],
+    }
+
+
+def quote_candidates(s: Session, ctx: Ctx, top: list[Theme]) -> dict[int, tuple[int, str]]:
+    """R6: no PII, no [REDACTED_ token, 8-40 words, nearest the centroid, 6 per theme. id -> (theme_id, text)."""
+    out: dict[int, tuple[int, str]] = {}
+    for t in top:
+        got = 0
+        q = (
+            select(Review.id, Review.text, Review.had_pii)
+            .join(ThemeReview, ThemeReview.review_id == Review.id)
+            .where(ThemeReview.theme_id == t.id)
+            .order_by(ThemeReview.distance)
+        )
+        for rid, text, had_pii in s.execute(q):
+            n = len(str(text).split())
+            if had_pii or "[REDACTED_" in str(text) or not 8 <= n <= 40:
+                continue
+            out[int(rid)] = (t.id, str(text))
+            got += 1
+            if got == 6:
+                break
+    return out
+
+
+def render_pulse(
+    run: WeeklyRun,
+    top: list[Theme],
+    lines: list[str],
+    confusion_line: str,
+    quotes: list[str],
+    repeated: list[dict[str, Any]],
+    actions: list[str],
+) -> str:
+    st = run.stats
+    low = " · low review volume" if st.get("low_volume") else ""
+    out = [
+        f"Groww Weekly Product Pulse: Week {run.iso_week}, {week_range(run.iso_year, run.iso_week)}",
+        f"Reviews analysed: {st['reviews']} ({st['short_excluded']} too short to theme) · Themes: {len(top)}{low}", "", "Top themes",
+    ]  # fmt: skip
+    out += [
+        f"{i}. {t.label} ({t.review_count} reviews): {line}"
+        for i, (t, line) in enumerate(zip(top, lines, strict=False), 1)
+    ]
+    out += ["", f"Recurring confusion: {confusion_line}", "", "What users said"] + [f'• "{q}"' for q in quotes]
+    if repeated:
+        out += ["", "Repeated support questions (≥5 this week)"] + [
+            f'• "{r["text"]}" ({r["n"]}×)' for r in repeated[:3]
+        ]
+    out += ["", "Action ideas"] + [f"{i}. {a}" for i, a in enumerate(actions, 1)]
+    return "\n".join(out)
+
+
+def step_pulse(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    top = _top3(s, ctx)
+    conf = s.scalars(select(Confusion).where(Confusion.weekly_run_id == ctx.run_id)).one()
+    cands = quote_candidates(s, ctx, top)
+    repeated = list(run.stats.get("repeated", []))
+    summary = "\n".join(f"{i}. {t.label}: {t.description} ({t.review_count} reviews)" for i, t in enumerate(top, 1))
+    feedback = ""
+    for _ in range(MAX_PULSE_ATTEMPTS):
+        parts = llm_steps.write_pulse_parts(
+            run_id=ctx.run_id, summary=summary, confusion=str(conf.statement), repeated=[r["text"] for r in repeated[:3]],
+            candidates={rid: txt for rid, (_t, txt) in cands.items()}, feedback=feedback, session=s,
+        )  # fmt: skip
+        ids = list(dict.fromkeys(parts.quote_review_ids))
+        want_quotes = min(3, len(cands))
+        if (
+            len(ids) != want_quotes
+            or not set(ids) <= set(cands)
+            or len(parts.actions) != 3
+            or len(parts.theme_lines) != len(top)
+        ):
+            feedback = f"\n\nYour previous answer was rejected: need exactly {len(top)} theme_lines, {want_quotes} distinct quote ids from the candidates and 3 actions."
+            continue
+        quotes = [cands[i][1] for i in ids]  # verbatim review text; the model only chose ids
+        body = render_pulse(run, top, parts.theme_lines, parts.confusion_line, quotes, repeated, parts.actions)
+        n = word_count(body)
+        if n > MAX_WORDS:
+            feedback = f"\n\nRendered pulse is {n} words; the limit is {MAX_WORDS}. Shorten theme_lines and actions."
+            continue
+        if output_banned(body):
+            feedback = "\n\nYour previous answer used banned advice wording. Rewrite it as plain facts."
+            continue
+        pulse = Pulse(
+            weekly_run_id=ctx.run_id,
+            body=assert_clean(body, what="pulse"),
+            word_count=n,
+            actions=list(parts.actions),
+            status="draft",
+        )
+        s.add(pulse)
+        s.flush()
+        for pos, rid in enumerate(ids, 1):
+            s.add(PulseQuote(pulse_id=pulse.id, review_id=rid, position=pos))
+        for r in repeated:
+            s.add(PulseRepeatedQuestion(pulse_id=pulse.id, cluster_id=r["cluster_id"], count=r["n"]))
+        return
+    raise NeedsAttention(f"pulse did not pass its checks after {MAX_PULSE_ATTEMPTS} attempts")
+
+
+def step_explainer(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    conf = s.scalars(select(Confusion).where(Confusion.weekly_run_id == ctx.run_id)).one()
+    try:
+        draft, seen = explainer_agent.build_explainer(
+            run_id=ctx.run_id, confusion=str(conf.statement), store=ctx.store, allowlist=ctx.allowlist, session=s
+        )
+    except llm_steps.StepFailed as e:
+        raise NeedsAttention(str(e)) from e
+    bullets, links = [], []
+    for b in draft.bullets:
+        hit = seen[b.chunk_id]
+        sid = ensure_chunk(s, hit, vector_of(ctx.store, hit))
+        bullets.append({"text": b.text, "chunk_id": b.chunk_id, "source_id": sid})
+        if hit.url not in links:
+            links.append(hit.url)
+    code = f"CE-{ctx.iso_year}-W{ctx.iso_week:02d}-{run.revision:02d}"
+    s.add(Explainer(code=code, weekly_run_id=ctx.run_id, confusion_id=conf.id, title=assert_clean(draft.title, what="explainer title"),
+                    bullets=bullets, links=links[:2], status="draft"))  # fmt: skip
+
+
+def validate_run(s: Session, ctx: Ctx) -> list[str]:
+    """Independent of the generators: every weekly invariant re-checked from the stored rows."""
+    problems: list[str] = []
+    themes = list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id)))
+    if not 1 <= len(themes) <= 5:
+        problems.append("themes must be 1 to 5")
+    if sum(t.is_top3 for t in themes) != min(3, len(themes)):
+        problems.append("top 3 not marked")
+    for t in themes:
+        if not s.scalar(select(func.count()).select_from(ThemeReview).where(ThemeReview.theme_id == t.id)):
+            problems.append("a theme has no reviews")
+    pulse = s.scalars(select(Pulse).where(Pulse.weekly_run_id == ctx.run_id)).first()
+    ex = s.scalars(select(Explainer).where(Explainer.weekly_run_id == ctx.run_id)).first()
+    if pulse is None:
+        problems.append("no pulse")
+    else:
+        if word_count(str(pulse.body)) > MAX_WORDS:
+            problems.append("pulse over 250 words")
+        qs = list(s.scalars(select(PulseQuote).where(PulseQuote.pulse_id == pulse.id)))
+        want = min(3, sum(1 for _ in quote_candidates(s, ctx, _top3(s, ctx))))
+        if len(qs) != want:
+            problems.append(f"pulse needs exactly {want} quotes")
+        for q in qs:
+            r = s.get(Review, q.review_id)
+            if r is None or f'"{r.text}"' not in str(pulse.body):
+                problems.append("a quote is not verbatim")
+        if len(list(pulse.actions)) != 3:
+            problems.append("pulse needs exactly 3 actions")
+        if output_banned(str(pulse.body)):
+            problems.append("banned phrase in pulse")
+    if ex is None:
+        problems.append("no explainer")
+    else:
+        if not 1 <= len(ex.bullets) <= 6:
+            problems.append("explainer bullets must be 1 to 6")
+        if len(set(ex.links)) < 2 and len({b["source_id"] for b in ex.bullets}) >= 2:
+            problems.append("explainer needs 2 links")
+        if len(ex.links) > 2 or any(not ctx.allowlist.is_allowed(u) for u in ex.links):
+            problems.append("explainer links must be at most 2 and allowlisted")
+        if len({b["source_id"] for b in ex.bullets}) < 2:
+            problems.append("explainer must cite 2 official sources")
+        for b in ex.bullets:
+            if output_banned(b["text"]):
+                problems.append("banned phrase in explainer")
+    for text in ([str(pulse.body)] if pulse else []) + ([b["text"] for b in ex.bullets] if ex else []):
+        try:
+            assert_clean(text, what="weekly artifact")
+        except PIILeakError:
+            problems.append("PII in a weekly artifact")
+    return problems
+
+
+def step_validate(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    problems = validate_run(s, ctx)
+    if problems:
+        raise NeedsAttention("validation failed: " + "; ".join(sorted(set(problems))))
+
+
+def render_explainer_text(ex: Explainer) -> str:
+    lines = [str(ex.title), ""] + [f"• {b['text']}" for b in ex.bullets] + ["", "Sources: " + " · ".join(ex.links)]
+    return "\n".join(lines)
+
+
+def step_create_actions(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    pulse = s.scalars(select(Pulse).where(Pulse.weekly_run_id == ctx.run_id)).one()
+    ex = s.scalars(select(Explainer).where(Explainer.weekly_run_id == ctx.run_id)).one()
+    heading = f"Weekly Pulse {ctx.iso_year}-W{ctx.iso_week:02d}"
+    specs = [
+        ("GDOC_APPEND_PULSE", pulse.id, {"doc_id": settings.gdoc_pulse_doc_id}, {"heading": heading, "text": str(pulse.body)}),
+        ("GDOC_APPEND_EXPLAINER", ex.id, {"doc_id": settings.gdoc_pulse_doc_id}, {"heading": f"Explainer {ex.code}", "text": render_explainer_text(ex)}),
+        ("GMAIL_DRAFT_PULSE", pulse.id, {"to": "env:GMAIL_PULSE_TO"},  # recipients resolve from config at execution: no addresses in the DB
+         {"subject": heading, "body": str(pulse.body) + "\n\n" + render_explainer_text(ex)}),
+        ("PUBLISH_CANONICAL_EXPLAINER", ex.id, {}, {"explainer_id": ex.id, "ref": ex.code}),
+    ]  # fmt: skip
+    for typ, subject_id, target, payload in specs:
+        s.add(PendingAction(weekly_run_id=ctx.run_id, type=typ, subject_id=subject_id, target=target, payload=payload,
+                            payload_hash=payload_hash({"type": typ, "target": target, "payload": payload}), status="awaiting_approval"))  # fmt: skip
+    pulse.status, ex.status = "pending_approval", "pending_approval"
+
+
+STEP_FUNCS: dict[str, Callable[[Session, Ctx, WeeklyRun], None]] = {
+    "ingest": step_ingest, "cluster": step_cluster, "label": step_label, "rank": step_rank, "confusion": step_confusion,
+    "repeated_questions": step_repeated, "pulse": step_pulse, "explainer": step_explainer, "validate": step_validate,
+    "create_actions": step_create_actions,
+}  # fmt: skip
+
+
+# ---------- runner ----------
+def _run(s: Session, run_id: int) -> WeeklyRun:
+    run = s.get(WeeklyRun, run_id)
+    assert run is not None
+    return run
+
+
+def get_or_create_run(s: Session, iso_year: int, iso_week: int, force: bool) -> WeeklyRun:
+    latest = s.scalars(
+        select(WeeklyRun)
+        .where(WeeklyRun.iso_year == iso_year, WeeklyRun.iso_week == iso_week)
+        .order_by(WeeklyRun.revision.desc())
+    ).first()
+    if latest is None or force:
+        run = WeeklyRun(
+            iso_year=iso_year,
+            iso_week=iso_week,
+            revision=(latest.revision + 1) if latest else 1,
+            status="scheduled",
+            started_at=datetime.now(UTC),
+        )
+        s.add(run)
+        s.flush()
+        s.add(AuditLog(actor="system", entity="weekly_run", entity_id=run.id, action="created", to_status="scheduled"))
+        return run
+    return latest
+
+
+def run_weekly(
+    iso_year: int, iso_week: int, *, force: bool = False, factory: sessionmaker[Session] | None = None, store: Any = None, allowlist: Allowlist | None = None,
+) -> int:  # fmt: skip
+    factory = factory or make_session_factory()
+    if store is None or allowlist is None:
+        from app.retrieval.runtime import get_allowlist, get_store
+
+        store, allowlist = store or get_store(), allowlist or get_allowlist()
+    with factory() as s, s.begin():
+        run = get_or_create_run(s, iso_year, iso_week, force)
+        run_id = run.id
+        if not force and run.status in ("awaiting_approval", "completed"):
+            return run_id  # nothing to do: the scheduler may fire twice
+        start = STEPS.index(run.step) + 1 if run.step else 0
+    ctx = Ctx(factory, store, allowlist, run_id, iso_year, iso_week)
+    for name in STEPS[start:]:
+        with factory() as s, s.begin():
+            run = _run(s, run_id)
+            run.status, run.attention_reason = STATUS_FOR_STEP[name], None
+        try:
+            with factory() as s, s.begin():
+                run = _run(s, run_id)
+                _purge_from(s, run_id, name)
+                STEP_FUNCS[name](s, ctx, run)
+                run.step = name
+        except NeedsAttention as e:
+            with factory() as s, s.begin():
+                run = _run(s, run_id)
+                run.status, run.attention_reason = "needs_attention", str(e)[:300]
+                s.add(
+                    AuditLog(
+                        actor="system",
+                        entity="weekly_run",
+                        entity_id=run_id,
+                        action="needs_attention",
+                        meta={"step": name},
+                    )
+                )
+            return run_id
+        except LLMRefusal:
+            with factory() as s, s.begin():
+                run = _run(s, run_id)
+                run.status, run.attention_reason = "needs_attention", f"model refused at step {name}"
+            return run_id
+        except Exception:
+            with factory() as s, s.begin():
+                run = _run(s, run_id)
+                run.status, run.attention_reason = "failed", f"error in step {name}"
+            raise
+    with factory() as s, s.begin():
+        run = _run(s, run_id)
+        run.status, run.finished_at = "awaiting_approval", datetime.now(UTC)
+        s.add(
+            AuditLog(
+                actor="system",
+                entity="weekly_run",
+                entity_id=run_id,
+                action="awaiting_approval",
+                to_status="awaiting_approval",
+            )
+        )
+    return run_id
+
+
+register("weekly_loop")(lambda iso_year, iso_week: run_weekly(int(iso_year), int(iso_week)))
+
+
+def last_completed_week(today: date) -> tuple[int, int]:
+    from app.jobs.scheduler import previous_iso_week
+
+    return previous_iso_week(today)
