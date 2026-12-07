@@ -34,6 +34,9 @@ PAN_PATTERNS = [
     # All upper case (how a PAN is written; ordinary prose is not): any separators, even mixed,
     # e.g. "ABCDE 1234F", "ABCDE1234 F", "ABCDE 1234-F"
     re.compile(rf"{_B}[A-Z]{{5}}{_PAN_SEP_OPT}\d{{4}}{_PAN_SEP_OPT}[A-Z]{_E}"),
+    # All upper case, regrouped anywhere ("LHLT F185 0Y", the way a long ID is copied in fours): at most one separator
+    # between any two characters of the 5 letters + 4 digits + 1 letter shape
+    re.compile(rf"{_B}[A-Z](?:[\s\-./_]?[A-Z]){{4}}[\s\-./_]?\d(?:[\s\-./_]?\d){{3}}[\s\-./_]?[A-Z]{_E}"),
 ]
 
 # digits joined by: 1-2 spaces, a dash with optional spaces around it, or one of . / _ , with NO

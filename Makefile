@@ -1,7 +1,6 @@
 # Convenience targets. Every one is a plain command, so `make` is optional (impl §2.1).
-# `make eval` arrives with Phase 11.
 
-.PHONY: up down db sync lint typecheck test check api worker
+.PHONY: up down db sync lint typecheck test check api worker eval
 
 up:           ## start db, api and worker in Docker
 	docker compose up --build
@@ -31,3 +30,7 @@ api:          ## run the API locally on :8000
 
 worker:       ## run the worker locally
 	cd backend && uv run python -m app.worker
+
+eval:         ## assembled-system evals (scripted model) -> Docs/evals.md
+	cd backend && uv run pytest -c pyproject.toml ../evals -m eval -p no:cacheprovider
+	cd backend && PYTHONPATH=.. uv run python -m evals.report

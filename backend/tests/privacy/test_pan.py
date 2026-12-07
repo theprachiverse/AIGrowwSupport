@@ -48,3 +48,13 @@ def test_two_pans_in_one_message():
 
 def test_pan_mid_sentence_followed_by_punctuation():
     assert out(f"is ({FAKE_PAN}) valid?") == "is ([REDACTED_PAN]) valid?"
+
+
+@pytest.mark.parametrize("form", ["LHLT F185 0Y", "LHLTF 185 0Y", "L-H-L-T F1850 Y", "LHLT\u00a0F185\u00a00Y"])
+def test_pan_regrouped_in_fours_is_redacted(form):
+    assert out(f"my pan is {form} thanks") == "my pan is [REDACTED_PAN] thanks"
+
+
+def test_all_caps_headings_with_numbers_are_not_a_regrouped_pan():
+    for text in ("NIFTY FUND 1234 A", "SEBI CIRCULAR 2024 NOTE", "THE ELSS 3 YEAR LOCK IN"):
+        assert "[REDACTED_" not in out(text)

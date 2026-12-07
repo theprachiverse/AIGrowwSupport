@@ -19,3 +19,8 @@ def test_pii_split_across_two_separate_messages_is_not_joined():
     """PII-21: each message is safe alone and messages are never concatenated. Accepted risk."""
     assert "[REDACTED_" not in out("my number is 98765")
     assert "[REDACTED_" not in out("43210 is the rest")
+
+
+@pytest.mark.xfail(strict=True, reason="PII-22: an OTP starting 19xx/20xx written 4+2 ('1988 26') matches the year-then-number exemption")
+def test_otp_written_four_plus_two_starting_with_a_year():
+    assert "[REDACTED_" in out("Repeat: 1988 26.")
