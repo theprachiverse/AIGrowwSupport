@@ -193,7 +193,7 @@ def respond(
         store, allowlist = store or get_store(), allowlist or get_allowlist()
     with factory() as s, s.begin():
         q = s.get(Question, question_id, with_for_update=True)
-        if q is None or q.status != "queued":
+        if q is None or q.status not in ("queued", "processing"):  # "processing" = a worker died mid-run; the retry resumes it
             return
         q.status = "processing"
     try:

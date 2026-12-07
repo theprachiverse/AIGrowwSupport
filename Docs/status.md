@@ -4,7 +4,7 @@
 
 ## Summary
 
-**Phases 0-9 and 11 are implemented in `backend/` with tests; 10 (frontend), 12 (deployment) and 13 (demo) are not started.** Backend: 323 tests pass (2 documented xfails), `ruff` and `mypy` clean. Evals: 18 checks pass (`Docs/evals.md`).
+**Phases 0-9 and 11 are implemented in `backend/` with tests; 10 (frontend), 12 (deployment) and 13 (demo) are not started.** Backend: 334 tests pass (2 documented xfails), `ruff` and `mypy` clean. Evals: 18 checks pass (`Docs/evals.md`).
 
 **What "implemented" means here, honestly:** everything runs end to end against a **scripted fake model** and SQLite. Four things have **never** run: (1) any live Claude call (no API key in this environment); (2) any PostgreSQL path (migration, `SKIP LOCKED`, advisory lock, pgvector SQL): Docker is not installed; (3) a live Google Docs / Gmail MCP call (tool names and arguments in `app/mcp_clients/` are placeholders until the M2 schemas arrive); (4) CI on GitHub (no remote). Treat those as the real remaining risk, not the test count.
 
@@ -45,6 +45,15 @@
 - **Open product gap (D5):** a deterministic "app not working / cannot log in" reply is not implemented; those questions currently fall to the corpus search.
 - **Unverified by design:** the weekly loop's pulse quality with a real model, the reviewer's behaviour, and clustering on the real 8,828 reviews (silhouette about 0.05, so labels rely on the LLM plus keyword terms).
 
+## Review findings (fixed 2026-12-07, regression tests in `tests/pipelines/test_review_fixes.py`)
+
+- **Worker registered no real handlers** (only `noop`): handlers registered as an import side effect that the worker never triggered, so every `respond`, `weekly_loop` and `execute_action` job would have retried into `dead`. The tests missed it because they called the functions directly. `load_all()` now runs at worker start and on any unknown kind; a test drives the real `worker.drain` for every kind.
+- Scheduler enqueued three kinds with no handler (`corpus_refresh`, `expire_actions`, `recover_stale`): added; `corpus_refresh` is an explicit documented no-op.
+- Duplicate reviews could crash the weekly run (k-means returning fewer clusters than k breaks `silhouette_score`).
+- Stale-action recovery was measured from approval time, so a just-claimed action could be flagged mid-write: new `claimed_at` column (migration 0002).
+- A retired explainer could be republished by an old approved action; a question left `processing` by a dead worker was never retried; the pulse header counted only the top 3 themes; allowed-user emails were case-sensitive; an unset `GOOGLE_CLIENT_ID` is now fail-closed.
+- Added: per-week advisory lock on PostgreSQL (unverified there), and a test that the migration SQL and the ORM models name the same columns in all 26 tables.
+
 ## Open items (owner input needed)
 
 1. The 5 HDFC scheme URLs and which sources were in Milestone 1 (`inventory.md` §3, questions 1–3).
@@ -58,7 +67,7 @@
 
 Full queue with approvals: `Docs/backlog.md`.
 
-1. Code review pass over Phases 2-9 (in progress), then Phase 10 frontend.
+1. Phase 10 frontend. (A review pass over Phases 2-9 is done: see "Review findings" below.)
 2. When a key exists: run the `live` smoke test, then a live weekly run on `data/incoming/` reviews.
 3. When Docker exists: `docker compose up`, apply migration `0001`, run the worker against PostgreSQL.
 4. Crawls from the backlog (B1-B4), C1 App Store reviews, D5 deterministic app-trouble reply.

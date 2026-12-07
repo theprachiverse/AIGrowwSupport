@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 
 from app import worker
 from app.approvals import actions, executor
-from app.db.models import Draft, Explainer, Job, PendingAction, Pulse
+from app.db.models import Draft, Explainer, Job, PendingAction, Pulse, Question
 from app.jobs import handlers
 from app.jobs.queue import enqueue
 from app.pipelines.questions import create_question
@@ -143,3 +143,18 @@ def test_allowed_users_are_matched_case_insensitively_and_unconfigured_client_id
     monkeypatch.setattr(settings, "google_client_id", "")
     with pytest.raises(ValueError):
         google_verify("anything")
+
+
+def test_question_left_processing_by_a_dead_worker_is_resumed_on_retry(factory, store, allowlist, script):
+    from app.pipelines.response_loop import respond
+
+    with factory() as s, s.begin():
+        q = create_question(s, "What is exit load?")
+        q.status = "processing"  # the worker died after claiming it
+        qid = q.id
+    respond(qid, factory=factory, store=store, allowlist=allowlist)
+    with factory() as s:
+        assert s.get(Question, qid).status == "drafted" and s.scalars(select(Draft)).one().question_id == qid
+    respond(qid, factory=factory, store=store, allowlist=allowlist)  # a duplicate job is a no-op
+    with factory() as s:
+        assert s.scalar(select(func.count()).select_from(Draft)) == 1
