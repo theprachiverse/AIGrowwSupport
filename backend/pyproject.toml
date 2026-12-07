@@ -28,6 +28,8 @@ dependencies = [
   "google-auth",
   "python-multipart",
   "google-play-scraper>=1.2.7",
+  "msvc-runtime>=14.51.36231 ; sys_platform == 'win32'",
+  "rank-bm25>=0.2.2",
 ]
 
 [dependency-groups]
@@ -39,6 +41,7 @@ package = false          # an application, not an installable library
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "-m \"not eval and not live\""
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
