@@ -311,6 +311,7 @@ class PendingAction(Base):
     approved_by: Mapped[str | None] = mapped_column(Text)
     approved_at: Mapped[datetime | None] = mapped_column(TS)
     approved_hash: Mapped[str | None] = mapped_column(Text)
+    claimed_at: Mapped[datetime | None] = mapped_column(TS)
     executed_at: Mapped[datetime | None] = mapped_column(TS)
     external_ref: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)

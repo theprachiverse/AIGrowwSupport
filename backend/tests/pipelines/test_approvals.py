@@ -128,7 +128,7 @@ def test_stale_executing_action_goes_to_needs_verification_never_retried(factory
         s.execute(
             update(PendingAction)
             .where(PendingAction.id == aid)
-            .values(status="executing", approved_at=datetime.now(UTC) - timedelta(minutes=30))
+            .values(status="executing", claimed_at=datetime.now(UTC) - timedelta(minutes=30))
         )
     assert executor.recover_stale(factory) == 1
     assert statuses(factory)["GDOC_APPEND_PULSE"] == "needs_verification"

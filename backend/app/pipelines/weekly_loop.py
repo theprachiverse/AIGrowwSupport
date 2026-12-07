@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 from sqlalchemy import delete, func, select
+from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.agents.weekly import explainer as explainer_agent
@@ -150,6 +151,7 @@ def step_cluster(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
     themes = cluster_reviews(X, [str(r.text) for r in rows], [r.rating for r in rows])
     stats = dict(run.stats)
     stats["terms"] = {}
+    stats["themes"] = len(themes)
     for i, t in enumerate(themes, 1):
         th = Theme(
             weekly_run_id=ctx.run_id,
@@ -262,7 +264,7 @@ def render_pulse(
     low = " · low review volume" if st.get("low_volume") else ""
     out = [
         f"Groww Weekly Product Pulse: Week {run.iso_week}, {week_range(run.iso_year, run.iso_week)}",
-        f"Reviews analysed: {st['reviews']} ({st['short_excluded']} too short to theme) · Themes: {len(top)}{low}", "", "Top themes",
+        f"Reviews analysed: {st['reviews']} ({st['short_excluded']} too short to theme) · Themes: {st.get('themes', len(top))}{low}", "", "Top themes",
     ]  # fmt: skip
     out += [
         f"{i}. {t.label} ({t.review_count} reviews): {line}"
@@ -364,7 +366,7 @@ def validate_run(s: Session, ctx: Ctx) -> list[str]:
         if word_count(str(pulse.body)) > MAX_WORDS:
             problems.append("pulse over 250 words")
         qs = list(s.scalars(select(PulseQuote).where(PulseQuote.pulse_id == pulse.id)))
-        want = min(3, sum(1 for _ in quote_candidates(s, ctx, _top3(s, ctx))))
+        want = min(3, len(quote_candidates(s, ctx, _top3(s, ctx))))
         if len(qs) != want:
             problems.append(f"pulse needs exactly {want} quotes")
         for q in qs:
@@ -445,10 +447,9 @@ def get_or_create_run(s: Session, iso_year: int, iso_week: int, force: bool) -> 
     return latest
 
 
-def run_weekly(
-    iso_year: int, iso_week: int, *, force: bool = False, factory: sessionmaker[Session] | None = None, store: Any = None, allowlist: Allowlist | None = None,
+def _run_weekly(
+    iso_year: int, iso_week: int, *, force: bool, factory: sessionmaker[Session], store: Any, allowlist: Allowlist | None,
 ) -> int:  # fmt: skip
-    factory = factory or make_session_factory()
     if store is None or allowlist is None:
         from app.retrieval.runtime import get_allowlist, get_store
 
@@ -507,6 +508,32 @@ def run_weekly(
             )
         )
     return run_id
+
+
+
+WEEK_LOCK_BASE = 7_000_000
+
+
+def run_weekly(
+    iso_year: int, iso_week: int, *, force: bool = False, factory: sessionmaker[Session] | None = None, store: Any = None, allowlist: Allowlist | None = None,
+) -> int:  # fmt: skip
+    """Run (or resume) one ISO week. On PostgreSQL a per-week advisory lock stops a manual trigger and the scheduled
+    run from executing the same week at once; the second caller returns -1 and leaves the first to finish."""
+    factory = factory or make_session_factory()
+    bind = factory.kw.get("bind")
+    lock = None
+    if bind is not None and bind.dialect.name == "postgresql":
+        lock = bind.connect()
+        key = WEEK_LOCK_BASE + iso_year * 100 + iso_week
+        if not lock.execute(sql_text("SELECT pg_try_advisory_lock(:k)"), {"k": key}).scalar():
+            lock.close()
+            log.info("weekly run %s-W%02d is already running elsewhere", iso_year, iso_week)
+            return -1
+    try:
+        return _run_weekly(iso_year, iso_week, force=force, factory=factory, store=store, allowlist=allowlist)
+    finally:
+        if lock is not None:
+            lock.close()  # closing the session releases the advisory lock
 
 
 register("weekly_loop")(lambda iso_year, iso_week, force=0: run_weekly(int(iso_year), int(iso_week), force=bool(int(force))))

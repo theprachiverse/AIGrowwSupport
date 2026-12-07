@@ -20,9 +20,16 @@ def choose_labels(X: np.ndarray) -> np.ndarray:
     if n < 20:
         return np.zeros(n, dtype=int)
     k_range = range(3, MAX_THEMES + 1) if n >= 30 else range(2, MAX_THEMES + 1)  # R7
-    fits = [(k, KMeans(n_clusters=k, n_init=10, random_state=42).fit(X)) for k in k_range]
-    best = max(fits, key=lambda kv: silhouette_score(X, kv[1].labels_, metric="cosine"))
-    labels = best[1].labels_
+    scored = []
+    for k in k_range:
+        labels = KMeans(n_clusters=k, n_init=10, random_state=42).fit(X).labels_
+        # duplicate reviews ("good app" x 40) can leave k-means with fewer distinct clusters than k; silhouette
+        # needs 2 <= clusters <= n-1, so such a fit is skipped instead of crashing the weekly run
+        if 2 <= len(set(labels.tolist())) <= n - 1:
+            scored.append((float(silhouette_score(X, labels, metric="cosine")), labels))
+    if not scored:
+        return np.zeros(n, dtype=int)
+    labels = max(scored, key=lambda s: s[0])[1]
     assert len(set(labels)) <= MAX_THEMES
     return np.asarray(labels)
 

@@ -31,6 +31,8 @@ def publish_explainer(s: Session, explainer_id: int) -> str:
     ex = s.get(Explainer, explainer_id)
     if ex is None:
         raise ValueError("explainer not found")
+    if ex.status != "pending_approval":  # retired or already published: never resurrect or duplicate it
+        raise ValueError(f"explainer is {ex.status}, not pending approval")
     texts = [b["text"] for b in ex.bullets]
     for i, (b, vec) in enumerate(zip(ex.bullets, embed.embed_passages(texts), strict=True)):
         s.add(
@@ -76,7 +78,7 @@ def execute(action_id: int, factory: sessionmaker[Session] | None = None) -> str
         claimed = s.execute(
             update(PendingAction)
             .where(PendingAction.id == action_id, PendingAction.status == "approved")
-            .values(status="executing")
+            .values(status="executing", claimed_at=datetime.now(UTC))
             .returning(PendingAction.id)
         ).first()
         a = s.get(PendingAction, action_id) if claimed else None
@@ -117,7 +119,7 @@ def recover_stale(factory: sessionmaker[Session] | None = None, *, now: datetime
     with factory() as s, s.begin():
         res = s.execute(
             update(PendingAction)
-            .where(PendingAction.status == "executing", PendingAction.approved_at < cutoff)
+            .where(PendingAction.status == "executing", PendingAction.claimed_at < cutoff)
             .values(status="needs_verification")
             .returning(PendingAction.id)
         )

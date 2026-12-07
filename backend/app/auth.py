@@ -16,6 +16,8 @@ def google_verify(token: str) -> dict[str, Any]:
     from google.auth.transport import requests as g_requests
     from google.oauth2 import id_token
 
+    if not settings.google_client_id:  # fail closed: never verify without pinning the audience to our client id
+        raise ValueError("GOOGLE_CLIENT_ID is not configured")
     return dict(id_token.verify_oauth2_token(token, g_requests.Request(), settings.google_client_id))
 
 
@@ -34,7 +36,7 @@ def current_user(
     except ValueError as exc:
         raise HTTPException(401, "invalid token") from exc
     email = str(info.get("email", "")).lower()
-    role = settings.allowed_users.get(email)
+    role = {k.lower(): v for k, v in settings.allowed_users.items()}.get(email)
     if not role or not info.get("email_verified"):
         raise HTTPException(403, "not allowed")
     return User(email=email, role=role)

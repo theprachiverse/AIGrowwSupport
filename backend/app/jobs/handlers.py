@@ -21,7 +21,18 @@ def register(kind: str) -> Callable[[Handler], Handler]:
     return deco
 
 
+def load_all() -> None:
+    """Import every module that registers handlers. Registration is an import side effect, so a worker that only
+    imports this module would know `noop` and nothing else (every real job would retry into `dead`)."""
+    import app.approvals.executor  # noqa: F401
+    import app.jobs.maintenance  # noqa: F401
+    import app.pipelines.response_loop  # noqa: F401
+    import app.pipelines.weekly_loop  # noqa: F401
+
+
 def dispatch(kind: str, payload: dict[str, Any]) -> Any:
+    if kind not in HANDLERS:
+        load_all()
     try:
         handler = HANDLERS[kind]
     except KeyError:

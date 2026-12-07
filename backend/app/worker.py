@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.base import get_engine, make_session_factory
 from app.jobs import queue
-from app.jobs.handlers import dispatch
+from app.jobs.handlers import dispatch, load_all
 from app.privacy.logging import configure_logging
 from app.settings import settings
 
@@ -66,6 +66,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     signal.signal(signal.SIGINT, _request_stop)
     signal.signal(signal.SIGTERM, _request_stop)
+    load_all()  # register every job handler before the first claim
     log.info("worker started (env=%s)", settings.app_env)
 
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
