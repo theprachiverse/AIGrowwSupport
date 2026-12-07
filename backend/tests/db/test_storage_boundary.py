@@ -16,9 +16,7 @@ from app.privacy.types import PIILeakError, RedactedText, _trust
 
 @pytest.fixture
 def session():
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-    )
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     with Session(engine) as s:
         yield s
@@ -60,9 +58,7 @@ def test_review_text_is_guarded_too(session):
     session.add(Review(external_review_id="r1", review_date=date(2026, 12, 1), text=ok.text))
     session.commit()
     assert isinstance(
-        _flush_error(
-            session, Review(external_review_id="r2", review_date=date(2026, 12, 1), text="raw")
-        ),
+        _flush_error(session, Review(external_review_id="r2", review_date=date(2026, 12, 1), text="raw")),
         TypeError,
     )
 

@@ -24,7 +24,9 @@ def _run(path: str, k: int = 5) -> tuple[float, float]:
     hits, mrr = 0, 0.0
     for q in qs:
         res = idx.search(q["q"], k)
-        rank = next((i for i, h in enumerate(res) if any(_norm(s) in _norm(h.url + " " + h.title) for s in q["any"])), None)
+        rank = next(
+            (i for i, h in enumerate(res) if any(_norm(s) in _norm(h.url + " " + h.title) for s in q["any"])), None
+        )
         hits += rank is not None
         mrr += 1 / (rank + 1) if rank is not None else 0
     return hits / len(qs), mrr / len(qs)

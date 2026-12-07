@@ -84,9 +84,7 @@ def claim(session: Session, worker: str, *, now: datetime | None = None) -> Clai
 
 
 def complete(session: Session, job_id: int) -> None:
-    session.execute(
-        update(Job).where(Job.id == job_id).values(status="done", locked_by=None, last_error=None)
-    )
+    session.execute(update(Job).where(Job.id == job_id).values(status="done", locked_by=None, last_error=None))
 
 
 def scrub_error(exc: BaseException) -> str:
@@ -111,8 +109,6 @@ def requeue_stale(
     """Jobs left `running` by a crashed worker go back to the queue."""
     cutoff = (now or utcnow()) - older_than
     res = session.execute(
-        update(Job)
-        .where(Job.status == "running", Job.locked_at < cutoff)
-        .values(status="queued", locked_by=None)
+        update(Job).where(Job.status == "running", Job.locked_at < cutoff).values(status="queued", locked_by=None)
     )
     return int(res.rowcount or 0)  # type: ignore[attr-defined]

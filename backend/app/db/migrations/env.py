@@ -9,9 +9,7 @@ config = context.config
 
 
 def run_migrations_offline() -> None:
-    context.configure(
-        url=settings.database_url, literal_binds=True, dialect_opts={"paramstyle": "named"}
-    )
+    context.configure(url=settings.database_url, literal_binds=True, dialect_opts={"paramstyle": "named"})
     with context.begin_transaction():
         context.run_migrations()
 

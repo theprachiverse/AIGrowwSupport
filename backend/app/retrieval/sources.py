@@ -107,3 +107,38 @@ class Allowlist:
 def load_allowlist(path: Path | str | None = None) -> Allowlist:
     raw = yaml.safe_load(Path(path or DEFAULT_PATH).read_text(encoding="utf-8"))
     return Allowlist(SourcesConfig.model_validate(raw))
+
+
+_PUBLISHER_BY_HOST = (
+    ("sebi.gov.in", "SEBI"),
+    ("amfiindia.com", "AMFI"),
+    ("mutualfundssahihai.com", "AMFI"),
+    ("groww.in", "GROWW"),
+)
+
+
+def allowlist_from_corpus(urls_titles: dict[str, str], *, strict: bool = False) -> Allowlist:
+    """DEV-ONLY allowlist from the tier-1 (official) corpus URLs, until the owner supplies the M1 list (sources.yaml).
+
+    Entries are marked `m1_status: to_confirm`, so `load_corpus` would skip them. Invalid or portal URLs are skipped
+    (or raise with strict=True). Tier 2/3 URLs must never be passed in: they are not citable.
+    """
+    entries: list[SourceEntry] = []
+    domains: set[str] = set()
+    for i, (url, title) in enumerate(sorted(urls_titles.items())):
+        host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+        publisher = next((p for h, p in _PUBLISHER_BY_HOST if host == h or host.endswith("." + h)), "AMC")
+        try:
+            entries.append(
+                SourceEntry(
+                    id=f"dev-{i}", url=url, title=title[:200] or url, publisher=publisher,  # type: ignore[arg-type]
+                    kind="educational" if not url.lower().endswith(".pdf") else "corpus",
+                    format="pdf" if url.lower().endswith(".pdf") else "html",
+                )
+            )  # fmt: skip
+        except ValueError:
+            if strict:
+                raise
+            continue
+        domains.add(host)
+    return Allowlist(SourcesConfig(allowed_domains=sorted(domains), sources=entries))

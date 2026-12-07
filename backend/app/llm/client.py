@@ -134,14 +134,17 @@ class AgentResult:
 def agent_turn(
     *, agent: str, subject: tuple[str, int], system: str, user: str, tools: list[dict[str, Any]],
     handlers: dict[str, Callable[[dict[str, Any]], str]], effort: Effort, max_steps: int = 6,
-    session: Session | None = None,
+    session: Session | None = None, output_schema: type[BaseModel] | None = None,
 ) -> AgentResult:  # fmt: skip
     """Manual tool loop. Tool results are re-scanned on the way back to the model like any other prompt text."""
     messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
     calls: list[tuple[str, dict[str, Any]]] = []
     for step in range(max_steps):
         t0 = time.monotonic()
-        resp = _create(system=system, messages=messages, effort=effort, tools=tools)
+        resp = _create(
+            system=system, messages=messages, effort=effort, tools=tools,
+            output_schema=strict_schema(output_schema) if output_schema else None,
+        )  # fmt: skip
         uses = [b for b in resp.content if b.type == "tool_use"]
         write_trace(
             subject, agent=agent, step=step, resp=resp, latency_ms=int((time.monotonic() - t0) * 1000),

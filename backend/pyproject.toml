@@ -55,6 +55,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # the formatter wraps code at line-length; long strings/comments are tolerated
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["E501"]

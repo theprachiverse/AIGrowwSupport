@@ -73,7 +73,9 @@ def test_shipped_sources_yaml_loads_and_is_empty_until_the_owner_supplies_m1():
 
 
 def test_table_rows_stay_whole_and_navigation_is_dropped():
-    rows = "\n".join(f"Scheme {i} | Exit load 1% if redeemed within 12 months | Direct plan | Growth option" for i in range(6))
+    rows = "\n".join(
+        f"Scheme {i} | Exit load 1% if redeemed within 12 months | Direct plan | Growth option" for i in range(6)
+    )
     chunks = split_text("## Exit load\n" + rows + "\nHome | About | Funds | Login | Help | Contact")
     assert all("Home | About" not in c for c in chunks)
     for c in chunks:

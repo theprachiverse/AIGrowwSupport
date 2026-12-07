@@ -12,6 +12,7 @@ import glob
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,7 @@ class Hit:
     source: str
     section: str | None = None
     page: int | None = None
+    as_of: date | None = None
     scores: dict[str, float] = field(default_factory=dict)
 
     @property
@@ -66,7 +68,9 @@ class LocalIndex:
     def __init__(self, max_tier: int = 2, index_dir: Path | str | None = None) -> None:
         d = Path(index_dir or INDEX_DIR)
         vecs, self.meta = [], []
+        self.source_dates: dict[str, date] = {}
         for npy in sorted(glob.glob(str(d / "*.npy"))):
+            self.source_dates[Path(npy).stem] = datetime.fromtimestamp(Path(npy).stat().st_mtime).date()
             rows = [json.loads(line) for line in open(npy[:-4] + ".meta.jsonl", encoding="utf-8")]
             v = np.load(npy)
             keep = [
@@ -84,13 +88,43 @@ class LocalIndex:
     def _hit(self, i: int, **scores: float) -> Hit:
         m = self.meta[i]
         return Hit(
+            as_of=self.source_dates.get(m["source"]),
             chunk_id=chunk_id(m["source"], m["url"].rsplit("/", 1)[-1] or m["title"], m["chunk"], m["text"]),
             url=m["url"], title=m["title"], text=m["text"], tier=m["tier"], kind=m["kind"], source=m["source"],
             scores=scores,
         )  # fmt: skip
 
+    def _ids(self) -> dict[str, int]:
+        if not hasattr(self, "_by_id"):
+            self._by_id = {self._hit(i).chunk_id: i for i in range(len(self.meta))}
+        return self._by_id
+
+    def get(self, cid: str) -> Hit | None:
+        i = self._ids().get(cid)
+        return None if i is None else self._hit(i)
+
+    def neighbours(self, cid: str, n: int = 1) -> list[Hit]:
+        """Chunks of the same document immediately before/after `cid` (same url, adjacent chunk numbers)."""
+        i = self._ids().get(cid)
+        if i is None:
+            return []
+        m = self.meta[i]
+        out = []
+        for j in range(max(0, i - n), min(len(self.meta), i + n + 1)):
+            if j != i and self.meta[j]["url"] == m["url"]:
+                out.append(self._hit(j))
+        return out
+
     def search(
-        self, q: str, k: int = 5, *, pool: int = 50, rrf_k: int = 60, cand: int = 40, do_rerank: bool = True
+        self,
+        q: str,
+        k: int = 5,
+        *,
+        scheme: str | None = None,
+        pool: int = 50,
+        rrf_k: int = 60,
+        cand: int = 40,
+        do_rerank: bool = True,
     ) -> list[Hit]:
         qv = np.asarray(embed.embed_query(q), dtype=np.float32)
         dense = self.vecs @ qv  # both L2-normalised -> cosine
@@ -153,3 +187,10 @@ def hybrid_search_pg(session: Any, q: str, *, k: int = 5, scheme: str | None = N
     vec = "[" + ",".join(f"{x:.6f}" for x in embed.embed_query(q)) + "]"
     rows = session.execute(text(HYBRID_SQL), {"qvec": vec, "qtext": q, "scheme": scheme, "k": k}).mappings().all()
     return [dict(r) for r in rows]
+
+
+def _vector(self: "LocalIndex", cid: str) -> list[float]:
+    return [float(x) for x in self.vecs[self._ids()[cid]]]
+
+
+LocalIndex.vector = _vector  # type: ignore[attr-defined]

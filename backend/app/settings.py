@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_model: str = "claude-opus-5-5"
 
+    # --- sources ---
+    # "yaml": only config/sources.yaml entries are citable. "corpus": DEV ONLY, tier-1 (official) corpus URLs are citable
+    # until the owner supplies the M1 list. With "yaml" and an empty sources.yaml the loop falls back to "corpus".
+    sources_mode: Literal["yaml", "corpus"] = "yaml"
+
     # --- auth ---
     google_client_id: str = ""
     allowed_users: dict[str, Literal["support", "approver"]] = Field(default_factory=dict)

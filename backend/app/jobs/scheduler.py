@@ -72,9 +72,7 @@ def build_scheduler(engine: Engine) -> BackgroundScheduler:
         args=[engine, "expire_actions"],
         id="expire_actions",
     )
-    sch.add_job(
-        _enqueue, "interval", minutes=10, args=[engine, "recover_stale"], id="recover_stale"
-    )
+    sch.add_job(_enqueue, "interval", minutes=10, args=[engine, "recover_stale"], id="recover_stale")
     return sch
 
 

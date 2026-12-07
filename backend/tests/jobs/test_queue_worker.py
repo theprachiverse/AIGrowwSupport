@@ -19,9 +19,7 @@ def factory(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'q.db'}", connect_args={"timeout": 30})
 
     @event.listens_for(engine, "connect")
-    def _fast(
-        dbapi_conn, _record
-    ):  # test DB only: skip fsync (slow on Windows); locking semantics are unchanged
+    def _fast(dbapi_conn, _record):  # test DB only: skip fsync (slow on Windows); locking semantics are unchanged
         dbapi_conn.execute("PRAGMA synchronous=OFF")
 
     Base.metadata.create_all(engine)

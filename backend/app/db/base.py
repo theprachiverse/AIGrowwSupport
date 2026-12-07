@@ -43,9 +43,7 @@ class RedactedTextType(TypeDecorator[str]):
         if value is None:
             return None
         if not isinstance(value, RedactedText):
-            raise TypeError(
-                "column requires RedactedText; pass text through privacy.redact/assert_clean"
-            )
+            raise TypeError("column requires RedactedText; pass text through privacy.redact/assert_clean")
         if find_pii(normalize(value)):
             raise PIILeakError("PII detected at storage boundary")
         return str(value)
@@ -100,9 +98,7 @@ def bigint_array() -> Any:
 
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
-    return create_engine(
-        settings.database_url, echo=False, hide_parameters=True, pool_pre_ping=True
-    )
+    return create_engine(settings.database_url, echo=False, hide_parameters=True, pool_pre_ping=True)
 
 
 def make_session_factory(engine: Engine | None = None) -> sessionmaker[Session]:

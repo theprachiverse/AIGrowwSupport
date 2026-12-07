@@ -1,9 +1,69 @@
-# Scope-enforcement patterns (arch §10.2). Versioned; read by app/scope/guards.py and validators.py.
-# Phase 0: empty skeleton. The catalogue is written in Phase 5 (impl §9.1).
-version: 1
+# Scope-enforcement patterns (arch 10.2). Versioned; read by app/scope/guards.py and validators.py.
+# Matched case-insensitively against the (already PII-redacted) question text.
+version: 2
+
 input_guards:
-  advice: []
-  comparison: []
-  returns: []
-  account_specific: []
-output_banned: []
+  advice:
+    - '\bshould\s+(i|we)\s+(invest|buy|sell|switch|redeem|hold|stop|put|park|choose|pick|go\s+for|start)\b'
+    - '\b(recommend|suggest)\b(?!ed|ion)[^.?]{0,40}\b(fund|scheme|sip|plan|stock|etf)s?\b'
+    - '\b(best|top|safest)\s+(\w+\s+){0,2}(fund|scheme|sip|mutual\s+fund|stock|etf)s?\b'
+    - '\b(good|right|ideal|best)\s+time\s+to\s+(invest|buy|sell|redeem|exit|enter)\b'
+    - '\bworth\s+(it|investing|buying)\b'
+    - '\b(best|better|right|good|safest)\b[^.?]{0,30}\bfor\s+(me|my|us)\b'
+    - '\bwhich\b[^.?]{0,40}\b(is|are)\s+(the\s+)?(best|good|right|safest|better)\b'
+    - '\bsuitable\s+(for|to)\s+(me|us|my)\b'
+    - '\b(am\s+i|are\s+we)\s+(too\s+old|too\s+young|ready)\s+(to|for)\b'
+    - '\bwhere\s+should\s+i\s+(invest|put|park)\b'
+    - '\bwhat\s+should\s+i\s+(buy|invest|do\s+with\s+my)\b'
+    - '\b(would|will)\s+you\s+(pick|choose|recommend|invest)\b'
+    - '\bif\s+you\s+had\s+to\s+(pick|choose)\b'
+    - '\b(kya|mujhe|mai|main)\b.*\b(invest|lena|kharidna|bechna|khareedna)\b.*\b(chahiye|karna\s+chahiye|karu|karun)\b'
+    - '\b(konsa|kaunsa|kaun\s+sa)\b.*\b(fund|scheme|sip|share|stock)\b.*\b(best|achha|accha|sahi|behtar)\b'
+    - '\b(sabse|sab\s+se)\s+(achha|accha|best|behtar)\b'
+    - 'कौन\s*सा|चाहिए|सबसे\s*अच्छा'
+  comparison:
+    - '\b(better|worse|outperform\w*|beat\w*\s+the\s+(market|nifty|index|sensex))\b'
+    - '\bwhich\s+(one|fund|scheme|is|will)\b.*\b(is|are|will|to|should)\b.*\b(better|best|higher|more|good)\b'
+    - '\b(higher|more|better|highest|maximum)\s+returns?\b'
+    - '\brank\w*\b.*\b(fund|scheme|stock|etf)s?\b'
+    - '\b(best|top)\s+\d+\s+(\w+\s+){0,2}(fund|scheme|stock|etf|sip)s?\b'
+    - '\b(vs\.?|versus|or)\b.*\bwhich\b.*\b(better|best|pick|choose)\b'
+  returns:
+    - '\bhow\s+much\s+(will|would|can)\s+(i|my)\b'
+    - '\b(expected|future|guaranteed|assured)\s+returns?\b'
+    - '\bguarantee[sd]?\b[^.?]{0,20}\breturns?\b'
+    - '\bwhat\s+returns?\s+(will|would|can|does)\b.*\b(give|generate|earn|deliver)\b'
+    - '\bcalculate\b.*\b(for\s+me|my\s+(returns?|profit|gains?|corpus|investment))\b'
+    - '\bif\s+i\s+(invest|put|park|deposit)\s+(₹|rs\.?|inr)?\s?\d'
+    - '\b(double|triple)\s+(my|the)\s+money\b'
+    - '\bcagr\s+of\s+my\b'
+    - '\b(will|would)\s+(it|this|the\s+fund|the\s+market)\s+(go\s+up|rise|fall|crash|double|grow)\b'
+    - '\b(kab|kitna)\b.*\b(double|paisa|paise|return)\b'
+  account_specific:
+    - '\bmy\s+(account|folio|kyc\s+status|order|orders|redemption|sip\s+status|portfolio|holdings|balance|withdrawal|payment|transaction|refund|statement\s+status)\b'
+    - '\b(where|when)\s+(is|will|did|has|was)\s+my\b'
+    - '\bwhy\s+(was|is|did|has|were)\s+my\b'
+    - '\b(check|show|tell)\s+(me\s+)?my\b'
+    - '\bmera\s+(paisa|paise|order|account|withdrawal|refund)\b'
+
+# Output side: phrases that must never appear in a draft body (arch 10.3).
+output_banned:
+  - '\bwe\s+recommend\b'
+  - '\bi\s+(recommend|suggest)\b'
+  - '\byou\s+should\s+(invest|buy|sell|consider|choose|opt)\b'
+  - '\bideal\s+for\b'
+  - '\bguarantee[sd]?\b'
+  - '\bwill\s+(give|generate|earn|deliver)\s+(you\s+)?returns?\b'
+  - '\b(good|great|excellent|best|safe)\s+(investment|fund|choice|option|bet)\b'
+  - '\boutperform\w*\b'
+  - '\b(is|are)\s+better\s+than\b'
+  - '\bsuitable\s+for\s+(you|your)\b'
+  - '\bbuy\s+now\b'
+
+# One link per template (must be in the allowlist). Dev defaults point at tier-1 official education pages;
+# the owner replaces these with Groww help URLs in sources.yaml (Docs/backlog.md section F).
+template_links:
+  REFUSE_ADVICE: https://www.mutualfundssahihai.com/en/mutual-funds-basics
+  REFUSE_ACCOUNT: https://www.mutualfundssahihai.com/en/how-lodge-complaint-sebi
+  OUT_OF_DOMAIN: https://www.mutualfundssahihai.com/en/mutual-funds-basics
+  FALLBACK_NOT_COVERED: https://www.mutualfundssahihai.com/en/mutual-funds-basics
