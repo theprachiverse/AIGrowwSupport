@@ -1,23 +1,64 @@
 """Worker entrypoint: `python -m app.worker`.
 
-Phase 0: starts, logs, and idles until SIGINT/SIGTERM. Phase 2 adds the job loop
-(claim -> dispatch -> complete/fail) and the scheduler (impl §6).
+Loop: claim one job -> dispatch by `kind` -> complete or fail (retry with backoff, then `dead`).
+The scheduler (weekly loop, corpus refresh, expiry, stale recovery) runs only in the process that wins the
+advisory lock. `drain()` processes jobs until the queue is empty (used by tests and the evals).
 """
 
 import logging
+import os
 import signal
+import socket
 import threading
 from types import FrameType
 
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.db.base import get_engine, make_session_factory
+from app.jobs import queue
+from app.jobs.handlers import dispatch
 from app.privacy.logging import configure_logging
 from app.settings import settings
 
 log = logging.getLogger("worker")
 _stop = threading.Event()
+IDLE_SECONDS = 1.0
 
 
 def _request_stop(_signum: int, _frame: FrameType | None) -> None:
     _stop.set()
+
+
+def run_one(factory: sessionmaker[Session], worker_id: str) -> bool:
+    """Claim and run a single job. Returns False when the queue had nothing runnable."""
+    with factory() as s, s.begin():
+        job = queue.claim(s, worker_id)
+    if job is None:
+        return False
+    try:
+        dispatch(job.kind, job.payload)
+    except Exception as exc:  # noqa: BLE001 - a handler failure must never kill the worker
+        status = "?"
+        with factory() as s, s.begin():
+            status = queue.fail(s, job.id, queue.scrub_error(exc))
+        log.error(
+            "job_failed job_id=%s kind=%s error_type=%s -> %s",
+            job.id,
+            job.kind,
+            type(exc).__name__,
+            status,
+        )
+    else:
+        with factory() as s, s.begin():
+            queue.complete(s, job.id)
+    return True
+
+
+def drain(factory: sessionmaker[Session], worker_id: str = "drain", limit: int = 10_000) -> int:
+    n = 0
+    while n < limit and run_one(factory, worker_id):
+        n += 1
+    return n
 
 
 def main() -> None:
@@ -25,10 +66,23 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     signal.signal(signal.SIGINT, _request_stop)
     signal.signal(signal.SIGTERM, _request_stop)
-
     log.info("worker started (env=%s)", settings.app_env)
-    while not _stop.wait(1.0):
-        pass  # Phase 2: claim and run one job per iteration
+
+    worker_id = f"{socket.gethostname()}:{os.getpid()}"
+    scheduler = None
+    if not _stop.is_set():
+        from app.jobs.scheduler import start_scheduler
+
+        engine = get_engine()
+        scheduler = start_scheduler(engine)
+        log.info("scheduler: %s", "leader" if scheduler else "follower")
+        factory = make_session_factory(engine)
+        while not _stop.is_set():
+            if not run_one(factory, worker_id):
+                _stop.wait(IDLE_SECONDS)
+        if scheduler:
+            scheduler[0].shutdown(wait=False)
+            scheduler[1].close()
     log.info("worker stopped")
 
 
