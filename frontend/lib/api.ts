@@ -25,6 +25,13 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").re
 /** Demo data is opt-in (NEXT_PUBLIC_DEMO_MODE=true). A signed-out visitor is asked to sign in, never shown fake data. */
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
+/**
+ * Local development without Google sign-in (NEXT_PUBLIC_LOCAL_DEV_AUTH=true). No token is sent: the API, running with
+ * APP_ENV=dev and LOCAL_DEV_USER set, treats a request from this machine as that user. Unlike demo mode this is the real
+ * API and database, and the API refuses the setting in any non-dev environment.
+ */
+export const LOCAL_DEV_AUTH = process.env.NEXT_PUBLIC_LOCAL_DEV_AUTH === "true";
+
 export function isDemoMode(): boolean {
   return DEMO_MODE;
 }
@@ -34,6 +41,7 @@ const SESSION_TTL_MS = 30_000;
 let cachedToken: { value: string | undefined; at: number } | null = null;
 
 async function getToken(forceFresh = false): Promise<string | undefined> {
+  if (LOCAL_DEV_AUTH) return undefined;
   if (!forceFresh && cachedToken && Date.now() - cachedToken.at < SESSION_TTL_MS) return cachedToken.value;
   const session = await getSession();
   const value = session && !session.error ? session.idToken : undefined;

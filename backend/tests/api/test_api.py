@@ -1,13 +1,17 @@
 """Phase 9: every endpoint through the TestClient against a test database; role checks included (impl 13)."""
 
 import io
+from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import func, select
 
+from app import auth as auth_module
 from app.db.models import AuditLog, Draft, Explainer, Job, PendingAction, Question, Review
 from app.pipelines.response_loop import respond
 from app.pipelines.weekly_loop import run_weekly
+from app.settings import Settings, settings
 from tests.api.conftest import hdr
 from tests.pipelines.test_weekly_loop import csv_path, reviews, write_csv  # noqa: F401
 
@@ -298,3 +302,44 @@ def test_me_returns_the_callers_email_and_role(client):
     assert client.get("/me", headers=hdr("apr")).json() == {"email": "approver@example.com", "role": "approver"}
     assert client.get("/me", headers=hdr("sup")).json()["role"] == "support"
     assert client.get("/me").status_code == 401
+
+
+# --- local dev user (no Google sign-in): dev environment + loopback only ---------------------------------------------
+def _request(host: str | None) -> SimpleNamespace:
+    return SimpleNamespace(client=None if host is None else SimpleNamespace(host=host))
+
+
+def test_local_dev_user_is_used_on_loopback_in_dev(monkeypatch):
+    monkeypatch.setattr(settings, "local_dev_user", "Local@Dev")
+    monkeypatch.setattr(settings, "local_dev_role", "approver")
+    monkeypatch.setattr(settings, "app_env", "dev")
+    for host in ("127.0.0.1", "::1", "localhost"):
+        user = auth_module.current_user(_request(host), verify=lambda t: {}, authorization="")
+        assert (user.email, user.role) == ("local@dev", "approver")
+
+
+@pytest.mark.parametrize("host", ["10.0.0.5", "203.0.113.9", None])
+def test_local_dev_user_is_ignored_off_loopback(monkeypatch, host):
+    monkeypatch.setattr(settings, "local_dev_user", "local@dev")
+    monkeypatch.setattr(settings, "app_env", "dev")
+    with pytest.raises(HTTPException) as err:
+        auth_module.current_user(_request(host), verify=lambda t: {}, authorization="")
+    assert err.value.status_code == 401
+
+
+def test_local_dev_user_is_ignored_outside_dev(monkeypatch):
+    monkeypatch.setattr(settings, "local_dev_user", "local@dev")
+    monkeypatch.setattr(settings, "app_env", "eval")
+    with pytest.raises(HTTPException) as err:
+        auth_module.current_user(_request("127.0.0.1"), verify=lambda t: {}, authorization="")
+    assert err.value.status_code == 401
+
+
+def test_settings_refuse_local_dev_user_outside_dev():
+    with pytest.raises(ValueError, match="only allowed when APP_ENV=dev"):
+        Settings(_env_file=None, app_env="prod", local_dev_user="local@dev")
+    assert Settings(_env_file=None, app_env="dev", local_dev_user="local@dev").local_dev_user == "local@dev"
+
+
+def test_real_sign_in_still_required_when_local_dev_user_unset(client):
+    assert client.get("/me").status_code == 401  # TestClient is not loopback and no user is configured

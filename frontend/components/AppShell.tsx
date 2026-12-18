@@ -6,7 +6,7 @@ import { signIn, signOut, useSession } from "next-auth/react";
 import React, { useEffect, useState } from "react";
 import { useTheme } from "@/components/Providers";
 import { buttonClass } from "@/components/ui";
-import { DEMO_MODE, fetchExplainers, fetchMetrics } from "@/lib/api";
+import { DEMO_MODE, LOCAL_DEV_AUTH, fetchExplainers, fetchMetrics } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
 
 interface NavCounts {
@@ -78,7 +78,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [counts, setCounts] = useState<NavCounts | null>(null);
 
   const expired = session?.error === "RefreshTokenError";
-  const signedIn = DEMO_MODE || (status === "authenticated" && !expired);
+  const noLogin = DEMO_MODE || LOCAL_DEV_AUTH;
+  const signedIn = noLogin || (status === "authenticated" && !expired);
   const me = useMe(signedIn);
 
   useEffect(() => {
@@ -162,7 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Generic on purpose: "Hi, User" until a real Google account is signed in, then the first name only.
   const firstName = session?.user?.name?.trim().split(/\s+/)[0];
-  const greeting = !DEMO_MODE && status !== "authenticated" ? "Signed out" : `Hi, ${firstName || "User"}`;
+  const greeting = !noLogin && status !== "authenticated" ? "Signed out" : `Hi, ${firstName || "User"}`;
   const userRole = me
     ? me.role === "approver"
       ? "Approver"
@@ -388,7 +389,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            {!hideLabels && !DEMO_MODE && (
+            {!hideLabels && !noLogin && (
               <button
                 type="button"
                 onClick={() => (session ? signOut() : signIn("google"))}

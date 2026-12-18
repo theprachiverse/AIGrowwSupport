@@ -7,7 +7,7 @@ GMAIL_PULSE_TO) are JSON in the environment.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/settings.py -> repo root is two levels above `app/`.
@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     # --- auth ---
     google_client_id: str = ""
     allowed_users: dict[str, Literal["support", "approver"]] = Field(default_factory=dict)
+    # LOCAL DEV ONLY: a non-empty email makes the API treat every loopback request as that user, with no Google sign-in.
+    # Approvals are still recorded under this email and the hash-bound approval gate is unchanged. Refused unless
+    # APP_ENV=dev (see _local_dev_user_is_dev_only), and ignored for any request that does not come from loopback.
+    local_dev_user: str = ""
+    local_dev_role: Literal["support", "approver"] = "approver"
 
     # --- MCP (worker only) ---
     mcp_mode: Literal["live", "mock"] = "live"
@@ -69,6 +74,12 @@ class Settings(BaseSettings):
     # --- weekly loop ---
     reviews_csv_path: str = "./data/incoming/reviews.csv"
     weekly_cron: str = "0 9 * * mon"  # interpreted in tz_name
+
+    @model_validator(mode="after")
+    def _local_dev_user_is_dev_only(self) -> "Settings":
+        if self.local_dev_user and self.app_env != "dev":
+            raise ValueError("LOCAL_DEV_USER disables sign-in and is only allowed when APP_ENV=dev")
+        return self
 
 
 settings = Settings()

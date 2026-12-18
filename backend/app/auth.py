@@ -6,7 +6,7 @@
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, Header, HTTPException, Request
 
 from app.pipelines.draft_actions import User
 from app.settings import settings
@@ -25,10 +25,26 @@ def get_verifier() -> Callable[[str], dict[str, Any]]:
     return google_verify
 
 
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def _local_dev_user(request: Request) -> User | None:
+    """The fixed local user, only for a dev-environment API reached from the same machine. Never in eval or prod."""
+    if not settings.local_dev_user or settings.app_env != "dev":
+        return None
+    if request.client is None or request.client.host not in _LOOPBACK:
+        return None
+    return User(email=settings.local_dev_user.lower(), role=settings.local_dev_role)
+
+
 def current_user(
+    request: Request,
     verify: Annotated[Callable[[str], dict[str, Any]], Depends(get_verifier)],
     authorization: Annotated[str, Header()] = "",
 ) -> User:
+    local = _local_dev_user(request)
+    if local is not None:
+        return local
     if not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "missing bearer token")
     try:
