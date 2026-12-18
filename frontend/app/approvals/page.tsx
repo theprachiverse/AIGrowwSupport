@@ -7,6 +7,7 @@ import {
   approveAction,
   fetchAllActions,
   markActionVerified,
+  sendAction,
   rejectAction,
 } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
@@ -204,6 +205,10 @@ export default function ApprovalsPage() {
                   }}
                   onReject={async (id) => {
                     await rejectAction(id);
+                    await loadActions();
+                  }}
+                  onSend={async (id, hash) => {
+                    await sendAction(id, hash);
                     await loadActions();
                   }}
                   onMarkVerified={async (id, outcome) => {

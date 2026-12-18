@@ -68,7 +68,9 @@ class Settings(BaseSettings):
     mcp_gdocs_args: list[str] = Field(default_factory=list)
     mcp_gmail_command: str = "node"
     mcp_gmail_args: list[str] = Field(default_factory=list)
-    gdoc_pulse_doc_id: str = ""
+    gdoc_pulse_doc_id: str = ""  # empty: the first approved doc action creates a Google Doc and later ones reuse it
+    gdoc_pulse_title: str = "GrowwAI Weekly Product Pulse"
+    gmail_send_enabled: bool = False  # off: the app only ever creates drafts; on: an approver may send a reviewed draft
     gmail_pulse_to: list[str] = Field(default_factory=list)
 
     # --- weekly loop ---

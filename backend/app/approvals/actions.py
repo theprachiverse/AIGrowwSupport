@@ -18,6 +18,7 @@ from app.jobs.queue import enqueue
 from app.settings import settings
 
 EXPIRY_DAYS = 7
+DOC_AUTO_REF = "auto:new-doc"  # no document configured: one is created on first approval and reused afterwards
 GMAIL_TO_REF = "env:GMAIL_PULSE_TO"  # recipients resolve from worker config at execution; no addresses in the database
 
 
@@ -56,7 +57,7 @@ def create_actions_for_run(s: Session, run: WeeklyRun, pulse: Pulse, ex: Explain
     """The four actions of a weekly run. The visible `ref: A-<id>` marker (R11) lets a human find an external write
     in the doc/inbox and match it to its action, so an unknown-outcome write can be verified rather than retried."""
     heading = f"Weekly Pulse {run.iso_year}-W{run.iso_week:02d}"
-    doc = {"doc_id": settings.gdoc_pulse_doc_id}
+    doc = {"doc_id": settings.gdoc_pulse_doc_id or DOC_AUTO_REF}
     specs: list[tuple[str, int, dict[str, Any], Any]] = [
         ("GDOC_APPEND_PULSE", pulse.id, {**doc, "heading": heading}, lambda r: {"text": f"{pulse.body}\n\n{r}"}),
         ("GDOC_APPEND_EXPLAINER", ex.id, {**doc, "heading": f"Explainer {ex.code}"}, lambda r: {"text": f"{render_explainer(ex)}\n\n{r}"}),
@@ -99,6 +100,50 @@ def approve(s: Session, action_id: int, seen_hash: str, user_email: str) -> None
         raise Conflict("action changed, already decided, or expired; reload and review again")
     _audit(s, user_email, action_id, "approved", "awaiting_approval", "approved")
     enqueue(s, "execute_action", {"action_id": action_id})  # same transaction: approved <=> exactly one job
+
+
+def send_reviewed_draft(s: Session, draft_id: int, seen_hash: str, user_email: str) -> int:
+    """The approver reviewed an executed Gmail draft and clicked Send. That click is the one human decision for the send:
+    it creates ONE new GMAIL_SEND_PULSE action, already approved and bound to the exact content of the draft they saw
+    (seen_hash must still be the draft's hash), and queues it. Returns the new action id."""
+    if not settings.gmail_send_enabled:
+        raise Conflict("sending is switched off; set GMAIL_SEND_ENABLED=true to allow it")
+    draft = s.get(PendingAction, draft_id)
+    if draft is None or draft.type != "GMAIL_DRAFT_PULSE" or draft.status != "executed":
+        raise Conflict("only an executed Gmail draft can be sent")
+    if draft.payload_hash != seen_hash:
+        raise Conflict("the draft changed since you reviewed it; reload and review again")
+    live = ("approved", "executing", "executed", "needs_verification")
+    if s.scalar(
+        select(PendingAction.id)
+        .where(
+            PendingAction.type == "GMAIL_SEND_PULSE",
+            PendingAction.weekly_run_id == draft.weekly_run_id,
+            PendingAction.subject_id == draft.subject_id,
+            PendingAction.status.in_(live),
+        )
+        .limit(1)
+    ):
+        raise Conflict("this pulse email was already sent or is being sent")
+    send = PendingAction(
+        weekly_run_id=draft.weekly_run_id,
+        type="GMAIL_SEND_PULSE",
+        subject_id=draft.subject_id,
+        target=draft.target,
+        payload={},
+        payload_hash="",
+        status="approved",
+    )
+    s.add(send)
+    s.flush()  # the id feeds the visible marker
+    send.payload = {"body": str(draft.payload["body"]).replace(f"ref: A-{draft.id}", f"ref: A-{send.id}")}
+    h = action_hash(send.type, send.target, send.payload)
+    send.payload_hash, send.approved_hash = h, h
+    send.approved_by, send.approved_at = user_email, datetime.now(UTC)
+    _audit(s, "system", send.id, "created", None, "approved", {"from_draft": draft.id})
+    _audit(s, user_email, send.id, "approved", None, "approved", {"reviewed_draft": draft.id, "send": True})
+    enqueue(s, "execute_action", {"action_id": send.id})
+    return send.id
 
 
 def reject(s: Session, action_id: int, user_email: str) -> None:

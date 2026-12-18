@@ -14,6 +14,7 @@ from app.db.models import AuditLog, PendingAction, WeeklyRun
 from app.pipelines.draft_actions import User
 from app.privacy.detectors import find_pii
 from app.privacy.normalize import normalize
+from app.settings import settings
 
 router = APIRouter()
 MAX_WORDS = 250
@@ -47,7 +48,7 @@ def _validators(a: PendingAction) -> list[dict[str, object]]:
             {"name": "no_pii", "passed": not find_pii(normalize(text)), "detail": ""},
             {"name": "ref_marker", "passed": f"ref: A-{a.id}" in text, "detail": f"ref: A-{a.id}"},
         ]
-        if a.type in ("GDOC_APPEND_PULSE", "GMAIL_DRAFT_PULSE"):
+        if a.type in ("GDOC_APPEND_PULSE", "GMAIL_DRAFT_PULSE", "GMAIL_SEND_PULSE"):
             out.append(
                 {
                     "name": f"max_words({MAX_WORDS})",
@@ -58,17 +59,58 @@ def _validators(a: PendingAction) -> list[dict[str, object]]:
     return out
 
 
+_EMAIL_TYPES = ("GMAIL_DRAFT_PULSE", "GMAIL_SEND_PULSE")
+_LIVE_SEND = ("approved", "executing", "executed", "needs_verification")
+
+
+def _recipients(a: PendingAction) -> list[str] | None:
+    if a.type not in _EMAIL_TYPES:
+        return None
+    to = a.target.get("to")
+    return list(settings.gmail_pulse_to) if to == actions.GMAIL_TO_REF else list(to or [])
+
+
+def _send_info(s: DB, a: PendingAction) -> dict[str, object] | None:
+    """For an executed draft: whether the approver may send it, or what already happened to the send."""
+    if a.type != "GMAIL_DRAFT_PULSE" or a.status != "executed":
+        return None
+    sent = s.scalars(
+        select(PendingAction)
+        .where(
+            PendingAction.type == "GMAIL_SEND_PULSE",
+            PendingAction.weekly_run_id == a.weekly_run_id,
+            PendingAction.subject_id == a.subject_id,
+        )
+        .order_by(PendingAction.id.desc())
+    ).all()
+    live = next((x for x in sent if x.status in _LIVE_SEND), None)
+    return {
+        "enabled": settings.gmail_send_enabled,
+        "can_send": settings.gmail_send_enabled and live is None,
+        "action_id": live.id if live else None,
+        "status": live.status if live else None,
+        "url": live.external_url if live else None,
+    }
+
+
 def _view(s: DB, a: PendingAction) -> dict[str, object]:
     run = s.get(WeeklyRun, a.weekly_run_id) if a.weekly_run_id else None
     kind = {
         "GDOC_APPEND_PULSE": "google_doc",
         "GDOC_APPEND_EXPLAINER": "google_doc",
         "GMAIL_DRAFT_PULSE": "gmail_draft",
+        "GMAIL_SEND_PULSE": "gmail_send",
     }.get(a.type, "internal")
     return {
         "id": a.id, "type": a.type, "status": a.status, "error": a.error, "external_ref": a.external_ref,
         "weekly_run": {"iso_year": run.iso_year, "iso_week": run.iso_week} if run else None,
-        "destination": {"kind": kind, "heading": a.target.get("heading") or a.target.get("subject") or a.target.get("ref")},
+        "external_url": a.external_url, "send": _send_info(s, a),
+        "destination": {
+            "kind": kind, "heading": a.target.get("heading") or a.target.get("subject") or a.target.get("ref"),
+            "to": _recipients(a), "subject": a.target.get("subject"),
+            "doc_url": a.external_url if kind == "google_doc" else None,
+            "new_doc": a.target.get("doc_id") in ("", actions.DOC_AUTO_REF) if kind == "google_doc" else None,
+        },
         "payload_preview": _text_of(a) or str(a.payload), "payload_hash": a.payload_hash, "validators": _validators(a),
         "approved_by": a.approved_by,
     }  # fmt: skip
@@ -94,6 +136,17 @@ def approve(action_id: int, body: ApproveIn, s: DB, user: User = Depends(require
         raise _conflict(exc) from exc
     s.commit()
     return {"id": action_id, "status": "approved"}
+
+
+@router.post("/actions/{action_id}/send")
+def send(action_id: int, body: ApproveIn, s: DB, user: User = Depends(require("approver"))) -> dict[str, object]:
+    """Send a reviewed Gmail draft. The caller names the draft and the hash of the content they reviewed."""
+    try:
+        send_id = actions.send_reviewed_draft(s, action_id, body.payload_hash, user.email)
+    except Conflict as exc:
+        raise _conflict(exc) from exc
+    s.commit()
+    return {"id": send_id, "status": "approved", "draft_id": action_id}
 
 
 @router.post("/actions/{action_id}/reject")

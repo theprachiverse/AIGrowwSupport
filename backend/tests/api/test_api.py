@@ -40,7 +40,7 @@ def test_openapi_lists_every_endpoint(client):
     paths = client.get("/openapi.json").json()["paths"]
     for p in ("/questions", "/questions/import", "/queue", "/drafts/{draft_id}", "/drafts/{draft_id}/approve", "/drafts/{draft_id}/reject",
               "/weekly-runs", "/weekly-runs/upload", "/weekly-runs/{run_id}", "/themes/{theme_id}/reviews", "/actions", "/actions/{action_id}/approve",
-              "/actions/{action_id}/reject", "/actions/{action_id}/mark-verified", "/sources", "/claims", "/explainers", "/explainers/{explainer_id}/retire",
+              "/actions/{action_id}/reject", "/actions/{action_id}/send", "/actions/{action_id}/mark-verified", "/sources", "/claims", "/explainers", "/explainers/{explainer_id}/retire",
               "/health", "/metrics"):  # fmt: skip
         assert p in paths, p
 
@@ -199,6 +199,31 @@ def test_support_cannot_approve_actions_but_can_list_them(client, weekly):
     r = client.post(f"/actions/{pulse['id']}/approve", json={"payload_hash": pulse["payload_hash"]}, headers=hdr("sup"))
     assert r.status_code == 403
     assert client.post(f"/actions/{pulse['id']}/reject", headers=hdr("sup")).status_code == 403
+
+
+def test_sending_a_reviewed_draft_needs_the_approver_role_the_switch_and_an_executed_draft(
+    client, factory, weekly, monkeypatch
+):
+    acts = {a["type"]: a for a in client.get("/actions", headers=hdr("apr")).json()}
+    draft = acts["GMAIL_DRAFT_PULSE"]
+    assert draft["destination"]["subject"].startswith("Weekly Pulse") and draft["send"] is None  # not executed yet
+    assert acts["GDOC_APPEND_PULSE"]["destination"]["new_doc"] in (True, False)
+    body = {"payload_hash": draft["payload_hash"]}
+    assert client.post(f"/actions/{draft['id']}/send", json=body, headers=hdr("sup")).status_code == 403
+    monkeypatch.setattr(settings, "gmail_send_enabled", False)
+    assert client.post(f"/actions/{draft['id']}/send", json=body, headers=hdr("apr")).status_code == 409  # switched off
+    monkeypatch.setattr(settings, "gmail_send_enabled", True)
+    assert client.post(f"/actions/{draft['id']}/send", json=body, headers=hdr("apr")).status_code == 409  # not executed
+    with factory() as s, s.begin():
+        s.get(PendingAction, draft["id"]).status = "executed"
+    done = client.get("/actions?status=executed", headers=hdr("sup")).json()[0]
+    assert done["send"] == {"enabled": True, "can_send": True, "action_id": None, "status": None, "url": None}
+    r = client.post(f"/actions/{draft['id']}/send", json=body, headers=hdr("apr"))
+    assert r.status_code == 200 and r.json()["draft_id"] == draft["id"]
+    again = client.post(f"/actions/{draft['id']}/send", json=body, headers=hdr("apr"))
+    assert again.status_code == 409
+    sent = client.get("/actions?status=executed", headers=hdr("sup")).json()[0]["send"]
+    assert sent["can_send"] is False and sent["status"] == "approved"
 
 
 def test_approver_flow_hash_conflict_and_single_action(client, factory, weekly):

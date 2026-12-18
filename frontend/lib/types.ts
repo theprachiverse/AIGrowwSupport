@@ -147,6 +147,7 @@ export type PendingActionType =
   | "GDOC_APPEND_PULSE"
   | "GDOC_APPEND_EXPLAINER"
   | "GMAIL_DRAFT_PULSE"
+  | "GMAIL_SEND_PULSE"
   | "PUBLISH_CANONICAL_EXPLAINER"
   | string;
 
@@ -166,18 +167,32 @@ export interface ActionValidator {
   detail: string;
 }
 
+export interface ActionSendInfo {
+  enabled: boolean;
+  can_send: boolean;
+  action_id: number | null;
+  status: string | null;
+  url: string | null;
+}
+
 export interface PendingActionItem {
   id: number;
   type: PendingActionType;
   status: PendingActionStatus;
   error: string | null;
   external_ref: string | null;
+  /** Where a person reviews the result: the Google Doc, the Gmail draft, the sent folder. */
+  external_url?: string | null;
+  /** For an executed Gmail draft: whether it may be sent, or what already happened to the send. */
+  send?: ActionSendInfo | null;
   weekly_run: { iso_year: number; iso_week: number } | null;
   destination: {
     kind: "google_doc" | "gmail_draft" | "internal" | string;
     heading?: string | null;
     doc_title?: string | null;
     doc_url?: string | null;
+    /** No document configured: one is created when the first doc action is approved. */
+    new_doc?: boolean | null;
     to?: string[] | string | null;
     subject?: string | null;
   };

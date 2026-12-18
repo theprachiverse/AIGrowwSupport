@@ -87,6 +87,7 @@ export function actionStatusLabel(status: string): string {
 const ACTION_LABELS: Record<string, string> = {
   GDOC_APPEND_PULSE: "Append pulse to Google Doc",
   GMAIL_DRAFT_PULSE: "Create Gmail draft for Growth",
+  GMAIL_SEND_PULSE: "Send pulse email",
   GDOC_APPEND_EXPLAINER: "Append explainer to Google Doc",
   PUBLISH_CANONICAL_EXPLAINER: "Publish canonical explainer",
 };

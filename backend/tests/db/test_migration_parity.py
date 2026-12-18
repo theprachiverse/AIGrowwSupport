@@ -9,7 +9,7 @@ from app.db.base import Base
 
 SQL = Path(__file__).resolve().parents[2] / "app/db/migrations/versions/0001_initial.sql"
 SQL_ONLY = {"chunks": {"tsv"}}  # generated tsvector column, not mapped
-ADDED_LATER = {"pending_actions": {"claimed_at"}}  # migration 0002
+ADDED_LATER = {"pending_actions": {"claimed_at", "external_url"}}  # migrations 0002, 0003
 
 
 def sql_columns() -> dict[str, set[str]]:

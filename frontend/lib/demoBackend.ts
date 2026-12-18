@@ -226,6 +226,10 @@ export const demo = {
     return { id: action.id, status: "executed" };
   },
 
+  async sendAction(_draftId: number, _payloadHash: string): Promise<{ id: number; status: string; draft_id: number }> {
+    throw new ApiError(409, { detail: "Sending is not available in demo mode" });
+  },
+
   async rejectAction(actionId: number): Promise<{ id: number; status: string }> {
     const action = state.actions.find((a) => a.id === actionId);
     if (!action) throw new ApiError(404, { detail: "action not found" });

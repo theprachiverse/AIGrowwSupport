@@ -8,12 +8,14 @@ Safety properties:
 """
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.approvals.actions import action_hash
+from app.approvals.actions import DOC_AUTO_REF, action_hash
 from app.db.base import make_session_factory
 from app.db.models import AuditLog, CanonicalChunk, Explainer, PendingAction
 from app.jobs.handlers import register
@@ -49,10 +51,66 @@ def publish_explainer(s: Session, explainer_id: int) -> str:
     return f"explainer-{ex.code}"
 
 
+def _set_url(factory: sessionmaker[Session], action_id: int, url: str) -> None:
+    with factory() as s, s.begin():
+        s.execute(update(PendingAction).where(PendingAction.id == action_id).values(external_url=url))
+
+
+@contextmanager
+def _doc_lock(factory: sessionmaker[Session]) -> Iterator[None]:
+    """Two doc actions approved together must not both create a document: serialise find-or-create (Postgres)."""
+    with factory() as s:
+        locked = s.get_bind().dialect.name == "postgresql"
+        if locked:
+            s.execute(text("SELECT pg_advisory_lock(7301)"))
+        try:
+            yield
+        finally:
+            if locked:
+                s.execute(text("SELECT pg_advisory_unlock(7301)"))
+
+
+def resolve_doc_id(factory: sessionmaker[Session], action_id: int, target_doc_id: str) -> str:
+    """The document a doc action writes to: the one named in the target, else the configured one, else the document an
+    earlier action already created, else a NEW one (created here, once, and remembered on the action row so the
+    next action reuses it even if its own append fails)."""
+    if target_doc_id and target_doc_id != DOC_AUTO_REF:
+        return target_doc_id
+    if settings.gdoc_pulse_doc_id:
+        return settings.gdoc_pulse_doc_id
+    with _doc_lock(factory):
+        with factory() as s:
+            url = s.scalars(
+                select(PendingAction.external_url)
+                .where(
+                    PendingAction.type.in_(("GDOC_APPEND_PULSE", "GDOC_APPEND_EXPLAINER")),
+                    PendingAction.external_url.is_not(None),
+                    PendingAction.id != action_id,
+                )
+                .order_by(PendingAction.id.desc())
+                .limit(1)
+            ).first()
+        if url is None:
+            url = google_docs.create_doc(settings.gdoc_pulse_title, action_id=action_id, factory=factory)
+            _set_url(factory, action_id, url)
+    doc_id = google_docs.doc_id_from_url(url)
+    if not doc_id:
+        raise ValueError("stored document link has no document id")
+    return doc_id
+
+
 def _finish(
-    factory: sessionmaker[Session], action_id: int, status: str, *, ref: str | None = None, error: str | None = None
+    factory: sessionmaker[Session],
+    action_id: int,
+    status: str,
+    *,
+    ref: str | None = None,
+    error: str | None = None,
+    url: str | None = None,
 ) -> None:
     values: dict[str, object] = {"status": status, "external_ref": ref, "error": error}
+    if url:
+        values["external_url"] = url
     if status == "executed":
         values["executed_at"] = datetime.now(UTC)
     if status == "awaiting_approval":  # payload changed after approval: the approval is void
@@ -89,14 +147,28 @@ def execute(action_id: int, factory: sessionmaker[Session] | None = None) -> str
     if action_hash(type_, target, payload) != approved_hash:
         _finish(factory, action_id, "awaiting_approval", error="payload changed after approval")
         return "hash_mismatch"
+    url: str | None = None
     try:
         if type_ in ("GDOC_APPEND_PULSE", "GDOC_APPEND_EXPLAINER"):
-            ref = google_docs.append_text(target["doc_id"], payload["text"], action_id=action_id, factory=factory)
-        elif type_ == "GMAIL_DRAFT_PULSE":
+            doc_id = resolve_doc_id(factory, action_id, str(target.get("doc_id") or ""))
+            ref = google_docs.append_text(
+                doc_id, payload["text"], heading=target.get("heading"), action_id=action_id, factory=factory
+            )
+            url = google_docs.doc_url(doc_id)
+        elif type_ in ("GMAIL_DRAFT_PULSE", "GMAIL_SEND_PULSE"):
             to = settings.gmail_pulse_to if target["to"] == "env:GMAIL_PULSE_TO" else list(target["to"])
             if not to:
                 raise ValueError("no recipients configured")
-            ref = gmail.create_draft(to, target["subject"], payload["body"], action_id=action_id, factory=factory)
+            if type_ == "GMAIL_DRAFT_PULSE":
+                ref, url = gmail.create_draft(
+                    to, target["subject"], payload["body"], action_id=action_id, factory=factory
+                )
+            else:
+                if not settings.gmail_send_enabled:
+                    raise ValueError("sending is switched off (GMAIL_SEND_ENABLED)")
+                ref, url = gmail.send_email(
+                    to, target["subject"], payload["body"], action_id=action_id, factory=factory
+                )
         elif type_ == "PUBLISH_CANONICAL_EXPLAINER":
             with factory() as s, s.begin():
                 ref = publish_explainer(s, int(subject_id or 0))
@@ -108,7 +180,7 @@ def execute(action_id: int, factory: sessionmaker[Session] | None = None) -> str
     except Exception as exc:  # noqa: BLE001 - recorded on the action, shown to the approver
         _finish(factory, action_id, "failed", error=type(exc).__name__)
         return "failed"
-    _finish(factory, action_id, "executed", ref=ref)
+    _finish(factory, action_id, "executed", ref=ref, url=url)
     return "executed"
 
 

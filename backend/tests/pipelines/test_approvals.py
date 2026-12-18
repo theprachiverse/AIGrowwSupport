@@ -202,3 +202,127 @@ def test_api_process_refuses_worker_credentials():
     assert_no_worker_credentials({})
     with pytest.raises(RuntimeError, match="GOOGLE_REFRESH_TOKEN"):
         assert_no_worker_credentials({"GOOGLE_REFRESH_TOKEN": "x"})
+
+
+# --- documents are created on first use; drafts get a review link; a reviewed draft can be sent ---------------------------
+def run_one(factory, ready, kind):
+    aid, h = ready[kind]
+    approve(factory, aid, h)
+    assert executor.execute(aid, factory) == "executed"
+    return aid
+
+
+def tools(factory):
+    with factory() as s:
+        return [(c.action_id, c.tool) for c in s.scalars(select(McpMockCall).order_by(McpMockCall.id))]
+
+
+def unconfigured(factory, ready):
+    """The actions as they are created when GDOC_PULSE_DOC_ID is empty: the target names no document."""
+    with factory() as s, s.begin():
+        for a in s.scalars(select(PendingAction).where(PendingAction.type.like("GDOC_%"))):
+            a.target = {**a.target, "doc_id": actions.DOC_AUTO_REF}
+            a.payload_hash = actions.action_hash(a.type, a.target, a.payload)
+            ready[a.type] = (a.id, a.payload_hash)
+
+
+def test_no_doc_id_creates_one_document_and_both_doc_actions_share_it(factory, ready, monkeypatch):
+    monkeypatch.setattr(settings, "gdoc_pulse_doc_id", "")
+    unconfigured(factory, ready)
+    a = run_one(factory, ready, "GDOC_APPEND_PULSE")
+    b = run_one(factory, ready, "GDOC_APPEND_EXPLAINER")
+    assert [t for _, t in tools(factory)] == [
+        "google_docs_create",
+        "google_docs_append_text",
+        "google_docs_append_text",
+    ]
+    with factory() as s:
+        ua, ub = s.get(PendingAction, a).external_url, s.get(PendingAction, b).external_url
+        assert ua == ub and ua.startswith("https://docs.google.com/document/d/mock-doc-")
+        heading = [c.args.get("heading") for c in s.scalars(select(McpMockCall)) if c.tool.endswith("append_text")]
+        assert all(h and h.startswith(("Weekly Pulse", "Explainer")) for h in heading)  # shown as a Heading 2
+
+
+def test_a_configured_doc_id_is_used_and_nothing_is_created(factory, ready, monkeypatch):
+    unconfigured(factory, ready)
+    monkeypatch.setattr(settings, "gdoc_pulse_doc_id", "configured123")
+    a = run_one(factory, ready, "GDOC_APPEND_PULSE")
+    assert [t for _, t in tools(factory)] == ["google_docs_append_text"]
+    with factory() as s:
+        assert s.get(PendingAction, a).external_url == "https://docs.google.com/document/d/configured123/edit"
+        assert s.get(PendingAction, a).target["doc_id"] == "auto:new-doc"  # the approved target never changes
+
+
+def test_the_draft_records_where_to_review_it(factory, ready, monkeypatch):
+    monkeypatch.setattr(settings, "gmail_pulse_to", ["reader@example.com"])
+    d = run_one(factory, ready, "GMAIL_DRAFT_PULSE")
+    assert [t for _, t in tools(factory)] == ["gmail_create_draft"]
+    with factory() as s:
+        assert s.get(PendingAction, d).external_url.startswith("https://mail.google.com/")
+
+
+def _draft(factory, ready, monkeypatch, *, send=True):
+    monkeypatch.setattr(settings, "gmail_pulse_to", ["reader@example.com"])
+    monkeypatch.setattr(settings, "gmail_send_enabled", send)
+    return run_one(factory, ready, "GMAIL_DRAFT_PULSE"), ready["GMAIL_DRAFT_PULSE"][1]
+
+
+def test_sending_a_reviewed_draft_is_one_approved_action_bound_to_what_was_seen(factory, ready, monkeypatch):
+    d, h = _draft(factory, ready, monkeypatch)
+    with factory() as s, s.begin():
+        sid = actions.send_reviewed_draft(s, d, h, APPROVER)
+    with factory() as s:
+        send = s.get(PendingAction, sid)
+        assert (send.type, send.status, send.approved_by) == ("GMAIL_SEND_PULSE", "approved", APPROVER)
+        assert send.approved_hash == send.payload_hash == actions.action_hash(send.type, send.target, send.payload)
+        assert f"ref: A-{sid}" in send.payload["body"] and f"ref: A-{d}" not in send.payload["body"]
+        assert send.target["to"] == "env:GMAIL_PULSE_TO"  # still no address in the database
+        assert s.scalar(select(func.count()).select_from(Job).where(Job.kind == "execute_action")) == 2  # draft + send
+    assert executor.execute(sid, factory) == "executed"
+    assert tools(factory)[-1] == (sid, "gmail_send_email")
+    with factory() as s:
+        assert s.get(PendingAction, sid).external_url.endswith("#sent")
+
+
+def test_a_pulse_email_cannot_be_sent_twice(factory, ready, monkeypatch):
+    d, h = _draft(factory, ready, monkeypatch)
+    with factory() as s, s.begin():
+        actions.send_reviewed_draft(s, d, h, APPROVER)
+    with pytest.raises(Conflict, match="already sent"), factory() as s, s.begin():
+        actions.send_reviewed_draft(s, d, h, APPROVER)
+
+
+def test_send_refuses_when_switched_off_stale_hash_or_unexecuted_draft(factory, ready, monkeypatch):
+    d, h = _draft(factory, ready, monkeypatch, send=False)
+    with pytest.raises(Conflict, match="switched off"), factory() as s, s.begin():
+        actions.send_reviewed_draft(s, d, h, APPROVER)
+    monkeypatch.setattr(settings, "gmail_send_enabled", True)
+    with pytest.raises(Conflict, match="changed"), factory() as s, s.begin():
+        actions.send_reviewed_draft(s, d, "0" * 64, APPROVER)
+    other, oh = ready["GDOC_APPEND_PULSE"]
+    with pytest.raises(Conflict, match="Gmail draft"), factory() as s, s.begin():
+        actions.send_reviewed_draft(s, other, oh, APPROVER)  # not a draft
+    with factory() as s:
+        assert (
+            s.scalar(select(func.count()).select_from(PendingAction).where(PendingAction.type == "GMAIL_SEND_PULSE"))
+            == 0
+        )
+
+
+def test_a_send_that_slipped_past_the_switch_still_fails_at_execution(factory, ready, monkeypatch):
+    d, h = _draft(factory, ready, monkeypatch)
+    with factory() as s, s.begin():
+        sid = actions.send_reviewed_draft(s, d, h, APPROVER)
+    monkeypatch.setattr(settings, "gmail_send_enabled", False)  # switched off between the click and the worker
+    assert executor.execute(sid, factory) == "failed"
+    assert "gmail_send_email" not in [t for _, t in tools(factory)]
+
+
+def test_mcp_result_data_is_read_from_structured_content_or_the_text_summary():
+    from types import SimpleNamespace as NS
+
+    assert base._data(NS(structuredContent={"document_id": "d1"}, content=[])) == {"document_id": "d1"}
+    text = NS(text='Document created.\n{"success":true,"document_id":"d2","document_url":"u"}')
+    assert base._data(NS(structuredContent=None, content=[text]))["document_id"] == "d2"
+    assert base._data(NS(structuredContent=None, content=[NS(text="no json here")])) == {}
+    assert base._data(NS(structuredContent=None, content=None)) == {}

@@ -171,6 +171,11 @@ export const approveAction = (actionId: number, payloadHash: string): Promise<{ 
     ? demo.approveAction(actionId, payloadHash)
     : rawFetch(`/actions/${actionId}/approve`, { method: "POST", body: JSON.stringify({ payload_hash: payloadHash }) });
 
+export const sendAction = (draftId: number, payloadHash: string): Promise<{ id: number; status: string; draft_id: number }> =>
+  DEMO_MODE
+    ? demo.sendAction(draftId, payloadHash)
+    : rawFetch(`/actions/${draftId}/send`, { method: "POST", body: JSON.stringify({ payload_hash: payloadHash }) });
+
 export const rejectAction = (actionId: number): Promise<{ id: number; status: string }> =>
   DEMO_MODE ? demo.rejectAction(actionId) : rawFetch(`/actions/${actionId}/reject`, { method: "POST" });
 

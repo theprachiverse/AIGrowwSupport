@@ -297,7 +297,7 @@ class PendingAction(Base):
     __tablename__ = "pending_actions"
     __table_args__ = (
         CheckConstraint(
-            "type IN ('GDOC_APPEND_PULSE','GDOC_APPEND_EXPLAINER','GMAIL_DRAFT_PULSE','PUBLISH_CANONICAL_EXPLAINER')"
+            "type IN ('GDOC_APPEND_PULSE','GDOC_APPEND_EXPLAINER','GMAIL_DRAFT_PULSE','GMAIL_SEND_PULSE','PUBLISH_CANONICAL_EXPLAINER')"
         ),
     )
     id: Mapped[int] = _pk()
@@ -314,6 +314,9 @@ class PendingAction(Base):
     claimed_at: Mapped[datetime | None] = mapped_column(TS)
     executed_at: Mapped[datetime | None] = mapped_column(TS)
     external_ref: Mapped[str | None] = mapped_column(Text)
+    external_url: Mapped[str | None] = mapped_column(
+        Text
+    )  # where a human reviews the result (the doc, the Gmail draft)
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime | None] = mapped_column(TS, server_default=func.now())
 

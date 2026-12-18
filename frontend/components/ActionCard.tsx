@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { PayloadPreview } from "@/components/PayloadPreview";
 import { ValidatorList } from "@/components/ValidatorList";
+import { buttonClass, Icon } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import type { PendingActionItem } from "@/lib/types";
 
@@ -11,6 +12,8 @@ interface ActionCardProps {
   defaultExpanded?: boolean;
   onApprove: (actionId: number, payloadHash: string) => Promise<void>;
   onReject: (actionId: number) => Promise<void>;
+  /** Sends a reviewed, executed Gmail draft. Only offered to approvers while the API reports it as sendable. */
+  onSend?: (draftId: number, payloadHash: string) => Promise<void>;
   onMarkVerified: (actionId: number, outcome: "executed" | "not_executed") => Promise<void>;
   onReload: () => Promise<void>;
   /** False for the `support` role: the API refuses these decisions, so the buttons are not offered. */
@@ -40,6 +43,17 @@ function actionMeta(action: PendingActionItem) {
         footerNote: "Creates draft only (never auto-sent)",
         previewVariant: "email" as const,
         previewLabel: "Exact Gmail Draft Body",
+      };
+    case "GMAIL_SEND_PULSE":
+      return {
+        icon: "send",
+        iconBg:
+          "bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container",
+        title: "Send Pulse Email to Growth Team",
+        ctaLabel: "Send",
+        footerNote: "Sent by an approver after reviewing the draft",
+        previewVariant: "email" as const,
+        previewLabel: "Exact Email Body Sent",
       };
     case "GDOC_APPEND_EXPLAINER":
       return {
@@ -119,6 +133,7 @@ export function ActionCard({
   defaultExpanded = true,
   onApprove,
   onReject,
+  onSend,
   onMarkVerified,
   onReload,
   canDecide = true,
@@ -127,6 +142,7 @@ export function ActionCard({
   const [busy, setBusy] = useState(false);
   const [conflictMsg, setConflictMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmSend, setConfirmSend] = useState(false);
 
   const meta = actionMeta(action);
   const shortHash =
@@ -165,6 +181,26 @@ export function ActionCard({
     }
   };
 
+  const handleSend = async () => {
+    if (!onSend) return;
+    setBusy(true);
+    setConflictMsg(null);
+    setErrorMsg(null);
+    try {
+      await onSend(action.id, action.payload_hash);
+      setConfirmSend(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setErrorMsg(err.message || "This email cannot be sent right now.");
+        await onReload();
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : "Send failed");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleVerify = async (outcome: "executed" | "not_executed") => {
     setBusy(true);
     setErrorMsg(null);
@@ -176,6 +212,13 @@ export function ActionCard({
       setBusy(false);
     }
   };
+
+  const isDoc = action.destination.kind === "google_doc";
+  const isDraft = action.type === "GMAIL_DRAFT_PULSE";
+  const isSend = action.type === "GMAIL_SEND_PULSE";
+  const reviewUrl = action.external_url || null;
+  const send = action.send ?? null;
+  const showSend = isDraft && action.status === "executed" && send !== null && canDecide && !!onSend;
 
   const toText = Array.isArray(action.destination.to)
     ? action.destination.to.join(", ")
@@ -224,7 +267,13 @@ export function ActionCard({
               {meta.title}
             </h2>
 
-            {action.type === "GMAIL_DRAFT_PULSE" && (toText || action.destination.subject || action.destination.heading) && (
+            {isDoc && action.status === "awaiting_approval" && action.destination.new_doc && (
+              <p className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No document is configured, so a new Google Doc is created when this is approved; later pulses reuse it.
+              </p>
+            )}
+
+            {(isDraft || isSend) && (toText || action.destination.subject || action.destination.heading) && (
               <p className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {toText ? `To: ${toText} · ` : ""}
                 Subject: {action.destination.subject || action.destination.heading}
@@ -337,7 +386,62 @@ export function ActionCard({
             </button>
           </div>
         )}
+
+        {action.status === "executed" && (reviewUrl || isDraft) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {reviewUrl && (
+              <a href={reviewUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
+                <Icon name={isDoc ? "description" : isSend ? "outbox" : "drafts"} className="text-body-md" />
+                {isDoc ? "Review document" : isSend ? "Open sent mail" : "Review draft in Gmail"}
+                <Icon name="open_in_new" className="text-body-md" />
+              </a>
+            )}
+            {showSend && send.action_id === null && send.can_send && !confirmSend && (
+              <button type="button" onClick={() => setConfirmSend(true)} className={buttonClass("primary", "sm")}>
+                <Icon name="send" className="text-body-md" />
+                Send email
+              </button>
+            )}
+            {showSend && send.action_id !== null && (
+              <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <Icon name={send.status === "executed" ? "check_circle" : "schedule"} filled className="text-body-md" />
+                {send.status === "executed" ? "Sent" : send.status === "needs_verification" ? "Send needs verification" : "Sending…"}
+                {send.url && send.status === "executed" && (
+                  <a href={send.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                    open sent mail
+                  </a>
+                )}
+              </span>
+            )}
+            {showSend && !send.enabled && (
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Sending is switched off (GMAIL_SEND_ENABLED)
+              </span>
+            )}
+          </div>
+        )}
       </footer>
+
+      {confirmSend && showSend && (
+        <div
+          role="alertdialog"
+          aria-labelledby={`send-title-${action.id}`}
+          className="rounded border border-light-warning/50 dark:border-dark-warning/50 bg-light-warning-container dark:bg-dark-warning-container px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <p id={`send-title-${action.id}`} className="text-body-sm text-light-on-warning-container dark:text-dark-on-warning-container">
+            Send this email to <strong>{toText || "the configured recipients"}</strong> now? It is delivered immediately and
+            cannot be unsent. You have reviewed the draft shown above.
+          </p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={busy} onClick={() => setConfirmSend(false)} className={buttonClass("secondary", "sm")}>
+              Cancel
+            </button>
+            <button type="button" disabled={busy} onClick={handleSend} className={buttonClass("primary", "sm")}>
+              {busy ? "Sending…" : "Send now"}
+            </button>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
