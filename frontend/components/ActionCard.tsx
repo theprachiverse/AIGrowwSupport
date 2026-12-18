@@ -34,7 +34,7 @@ function actionMeta(action: PendingActionItem) {
       return {
         icon: "mail",
         iconBg:
-          "bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container",
+          "bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container",
         title: "Create Gmail Draft for Growth Team",
         ctaLabel: "Approve Draft Creation",
         footerNote: "Creates draft only (never auto-sent)",

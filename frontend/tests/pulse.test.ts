@@ -21,3 +21,50 @@ describe("pulse helpers", () => {
     expect(repeatedQuestions({ repeated_questions: rq })).toEqual(rq);
   });
 });
+
+import { actionStatusTone, approvalSummary, explainerResolution, isoWeekRange, runPeriod } from "@/lib/pulse";
+
+describe("approval summary", () => {
+  const a = (status: string, type = "GDOC_APPEND_PULSE") => ({ id: 1, type, status });
+
+  it("reports pending work first, then outcomes", () => {
+    expect(approvalSummary([])).toMatchObject({ tone: "neutral", label: "No actions yet" });
+    expect(approvalSummary([a("awaiting_approval"), a("executed"), a("awaiting_approval")])).toMatchObject({
+      awaiting: 2,
+      tone: "warn",
+      label: "2 of 3 awaiting approval",
+    });
+    expect(approvalSummary([a("executed"), a("executed")])).toMatchObject({ tone: "ok", label: "All 2 actions executed" });
+    expect(approvalSummary([a("rejected")])).toMatchObject({ tone: "bad", label: "All actions rejected" });
+    expect(approvalSummary([a("executed"), a("needs_verification")])).toMatchObject({
+      tone: "warn",
+      label: "1 of 2 need follow-up",
+    });
+  });
+
+  it("tones action statuses", () => {
+    expect(actionStatusTone("executed")).toBe("ok");
+    expect(actionStatusTone("rejected")).toBe("bad");
+    expect(actionStatusTone("awaiting_approval")).toBe("warn");
+  });
+
+  it("reads explainer resolution from the run", () => {
+    const ex = { id: 1, code: "CE-1", title: "t", bullets: [], links: [], status: "pending_approval" };
+    expect(explainerResolution({ explainer: null, actions: [] }).label).toBe("No explainer drafted");
+    expect(explainerResolution({ explainer: ex, actions: [a("awaiting_approval", "PUBLISH_CANONICAL_EXPLAINER")] }).tone).toBe("warn");
+    expect(explainerResolution({ explainer: ex, actions: [a("executed", "PUBLISH_CANONICAL_EXPLAINER")] }).tone).toBe("ok");
+    expect(explainerResolution({ explainer: ex, actions: [a("rejected", "PUBLISH_CANONICAL_EXPLAINER")] }).tone).toBe("bad");
+  });
+});
+
+describe("period", () => {
+  it("computes the Monday–Sunday range of an ISO week", () => {
+    expect(isoWeekRange(2026, 49)).toBe("30 Nov – 6 Dec 2026");
+    expect(isoWeekRange(2026, 1)).toBe("29 Dec – 4 Jan 2026");
+  });
+
+  it("prefers the run's own date range", () => {
+    expect(runPeriod({ iso_year: 2026, iso_week: 49, stats: { date_range: "30 Nov – 06 Dec 2026" } })).toBe("30 Nov – 06 Dec 2026");
+    expect(runPeriod({ iso_year: 2026, iso_week: 49, stats: {} })).toBe("30 Nov – 6 Dec 2026");
+  });
+});

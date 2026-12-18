@@ -8,48 +8,37 @@ interface QuoteListProps {
   onInspectReview: (reviewId: number) => void;
 }
 
+/** Verbatim reviews the pulse quotes. Each carries its review id: that id is the citation, and it opens the review. */
 export function QuoteList({ quotes, onInspectReview }: QuoteListProps) {
   return (
-    <div className="flex flex-col gap-2.5">
-      <span className="font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        Traced Play Store Evidence
-      </span>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
-        {quotes.map((q) => {
-          const isOneStar = (q.rating ?? 2) <= 1;
-          return (
-            <article
-              key={q.review_id}
-              className="h-full rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-3.5 flex flex-col justify-between gap-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`px-2 py-0.5 rounded-full font-label text-label-sm tabular-nums ${
-                    isOneStar
-                      ? "bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container"
-                      : "bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container"
-                  }`}
-                >
-                  {q.rating ?? 2}★
-                </span>
-                <span className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  #RV-{q.review_id}
-                </span>
-              </div>
-              <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface text-pretty">
-                “{q.text || "Verbatim quote unavailable"}”
-              </p>
+    <ol className="flex flex-col gap-5">
+      {quotes.map((q, i) => (
+        <li key={q.review_id} className="flex gap-3.5">
+          <span
+            className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1 w-6 shrink-0 tabular-nums"
+            aria-hidden="true"
+          >
+            [{i + 1}]
+          </span>
+          <blockquote className="flex flex-col gap-1.5 border-l-2 border-light-outline dark:border-dark-outline pl-4">
+            <p className="font-body text-[15px] leading-6 text-light-on-surface dark:text-dark-on-surface text-pretty">
+              “{q.text || "Verbatim quote unavailable"}”
+            </p>
+            <footer className="flex flex-wrap items-center gap-x-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              <span>{q.rating != null ? `${q.rating}★` : "Unrated"} Play Store review</span>
+              <span aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={() => onInspectReview(q.review_id)}
-                className="self-start font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container hover:underline"
+                aria-label={`Citation ${i + 1}: view review RV-${q.review_id}`}
+                className="font-mono text-mono-xs rounded text-light-primary dark:text-dark-primary hover:underline underline-offset-2"
               >
-                View review ↗
+                #RV-{q.review_id} ↗
               </button>
-            </article>
-          );
-        })}
-      </div>
-    </div>
+            </footer>
+          </blockquote>
+        </li>
+      ))}
+    </ol>
   );
 }

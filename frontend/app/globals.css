@@ -1,5 +1,5 @@
 /* Self-hosted fonts: no build-time dependency on external font CDNs. */
-@import "@fontsource-variable/plus-jakarta-sans/index.css";
+@import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 
 @tailwind base;
@@ -9,7 +9,7 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "cv11", "ss03";
   }
 
   body {
@@ -17,17 +17,17 @@
   }
 
   ::selection {
-    background: rgb(0 179 134 / 0.18);
+    background: rgb(4 120 87 / 0.18);
   }
 
   :focus-visible {
-    outline: 2px solid #00b386;
+    outline: 2px solid #047857;
     outline-offset: 2px;
     border-radius: 6px;
   }
 
   .dark :focus-visible {
-    outline-color: #00d09c;
+    outline-color: #34d399;
   }
 
   .tabular-nums,
@@ -86,7 +86,7 @@
 /* Subtle scrollbar styling */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(148 163 184 / 0.35) transparent;
+  scrollbar-color: rgb(120 113 108 / 0.35) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

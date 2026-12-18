@@ -3,8 +3,23 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { QuoteList } from "@/components/QuoteList";
+import { ExplainerBrief, RunApproval } from "@/components/RunApproval";
+import { PulseDocument } from "@/components/PulseDocument";
+import { RepeatedQuestions } from "@/components/RepeatedQuestions";
+import { RunStatusBadge } from "@/components/RunStatusBadge";
 import { ThemeBarChart } from "@/components/ThemeBarChart";
+import { ThemeDrilldown } from "@/components/ThemeDrilldown";
+import {
+  EmptyState,
+  ErrorState,
+  Icon,
+  Notice,
+  PageHeader,
+  Skeleton,
+  Stat,
+  StatStrip,
+  buttonClass,
+} from "@/components/ui";
 import {
   fetchThemeReviews,
   fetchWeeklyRunDetail,
@@ -12,8 +27,13 @@ import {
   triggerWeeklyRun,
   uploadReviewsCsv,
 } from "@/lib/api";
-import { RunStatusBadge } from "@/components/RunStatusBadge";
-import { parseWeekParam, repeatedQuestions as getRepeatedQuestions, weekCode } from "@/lib/pulse";
+import {
+  approvalSummary,
+  parseWeekParam,
+  repeatedQuestions as getRepeatedQuestions,
+  runPeriod,
+  weekCode,
+} from "@/lib/pulse";
 import type {
   ThemeReviewsResponse,
   WeeklyRunDetail,
@@ -29,14 +49,16 @@ export default function WeeklyPulsePage() {
   const [runs, setRuns] = useState<WeeklyRunSummary[]>([]);
   const [detail, setDetail] = useState<WeeklyRunDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showRawPulse, setShowRawPulse] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [selectedTheme, setSelectedTheme] = useState<WeeklyTheme | null>(null);
   const [themeReviews, setThemeReviews] = useState<ThemeReviewsResponse | null>(null);
   const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [highlightedReviewId, setHighlightedReviewId] = useState<number | null>(null);
 
   const [runningLoop, setRunningLoop] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [banner, setBanner] = useState<{ kind: "success" | "warning" | "error"; text: string } | null>(
     null
   );
@@ -44,6 +66,7 @@ export default function WeeklyPulsePage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const list = await fetchWeeklyRuns();
       setRuns(list);
@@ -58,10 +81,7 @@ export default function WeeklyPulsePage() {
         setDetail(null);
       }
     } catch (err) {
-      setBanner({
-        kind: "error",
-        text: err instanceof Error ? err.message : "Failed to load weekly pulse",
-      });
+      setLoadError(err instanceof Error ? err.message : "Failed to load weekly pulse");
     } finally {
       setLoading(false);
     }
@@ -71,18 +91,25 @@ export default function WeeklyPulsePage() {
     loadData();
   }, [loadData]);
 
-  const handleSelectTheme = async (theme: WeeklyTheme) => {
-    setHighlightedReviewId(null);
-    setSelectedTheme(theme);
+  const loadThemeReviews = async (theme: WeeklyTheme) => {
     setReviewsLoading(true);
+    setReviewsError(null);
     try {
       const res = await fetchThemeReviews(theme.id);
       setThemeReviews(res);
-    } catch {
-      setThemeReviews({ total: 0, reviews: [] });
+    } catch (err) {
+      setThemeReviews(null);
+      setReviewsError(err instanceof Error ? err.message : "The reviews could not be loaded.");
     } finally {
       setReviewsLoading(false);
     }
+  };
+
+  const handleSelectTheme = async (theme: WeeklyTheme) => {
+    setHighlightedReviewId(null);
+    setThemeReviews(null);
+    setSelectedTheme(theme);
+    await loadThemeReviews(theme);
   };
 
   // A quote carries no theme id, so look for the review in the top themes' traced reviews and open the one that has it.
@@ -93,6 +120,7 @@ export default function WeeklyPulsePage() {
       for (const theme of candidates) {
         const res = await fetchThemeReviews(theme.id, 200);
         if (res.reviews.some((r) => r.id === reviewId)) {
+          setReviewsError(null);
           setSelectedTheme(theme);
           setThemeReviews(res);
           setHighlightedReviewId(reviewId);
@@ -114,6 +142,7 @@ export default function WeeklyPulsePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setBanner(null);
+    setUploading(true);
     try {
       const res = await uploadReviewsCsv(file);
       setBanner({
@@ -126,6 +155,7 @@ export default function WeeklyPulsePage() {
         text: err instanceof Error ? err.message : "Upload failed",
       });
     } finally {
+      setUploading(false);
       e.target.value = "";
     }
   };
@@ -153,6 +183,7 @@ export default function WeeklyPulsePage() {
   };
 
   const repeatedQuestions = useMemo(() => (detail ? getRepeatedQuestions(detail) : []), [detail]);
+  const approval = useMemo(() => (detail ? approvalSummary(detail.actions) : null), [detail]);
 
   const totalReviews = useMemo(() => {
     if (!detail) return 0;
@@ -171,40 +202,59 @@ export default function WeeklyPulsePage() {
   }, [detail]);
 
   const activeWeekCode = detail ? weekCode(detail.iso_year, detail.iso_week) : weekParam;
+  const shortExcluded = Number(detail?.stats?.short_reviews_excluded);
+  const top3Reviews = detail ? detail.themes.filter((t) => t.is_top3).reduce((n, t) => n + t.review_count, 0) : 0;
 
   return (
     <>
-      {/* Top Header Bar */}
-      <header className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container px-6 lg:px-gutter-xl py-5">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-              Weekly Product Pulse
-            </h1>
-            {detail && <RunStatusBadge status={detail.status} />}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label htmlFor="week-selector" className="sr-only">
-              Select ISO Week
-            </label>
-            <select
-              id="week-selector"
-              value={activeWeekCode}
-              onChange={(e) => router.push(`/pulse/${e.target.value}`)}
-              className="rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface px-3 py-2 text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary"
-            >
-              {runs.map((r) => {
-                const code = weekCode(r.iso_year, r.iso_week);
-                const range =
-                  typeof r.stats?.date_range === "string" ? ` · ${r.stats.date_range}` : "";
-                return (
-                  <option key={r.id} value={code}>
-                    Week {r.iso_week} ({r.iso_year}){range}
-                  </option>
-                );
-              })}
-            </select>
+      <PageHeader
+        title="Weekly Product Pulse"
+        subtitle={
+          detail
+            ? `Week ${detail.iso_week}, ${detail.iso_year} · ${runPeriod(detail)}${detail.revision > 1 ? ` · Revision ${detail.revision}` : ""}`
+            : loading
+              ? "Loading reporting period…"
+              : "No reporting period"
+        }
+        status={
+          detail && (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <RunStatusBadge status={detail.status} />
+              {approval && approval.total > 0 && (
+                <Link
+                  href="/approvals"
+                  className="font-label text-label-lg rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:underline underline-offset-2"
+                >
+                  {approval.label}
+                </Link>
+              )}
+            </span>
+          )
+        }
+        actions={
+          <>
+            {runs.length > 0 && (
+              <>
+                <label htmlFor="week-selector" className="sr-only">
+                  Select ISO week
+                </label>
+                <select
+                  id="week-selector"
+                  value={activeWeekCode}
+                  onChange={(e) => router.push(`/pulse/${e.target.value}`)}
+                  className="rounded border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container py-2 pl-3 pr-9 text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary"
+                >
+                  {runs.map((r) => {
+                    const code = weekCode(r.iso_year, r.iso_week);
+                    return (
+                      <option key={r.id} value={code}>
+                        Week {r.iso_week}, {r.iso_year}
+                      </option>
+                    );
+                  })}
+                </select>
+              </>
+            )}
 
             <input
               ref={fileInputRef}
@@ -212,372 +262,148 @@ export default function WeeklyPulsePage() {
               accept=".csv,text/csv"
               onChange={handleUploadCsv}
               className="hidden"
+              tabIndex={-1}
+              aria-hidden="true"
             />
             <button
               type="button"
+              disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
+              className={buttonClass("secondary")}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                upload_file
-              </span>
-              <span>Upload Play Store CSV</span>
+              <Icon name="upload_file" />
+              {uploading ? "Uploading…" : "Upload Play Store CSV"}
             </button>
 
             <button
               type="button"
               disabled={runningLoop}
+              aria-busy={runningLoop}
               onClick={handleRunWeeklyLoop}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90 disabled:opacity-50"
+              className={buttonClass("primary")}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                play_arrow
-              </span>
-              <span>{runningLoop ? "Queuing..." : "Run Weekly Loop"}</span>
+              <Icon name="play_arrow" filled />
+              {runningLoop ? "Queuing…" : "Run Weekly Loop"}
             </button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      {/* Main Bento Content */}
-      <main className="flex-1 px-6 lg:px-gutter-xl py-6">
-        <div className="max-w-6xl mx-auto flex flex-col gap-5">
+      <main className="flex-1 px-6 lg:px-gutter-xl py-7">
+        <div className="max-w-6xl mx-auto flex flex-col gap-6">
           {banner && (
-            <div
-              role="status"
-              className={`rounded px-4 py-3 flex items-center justify-between gap-3 text-body-sm ${
-                banner.kind === "error"
-                  ? "border border-light-error/50 dark:border-dark-error/50 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container"
-                  : banner.kind === "warning"
-                    ? "border border-light-warning/50 dark:border-dark-warning/50 bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container"
-                    : "border border-light-primary/40 dark:border-dark-primary/40 bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
-              }`}
-            >
-              <span>{banner.text}</span>
-              <button
-                type="button"
-                onClick={() => setBanner(null)}
-                aria-label="Dismiss"
-                className="material-symbols-outlined text-title-md"
-              >
-                close
-              </button>
-            </div>
+            <Notice kind={banner.kind} onDismiss={() => setBanner(null)}>
+              {banner.text}
+            </Notice>
           )}
 
           {detail?.status === "needs_attention" && detail.attention_reason && (
             <div
               role="alert"
-              className="rounded border border-light-error/50 dark:border-dark-error/50 bg-light-error-container dark:bg-dark-error-container px-4 py-3 flex items-center gap-3 text-light-on-error-container dark:text-dark-on-error-container text-body-sm"
+              className="rounded border border-light-error/30 dark:border-dark-error/30 bg-light-error-container dark:bg-dark-error-container px-4 py-3 flex items-start gap-2.5 text-light-on-error-container dark:text-dark-on-error-container text-body-sm"
             >
-              <span className="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">
-                warning
-              </span>
+              <Icon name="warning" filled className="text-title-md shrink-0 mt-px" />
               <span>
-                <strong>Needs Attention:</strong> {detail.attention_reason}
+                <strong className="font-semibold">Needs attention:</strong> {detail.attention_reason}
               </span>
             </div>
           )}
 
           {loading && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-pulse" aria-label="Loading weekly product pulse">
-              <div className="lg:col-span-7 h-80 rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5" />
-              <div className="lg:col-span-5 h-80 rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5" />
+            <div className="flex flex-col gap-6" role="status" aria-label="Loading weekly product pulse">
+              <Skeleton className="h-[92px] rounded-md" />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <Skeleton className="lg:col-span-7 h-80 rounded-md" />
+                <Skeleton className="lg:col-span-5 h-80 rounded-md" />
+              </div>
+              <Skeleton className="h-96 rounded-md" />
+            </div>
+          )}
+
+          {!loading && loadError && (
+            <ErrorState title="Couldn't load the weekly pulse" message={loadError} onRetry={loadData} />
+          )}
+
+          {!loading && !loadError && !detail && (
+            <div className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card">
+              <EmptyState
+                icon="monitoring"
+                title="No weekly runs yet"
+                message="Upload a Play Store reviews CSV, then run the weekly loop to generate the first pulse."
+              />
             </div>
           )}
 
           {!loading && detail && (
             <>
-              {/* Top 2-Column Bento Row (60% / 40%) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <StatStrip label="Week overview">
+                <Stat
+                  label="Reviews analysed"
+                  value={totalReviews.toLocaleString()}
+                  hint={
+                    Number.isFinite(shortExcluded) && shortExcluded > 0
+                      ? `${shortExcluded.toLocaleString()} short reviews excluded`
+                      : "Play Store, this week"
+                  }
+                />
+                <Stat
+                  label="Themes identified"
+                  value={detail.themes.length}
+                  hint={
+                    totalReviews > 0 && top3Reviews > 0
+                      ? `Top 3 cover ${Math.round((top3Reviews / totalReviews) * 100)}% of reviews`
+                      : "Ranked by review volume"
+                  }
+                />
+                <Stat
+                  label="Recurring questions"
+                  value={repeatedQuestions.length}
+                  hint="Asked 5+ times in support"
+                />
+                <Stat
+                  label="Pending approvals"
+                  value={approval?.awaiting ?? 0}
+                  tone={approval && approval.awaiting > 0 ? "warn" : "neutral"}
+                  hint={approval && approval.total > 0 ? `of ${approval.total} actions this week` : "No actions yet"}
+                  href="/approvals"
+                />
+              </StatStrip>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <ThemeBarChart
                   themes={detail.themes}
                   selectedThemeId={selectedTheme?.id ?? null}
                   totalReviews={totalReviews}
                   onSelectTheme={handleSelectTheme}
                 />
-
-                {/* Right (40% -> 5 cols): Repeated Support Questions */}
-                <section
-                  aria-label="Repeated Support Questions"
-                  className="lg:col-span-5 h-full rounded-md border border-light-secondary/40 dark:border-dark-secondary/40 bg-light-surface-container dark:bg-dark-surface-container shadow-card p-5 flex flex-col justify-between gap-4"
-                >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                        Repeated Support Questions
-                      </h2>
-                      <span className="font-mono text-mono-xs px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container tabular-nums">
-                        ≥5 this week
-                      </span>
-                    </div>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Response Loop → Weekly Loop signal bridge
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-3 flex-1 justify-center">
-                    {repeatedQuestions.length === 0 ? (
-                      <div className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        No single factual question reached ≥5 occurrences in Week {detail.iso_week}.
-                      </div>
-                    ) : (
-                      repeatedQuestions.map((rq) => (
-                        <article
-                          key={rq.cluster_id}
-                          className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2.5"
-                        >
-                          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface text-balance">
-                            “{rq.canonical_text}”
-                          </p>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-xs tabular-nums">
-                              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                                hub
-                              </span>
-                              <span>{rq.count}× this week · Surfaced in Pulse</span>
-                            </span>
-                          </div>
-                        </article>
-                      ))
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-light-outline dark:border-dark-outline flex items-center justify-between gap-2">
-                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Auto-linked to Canonical Explainers
-                    </span>
-                    <span className="font-mono text-mono-xs text-light-secondary dark:text-dark-secondary tabular-nums">
-                      {repeatedQuestions.length} cluster{repeatedQuestions.length === 1 ? "" : "s"} matched
-                    </span>
-                  </div>
-                </section>
+                <RepeatedQuestions questions={repeatedQuestions} run={detail} />
               </div>
 
-              {/* Bottom 2-Column Row */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                {/* Left (7 cols): Generated Weekly Pulse Preview */}
-                <section
-                  aria-label="Generated Weekly Pulse Preview"
-                  className="lg:col-span-7 h-full rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card p-5 flex flex-col gap-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-light-outline dark:border-dark-outline">
-                    <div className="flex flex-col gap-0.5">
-                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                        Generated Weekly Pulse Preview
-                      </h2>
-                      <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        Executive one-page digest · Week {detail.iso_week}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {detail.pulse && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs tabular-nums">
-                          {detail.pulse.word_count} / 250 words · Validated ✓
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowRawPulse((v) => !v)}
-                        className="px-2.5 py-1 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-xs hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change"
-                      >
-                        {showRawPulse ? "Structured" : "Raw Text"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {detail.pulse ? (
-                    showRawPulse ? (
-                      <pre className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface whitespace-pre-wrap">
-                        {detail.pulse.body}
-                      </pre>
-                    ) : (
-                      <>
-                        <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-pretty">
-                          {summaryParagraph}
-                        </p>
-
-                        <QuoteList
-                          quotes={detail.pulse.quotes}
-                          onInspectReview={handleInspectReviewById}
-                        />
-
-                        <div className="flex flex-col gap-2 pt-3 border-t border-light-outline dark:border-dark-outline">
-                          <span className="font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                            Recommended Product Action Ideas
-                          </span>
-                          <ol className="flex flex-col gap-2 text-body-sm font-body text-light-on-surface dark:text-dark-on-surface">
-                            {detail.pulse.actions.map((act, i) => (
-                              <li key={i} className="flex items-baseline gap-2.5">
-                                <span className="font-mono text-mono-xs text-light-primary dark:text-dark-primary font-semibold tabular-nums shrink-0">
-                                  {i + 1}.
-                                </span>
-                                <span>{act}</span>
-                              </li>
-                            ))}
-                          </ol>
-                        </div>
-                      </>
-                    )
-                  ) : (
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Pulse has not been generated yet for this run.
-                    </p>
-                  )}
-                </section>
-
-                {/* Right (5 cols): Recurring Confusion & Linked Canonical Explainer */}
-                <section
-                  aria-label="Recurring Confusion and Linked Canonical Explainer"
-                  className="lg:col-span-5 h-full rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card p-5 flex flex-col justify-between gap-4"
-                >
-                  <div className="flex flex-col gap-4">
-                    <div className="flex flex-col gap-0.5 pb-3 border-b border-light-outline dark:border-dark-outline">
-                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                        Recurring Confusion &amp; Canonical Explainer
-                      </h2>
-                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        Top extracted confusion with verified source grounding
-                      </p>
-                    </div>
-
-                    {detail.confusion && (
-                      <div className="flex flex-col gap-2">
-                        <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                          {detail.confusion.statement}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {detail.confusion.evidence_review_ids.map((rid) => (
-                            <span
-                              key={rid}
-                              className="font-mono text-mono-xs px-2 py-0.5 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                            >
-                              #RV-{rid}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {detail.explainer && (
-                      <div className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-xs">
-                            {detail.explainer.code || `CE-${detail.explainer.id}`}
-                          </span>
-                          <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                            {detail.explainer.bullets.length} / 6 bullets · Factual only
-                          </span>
-                        </div>
-                        <ul className="flex flex-col gap-2 text-body-sm font-body text-light-on-surface dark:text-dark-on-surface">
-                          {detail.explainer.bullets.map((b, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              <span
-                                className="w-1.5 h-1.5 mt-2 rounded-full bg-light-primary dark:bg-dark-primary shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>{b.text}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-light-outline dark:border-dark-outline flex items-center justify-between gap-3">
-                    <span className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {detail.status === "completed" ? "All actions executed" : "Ready for sign-off"}
-                    </span>
-                    <Link
-                      href="/approvals"
-                      className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90"
-                    >
-                      Review on Approvals Screen →
-                    </Link>
-                  </div>
-                </section>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-8 min-w-0">
+                  <PulseDocument run={detail} summary={summaryParagraph} onInspectReview={handleInspectReviewById} />
+                </div>
+                <div className="lg:col-span-4 flex flex-col gap-6">
+                  <RunApproval run={detail} />
+                  <ExplainerBrief run={detail} />
+                </div>
               </div>
             </>
           )}
         </div>
       </main>
 
-      {/* Theme Traced Reviews Modal */}
       {selectedTheme && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Traced reviews for ${selectedTheme.label}`}
-        >
-          <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
-            onClick={() => setSelectedTheme(null)}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 w-full max-w-2xl max-h-[80vh] rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-xl flex flex-col animate-modal-in">
-            <header className="px-5 py-4 border-b border-light-outline dark:border-dark-outline flex items-center justify-between gap-3">
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
-                  {selectedTheme.label}
-                </h2>
-                <span className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  Traced Play Store Reviews ({themeReviews?.total ?? selectedTheme.review_count} total)
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-label="Close modal"
-                onClick={() => setSelectedTheme(null)}
-                className="w-8 h-8 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center hover:text-light-on-surface dark:hover:text-dark-on-surface"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </header>
-
-            <div className="p-5 overflow-y-auto flex flex-col gap-3">
-              {reviewsLoading && (
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Loading traced reviews...
-                </p>
-              )}
-              {!reviewsLoading &&
-                themeReviews?.reviews.map((rev) => (
-                  <article
-                    key={rev.id}
-                    aria-current={rev.id === highlightedReviewId ? "true" : undefined}
-                    className={`rounded border bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2 ${
-                      rev.id === highlightedReviewId
-                        ? "border-light-primary dark:border-dark-primary ring-1 ring-light-primary dark:ring-dark-primary"
-                        : "border-light-outline dark:border-dark-outline"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm tabular-nums">
-                          {rev.rating ?? "—"}★
-                        </span>
-                        <span className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          #RV-{rev.id}
-                        </span>
-                        <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                          {rev.date}
-                        </span>
-                      </div>
-                      <span className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        dist {rev.distance.toFixed(3)}
-                      </span>
-                    </div>
-                    <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                      “{rev.text}”
-                    </p>
-                  </article>
-                ))}
-            </div>
-          </div>
-        </div>
+        <ThemeDrilldown
+          theme={selectedTheme}
+          reviews={themeReviews}
+          loading={reviewsLoading}
+          error={reviewsError}
+          highlightedReviewId={highlightedReviewId}
+          totalReviews={totalReviews}
+          onClose={() => setSelectedTheme(null)}
+          onRetry={() => loadThemeReviews(selectedTheme)}
+        />
       )}
     </>
   );
