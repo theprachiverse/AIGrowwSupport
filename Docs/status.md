@@ -129,3 +129,12 @@ Full queue with approvals: `Docs/backlog.md`.
 - With no API key set, startup fails late with a raw Anthropic `TypeError` instead of a clear message. A database that is down stalls about 30 s per LLM call (trace writes).
 - Explainer quality is unstable (above). Theme quality depends on the model; spot checks looked good but there is no automatic grader.
 - Keys: Groq and Gemini are set; `ANTHROPIC_API_KEY` is empty (optional, never an automatic fallback); `GDOC_PULSE_DOC_ID` is empty; `GMAIL_PULSE_TO` needs the real recipient. Two "GrowwAI MCP smoke test" Google docs and one Gmail draft from testing still exist in the connected account and can be deleted.
+
+## Session 2026-12-18 (review fixes: frontend auth, demo layer, backend config errors)
+
+- **Frontend:** the fake backend moved out of `lib/api.ts` into `lib/demoBackend.ts` and is **opt-in** (`NEXT_PUBLIC_DEMO_MODE=true`). A signed-out visitor now gets a sign-in screen, never mock data. Google ID tokens are refreshed (`access_type=offline`, refresh in the NextAuth `jwt` callback, `RefreshTokenError` shows a re-sign-in screen); `getSession()` is cached for 30 s and a 401 retries once with a fresh token instead of looping through `signIn()`.
+- Roles come from the API (`GET /me`, the allow-list is the authority); the Approvals and Explainers pages hide approver-only buttons from `support` users. Nav badges no longer show invented numbers before the first load.
+- Pulse page: repeated-question prose parsing removed (the API sends them structured); "View review" now opens the theme that contains the review; status badge and week helpers extracted (`lib/pulse.ts`, `RunStatusBadge`).
+- Frontend tests added (vitest, `npm test`): PII hints, auth refresh, API errors, pulse helpers, demo backend.
+- **Backend:** no LLM key now raises `LLMNotConfigured` with a clear message (and the worker logs it at start) instead of a bare Anthropic `TypeError`; trace writes pause for 60 s after a database connection failure instead of stalling every LLM call; `ruff format` applied to `backend/`.
+- Not changed: explainer stability (some runs still stop at `needs_attention`), the large `weekly_loop.py` / `providers.py` files, Docker/CI (never run; not needed for Railway/Vercel, which build in their own cloud).

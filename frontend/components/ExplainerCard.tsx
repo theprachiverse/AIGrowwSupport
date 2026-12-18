@@ -11,6 +11,8 @@ interface ExplainerCardProps {
   highlighted?: boolean;
   onRetire: (explainerId: number, reason: string) => Promise<void>;
   onInspectSources: (explainerId: number, code: string | null) => void;
+  /** False for the `support` role: retiring is approver-only on the API. */
+  canRetire?: boolean;
 }
 
 export function ExplainerCard({
@@ -18,6 +20,7 @@ export function ExplainerCard({
   highlighted = false,
   onRetire,
   onInspectSources,
+  canRetire = true,
 }: ExplainerCardProps) {
   const [retiring, setRetiring] = useState(false);
   const [reason, setReason] = useState("");
@@ -129,7 +132,7 @@ export function ExplainerCard({
             </span>
             Claims
           </button>
-          {explainer.status === "published" && (
+          {explainer.status === "published" && canRetire && (
             <button
               type="button"
               onClick={() => setRetiring((v) => !v)}

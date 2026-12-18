@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ExplainerCard } from "@/components/ExplainerCard";
 import { SourcesDrawer } from "@/components/SourcesDrawer";
 import { fetchExplainers, retireExplainer } from "@/lib/api";
+import { useMe } from "@/lib/useMe";
 import type { CanonicalExplainer } from "@/lib/types";
 
 type ExplainerTab = "published" | "pending_approval" | "superseded" | "retired";
@@ -19,6 +20,7 @@ export default function ExplainersPage() {
   const [explainers, setExplainers] = useState<CanonicalExplainer[]>([]);
   const [activeTab, setActiveTab] = useState<ExplainerTab>("published");
   const [loading, setLoading] = useState(true);
+  const me = useMe();
   const [drawer, setDrawer] = useState<{
     open: boolean;
     explainerId: number | null;
@@ -200,6 +202,7 @@ export default function ExplainersPage() {
                   key={ex.id}
                   explainer={ex}
                   highlighted={activeTab === "published" && idx === 0}
+                  canRetire={me?.role === "approver"}
                   onRetire={async (id, reason) => {
                     await retireExplainer(id, reason);
                     await loadExplainers();

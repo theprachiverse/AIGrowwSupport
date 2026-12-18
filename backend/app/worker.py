@@ -69,6 +69,10 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _request_stop)
     load_all()  # register every job handler before the first claim
     log.info("worker started (env=%s)", settings.app_env)
+    from app.llm.routing import configured_providers
+
+    if settings.app_env != "eval" and not configured_providers() and not settings.anthropic_api_key:
+        log.error("no LLM key configured (GROQ_API_KEY / GEMINI_API_KEY / ANTHROPIC_API_KEY): LLM jobs will fail")
 
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
     scheduler = None

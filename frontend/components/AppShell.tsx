@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import React, { useEffect, useState } from "react";
 import { useTheme } from "@/components/Providers";
-import { fetchExplainers, fetchMetrics, isDemoMode } from "@/lib/api";
+import { DEMO_MODE, fetchExplainers, fetchMetrics } from "@/lib/api";
+import { useMe } from "@/lib/useMe";
 
 interface NavCounts {
   pendingQueue: number;
@@ -13,31 +14,51 @@ interface NavCounts {
   publishedExplainers: number;
 }
 
+/** Shown instead of the page when nobody is signed in (or the Google session could not be renewed). */
+function SignInGate({ expired }: { expired: boolean }) {
+  return (
+    <main className="flex-1 flex items-center justify-center px-6 py-16">
+      <div className="max-w-md w-full rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-8 flex flex-col gap-4 text-center">
+        <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+          {expired ? "Your session has expired" : "Sign in to the support desk"}
+        </h1>
+        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          {expired
+            ? "Google could not renew your sign-in. Sign in again to continue; nothing you have saved is lost."
+            : "Use a Google account on the allow-list to see questions, weekly runs and approvals."}
+        </p>
+        <button
+          type="button"
+          onClick={() => signIn("google")}
+          className="self-center px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90"
+        >
+          Sign in with Google
+        </button>
+      </div>
+    </main>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [demoMode, setDemoMode] = useState(true);
-  const [counts, setCounts] = useState<NavCounts>({
-    pendingQueue: 12,
-    awaitingApprovals: 4,
-    publishedExplainers: 3,
-  });
+  const [counts, setCounts] = useState<NavCounts | null>(null);
+
+  const expired = session?.error === "RefreshTokenError";
+  const signedIn = DEMO_MODE || (status === "authenticated" && !expired);
+  const me = useMe(signedIn);
 
   useEffect(() => {
+    if (!signedIn) return;
     let active = true;
     const loadCounts = async () => {
       try {
-        const [demo, metrics, explainers] = await Promise.all([
-          isDemoMode(),
-          fetchMetrics(),
-          fetchExplainers("published"),
-        ]);
+        const [metrics, explainers] = await Promise.all([fetchMetrics(), fetchExplainers("published")]);
         if (!active) return;
-        setDemoMode(demo);
         const pendingQueue =
           (metrics.drafts["ready"] ?? 0) +
           (metrics.drafts["flagged"] ?? 0) +
@@ -58,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       active = false;
       clearInterval(id);
     };
-  }, [pathname]);
+  }, [pathname, signedIn]);
 
   const isActive = (prefix: string) =>
     pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -69,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       label: "Support queue",
       icon: "inbox",
       active: isActive("/queue"),
-      badge: { kind: "numeric" as const, value: counts.pendingQueue },
+      badge: counts ? { kind: "numeric" as const, value: counts.pendingQueue } : null,
     },
     {
       href: "/pulse",
@@ -84,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       icon: "task_alt",
       active: isActive("/approvals"),
       badge:
-        counts.awaitingApprovals > 0
+        counts && counts.awaitingApprovals > 0
           ? { kind: "warning" as const, value: counts.awaitingApprovals }
           : null,
     },
@@ -93,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       label: "Explainers",
       icon: "auto_stories",
       active: isActive("/explainers"),
-      badge: { kind: "numeric" as const, value: counts.publishedExplainers },
+      badge: counts ? { kind: "numeric" as const, value: counts.publishedExplainers } : null,
     },
     {
       href: "/sources",
@@ -104,8 +125,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  const userName = session?.user?.name || (demoMode ? "Demo reviewer" : "Signed out");
-  const userRole = session?.user?.role === "support" ? "Support" : "Approver";
+  const userName = session?.user?.name || (DEMO_MODE ? "Demo reviewer" : "Signed out");
+  const userRole = me ? (me.role === "approver" ? "Approver" : "Support") : "";
   const initials = userName
     .split(" ")
     .map((p) => p[0])
@@ -255,8 +276,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="flex flex-col min-w-0">
                   <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">{userName}</span>
                   <span className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    {userRole}
-                    {demoMode ? " · demo data" : ""}
+                    {[userRole, DEMO_MODE ? "demo data" : ""].filter(Boolean).join(" · ")}
                   </span>
                 </span>
               )}
@@ -332,16 +352,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
 
-        {demoMode && (
+        {DEMO_MODE && (
           <div
             role="status"
             className="mx-4 mt-3 rounded-sm border border-amber-400 bg-amber-50 px-3 py-2 font-label text-label-lg text-amber-900"
           >
-            Demo data: you are not signed in to the live system, so nothing you do here is saved or sent. Sign in with Google
-            to see real questions, runs and approvals.
+            Demo mode: this build shows sample data, so nothing you do here is saved or sent.
           </div>
         )}
-        {children}
+        {signedIn ? (
+          children
+        ) : status === "loading" ? (
+          <p className="p-8 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Checking your sign-in…
+          </p>
+        ) : (
+          <SignInGate expired={expired} />
+        )}
       </div>
     </div>
   );

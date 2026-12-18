@@ -241,3 +241,8 @@ export interface MetricsResponse {
   actions: Record<string, number>;
   last_weekly_run: { iso_year: number; iso_week: number; status: string } | null;
 }
+
+export interface MeResponse {
+  email: string;
+  role: "approver" | "support";
+}

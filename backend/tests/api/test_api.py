@@ -292,3 +292,9 @@ def test_metrics_requires_auth_and_reports_counts(client, factory, weekly):
     assert client.get("/metrics").status_code == 401
     m = client.get("/metrics", headers=hdr("sup")).json()
     assert m["actions"] == {"awaiting_approval": 4} and m["last_weekly_run"]["status"] == "awaiting_approval"
+
+
+def test_me_returns_the_callers_email_and_role(client):
+    assert client.get("/me", headers=hdr("apr")).json() == {"email": "approver@example.com", "role": "approver"}
+    assert client.get("/me", headers=hdr("sup")).json()["role"] == "support"
+    assert client.get("/me").status_code == 401

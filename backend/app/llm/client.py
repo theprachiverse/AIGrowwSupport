@@ -57,6 +57,10 @@ class LLMUnavailable(Exception):
     """Every configured provider failed (rate limit, outage, rejected key). The job queue retries with backoff."""
 
 
+class LLMNotConfigured(RuntimeError):
+    """No LLM key is set at all. A configuration error, not an outage: retrying cannot fix it."""
+
+
 _client: Any = None  # the Anthropic SDK client, or a fake injected by tests / the eval harness
 _injected = False
 
@@ -74,7 +78,14 @@ def get_client() -> Any:
         import anthropic
 
         key = settings.anthropic_api_key or None  # None: let the SDK resolve ANTHROPIC_API_KEY / `ant auth login`
-        _client = anthropic.Anthropic(api_key=key, max_retries=3, timeout=120.0)
+        client = anthropic.Anthropic(api_key=key, max_retries=3, timeout=120.0)
+        # The SDK only fails at the first request, with a bare TypeError, when it finds no credentials: say so up front.
+        if not (client.api_key or client.auth_token):
+            raise LLMNotConfigured(
+                "No LLM provider is configured: set GROQ_API_KEY or GEMINI_API_KEY (or ANTHROPIC_API_KEY with "
+                "LLM_PROVIDER=anthropic) in the worker's environment."
+            )
+        _client = client
     return _client
 
 

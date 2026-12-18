@@ -15,6 +15,12 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@router.get("/me")
+def me(user: User = Depends(require("support"))) -> dict[str, str]:
+    """Who the caller is and the role the allow-list gives them, so the UI can hide actions the API would refuse."""
+    return {"email": user.email, "role": user.role}
+
+
 @router.get("/metrics")
 def metrics(s: DB, _u: User = Depends(require("support"))) -> dict[str, object]:
     def counts(col: object) -> dict[str, int]:

@@ -12,58 +12,14 @@ import {
   triggerWeeklyRun,
   uploadReviewsCsv,
 } from "@/lib/api";
+import { RunStatusBadge } from "@/components/RunStatusBadge";
+import { parseWeekParam, repeatedQuestions as getRepeatedQuestions, weekCode } from "@/lib/pulse";
 import type {
-  RepeatedQuestionSignal,
   ThemeReviewsResponse,
   WeeklyRunDetail,
   WeeklyRunSummary,
   WeeklyTheme,
 } from "@/lib/types";
-
-function weekCode(isoYear: number, isoWeek: number): string {
-  return `${isoYear}-W${String(isoWeek).padStart(2, "0")}`;
-}
-
-function parseWeekParam(param: string): { iso_year: number; iso_week: number } | null {
-  const m = /^(\d{4})-W(\d{1,2})$/i.exec(param);
-  if (!m) return null;
-  return { iso_year: Number(m[1]), iso_week: Number(m[2]) };
-}
-
-function extractRepeatedQuestions(run: WeeklyRunDetail): RepeatedQuestionSignal[] {
-  if (run.repeated_questions && run.repeated_questions.length > 0) {
-    return run.repeated_questions;
-  }
-  const body = run.pulse?.body ?? "";
-  const lines = body.split("\n");
-  const out: RepeatedQuestionSignal[] = [];
-  let inSection = false;
-  let idx = 1;
-  for (const line of lines) {
-    if (line.toLowerCase().includes("repeated support questions")) {
-      inSection = true;
-      continue;
-    }
-    if (inSection) {
-      if (!line.trim()) {
-        inSection = false;
-        continue;
-      }
-      const m = /"([^"]+)"\s*\((\d+)×\)/.exec(line);
-      if (m) {
-        out.push({ cluster_id: idx++, canonical_text: m[1], count: Number(m[2]) });
-      }
-    }
-  }
-  return out;
-}
-
-function formatRunStatus(status: string): string {
-  return status
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
 
 export default function WeeklyPulsePage() {
   const params = useParams<{ week: string }>();
@@ -78,6 +34,7 @@ export default function WeeklyPulsePage() {
   const [selectedTheme, setSelectedTheme] = useState<WeeklyTheme | null>(null);
   const [themeReviews, setThemeReviews] = useState<ThemeReviewsResponse | null>(null);
   const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [highlightedReviewId, setHighlightedReviewId] = useState<number | null>(null);
 
   const [runningLoop, setRunningLoop] = useState(false);
   const [banner, setBanner] = useState<{ kind: "success" | "warning" | "error"; text: string } | null>(
@@ -115,6 +72,7 @@ export default function WeeklyPulsePage() {
   }, [loadData]);
 
   const handleSelectTheme = async (theme: WeeklyTheme) => {
+    setHighlightedReviewId(null);
     setSelectedTheme(theme);
     setReviewsLoading(true);
     try {
@@ -127,19 +85,25 @@ export default function WeeklyPulsePage() {
     }
   };
 
+  // A quote carries no theme id, so look for the review in the top themes' traced reviews and open the one that has it.
   const handleInspectReviewById = async (reviewId: number) => {
-    const firstTheme = detail?.themes[0];
-    if (firstTheme) {
-      await handleSelectTheme(firstTheme);
-    } else {
-      setSelectedTheme({
-        id: reviewId,
-        label: `Review #RV-${reviewId}`,
-        description: null,
-        review_count: 1,
-        rank: 1,
-        is_top3: true,
-      });
+    const candidates = (detail?.themes ?? []).filter((t) => t.is_top3);
+    setReviewsLoading(true);
+    try {
+      for (const theme of candidates) {
+        const res = await fetchThemeReviews(theme.id, 200);
+        if (res.reviews.some((r) => r.id === reviewId)) {
+          setSelectedTheme(theme);
+          setThemeReviews(res);
+          setHighlightedReviewId(reviewId);
+          return;
+        }
+      }
+      setBanner({ kind: "warning", text: `Review #RV-${reviewId} was not found among the top themes' traced reviews.` });
+    } catch (err) {
+      setBanner({ kind: "error", text: err instanceof Error ? err.message : "Failed to load the review" });
+    } finally {
+      setReviewsLoading(false);
     }
   };
 
@@ -185,7 +149,7 @@ export default function WeeklyPulsePage() {
     }
   };
 
-  const repeatedQuestions = useMemo(() => (detail ? extractRepeatedQuestions(detail) : []), [detail]);
+  const repeatedQuestions = useMemo(() => (detail ? getRepeatedQuestions(detail) : []), [detail]);
 
   const totalReviews = useMemo(() => {
     if (!detail) return 0;
@@ -214,30 +178,7 @@ export default function WeeklyPulsePage() {
             <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
               Weekly Product Pulse
             </h1>
-            {detail && (
-              <span
-                role="status"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label text-label-sm ${
-                  detail.status === "completed"
-                    ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
-                    : detail.status === "needs_attention" || detail.status === "failed"
-                      ? "bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container"
-                      : "bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container"
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    detail.status === "completed"
-                      ? "bg-light-primary dark:bg-dark-primary"
-                      : detail.status === "needs_attention" || detail.status === "failed"
-                        ? "bg-light-error dark:bg-dark-error"
-                        : "bg-light-warning dark:bg-dark-warning"
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>{formatRunStatus(detail.status)}</span>
-              </span>
-            )}
+            {detail && <RunStatusBadge status={detail.status} />}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -600,7 +541,12 @@ export default function WeeklyPulsePage() {
                 themeReviews?.reviews.map((rev) => (
                   <article
                     key={rev.id}
-                    className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2"
+                    aria-current={rev.id === highlightedReviewId ? "true" : undefined}
+                    className={`rounded border bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2 ${
+                      rev.id === highlightedReviewId
+                        ? "border-light-primary dark:border-dark-primary ring-1 ring-light-primary dark:ring-dark-primary"
+                        : "border-light-outline dark:border-dark-outline"
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">

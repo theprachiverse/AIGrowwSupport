@@ -13,6 +13,8 @@ interface ActionCardProps {
   onReject: (actionId: number) => Promise<void>;
   onMarkVerified: (actionId: number, outcome: "executed" | "not_executed") => Promise<void>;
   onReload: () => Promise<void>;
+  /** False for the `support` role: the API refuses these decisions, so the buttons are not offered. */
+  canDecide?: boolean;
 }
 
 function actionMeta(action: PendingActionItem) {
@@ -115,6 +117,7 @@ export function ActionCard({
   onReject,
   onMarkVerified,
   onReload,
+  canDecide = true,
 }: ActionCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [busy, setBusy] = useState(false);
@@ -283,7 +286,13 @@ export function ActionCard({
               : meta.footerNote}
         </span>
 
-        {action.status === "awaiting_approval" && (
+        {action.status === "awaiting_approval" && !canDecide && (
+          <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Approver role required to decide
+          </span>
+        )}
+
+        {action.status === "awaiting_approval" && canDecide && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -304,7 +313,7 @@ export function ActionCard({
           </div>
         )}
 
-        {action.status === "needs_verification" && (
+        {action.status === "needs_verification" && canDecide && (
           <div className="flex items-center gap-2">
             <button
               type="button"

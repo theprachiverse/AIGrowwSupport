@@ -8,6 +8,7 @@ import {
   markActionVerified,
   rejectAction,
 } from "@/lib/api";
+import { useMe } from "@/lib/useMe";
 import type { PendingActionItem } from "@/lib/types";
 
 type ApprovalTab = "awaiting_approval" | "executed" | "needs_verification" | "rejected";
@@ -23,6 +24,7 @@ export default function ApprovalsPage() {
   const [actions, setActions] = useState<PendingActionItem[]>([]);
   const [activeTab, setActiveTab] = useState<ApprovalTab>("awaiting_approval");
   const [loading, setLoading] = useState(true);
+  const me = useMe();
 
   const loadActions = useCallback(async () => {
     try {
@@ -149,6 +151,7 @@ export default function ApprovalsPage() {
                   key={action.id}
                   action={action}
                   defaultExpanded={idx < 2 || activeTab === "needs_verification"}
+                  canDecide={me?.role === "approver"}
                   onApprove={async (id, hash) => {
                     await approveAction(id, hash);
                     await loadActions();
