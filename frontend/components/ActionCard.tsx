@@ -84,9 +84,12 @@ function StatusBadge({ status }: { status: PendingActionItem["status"] }) {
     return (
       <span
         role="status"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm shrink-0"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm shrink-0"
       >
-        {status === "executed" ? "Executed ✓" : "Approved"}
+        <span className="material-symbols-outlined material-symbols-filled text-body-sm text-light-primary dark:text-dark-primary" aria-hidden="true">
+          check_circle
+        </span>
+        {status === "executed" ? "Executed" : "Approved"}
       </span>
     );
   }
@@ -105,6 +108,7 @@ function StatusBadge({ status }: { status: PendingActionItem["status"] }) {
       role="status"
       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm shrink-0"
     >
+      <span className="w-1.5 h-1.5 rounded-full bg-light-warning dark:bg-dark-warning" aria-hidden="true" />
       {status === "needs_verification" ? "Needs Verification" : "Awaiting Approval"}
     </span>
   );
@@ -178,7 +182,7 @@ export function ActionCard({
     : action.destination.to;
 
   return (
-    <article className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col gap-4">
+    <article className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card p-5 flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
           <div className={`w-10 h-10 rounded flex items-center justify-center shrink-0 ${meta.iconBg}`}>
@@ -236,7 +240,7 @@ export function ActionCard({
             aria-expanded={expanded}
             aria-label={expanded ? "Collapse payload preview" : "Expand payload preview"}
             onClick={() => setExpanded((v) => !v)}
-            className="w-8 h-8 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center hover:text-light-on-surface dark:hover:text-dark-on-surface"
+            className="w-8 h-8 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               {expanded ? "expand_less" : "expand_more"}
@@ -248,7 +252,7 @@ export function ActionCard({
       {conflictMsg && (
         <div
           role="alert"
-          className="rounded border border-light-warning dark:border-dark-warning bg-light-warning-container dark:bg-dark-warning-container px-4 py-2.5 text-body-sm text-light-on-warning-container dark:text-dark-on-warning-container"
+          className="rounded border border-light-warning/50 dark:border-dark-warning/50 bg-light-warning-container dark:bg-dark-warning-container px-4 py-2.5 text-body-sm text-light-on-warning-container dark:text-dark-on-warning-container"
         >
           <strong>409 Hash Conflict:</strong> {conflictMsg}
         </div>
@@ -257,7 +261,7 @@ export function ActionCard({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded border border-light-error dark:border-dark-error bg-light-error-container dark:bg-dark-error-container px-4 py-2.5 text-body-sm text-light-on-error-container dark:text-dark-on-error-container"
+          className="rounded border border-light-error/50 dark:border-dark-error/50 bg-light-error-container dark:bg-dark-error-container px-4 py-2.5 text-body-sm text-light-on-error-container dark:text-dark-on-error-container"
         >
           {errorMsg}
         </div>
@@ -306,7 +310,7 @@ export function ActionCard({
               type="button"
               disabled={busy}
               onClick={handleApprove}
-              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-colors duration-state-change ease-state-change disabled:opacity-50"
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change ease-state-change disabled:opacity-50"
             >
               {busy ? "Processing..." : meta.ctaLabel}
             </button>

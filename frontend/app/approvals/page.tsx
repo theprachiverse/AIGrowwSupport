@@ -64,16 +64,19 @@ export default function ApprovalsPage() {
       {/* Top Header Bar */}
       <header className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container px-6 lg:px-gutter-xl py-5">
         <div className="max-w-5xl mx-auto flex flex-col gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-0.5">
             <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
               Approval Gate
             </h1>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Explicit single-action human sign-off before any write to Google Docs, Gmail, or Canonical RAG
+            </p>
           </div>
 
           {/* Amber Security Callout Banner */}
           <div
             role="note"
-            className="rounded border border-light-warning dark:border-dark-warning bg-light-warning-container dark:bg-dark-warning-container px-4 py-3 flex items-center gap-3"
+            className="rounded border border-light-warning/50 dark:border-dark-warning/50 bg-light-warning-container dark:bg-dark-warning-container px-4 py-3 flex items-center gap-3"
           >
             <span
               className="material-symbols-outlined material-symbols-filled text-headline-md text-light-on-warning-container dark:text-dark-on-warning-container shrink-0"
@@ -109,7 +112,7 @@ export default function ApprovalsPage() {
                     onClick={() => setActiveTab(tab.key)}
                     className={
                       selected
-                        ? "px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change"
+                        ? "px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface shadow-sm font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change"
                         : "px-3 py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change hover:text-light-on-surface dark:hover:text-dark-on-surface"
                     }
                   >
@@ -123,13 +126,18 @@ export default function ApprovalsPage() {
           {/* Vertical Stack of Individual Action Cards */}
           <section aria-label="Individual MCP approval actions" className="flex flex-col gap-4">
             {loading && (
-              <div className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-6 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Loading pending actions...
+              <div className="flex flex-col gap-4 animate-pulse" aria-label="Loading pending actions">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-44 rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5"
+                  />
+                ))}
               </div>
             )}
 
             {!loading && visibleActions.length === 0 && (
-              <div className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-8 text-center flex flex-col items-center gap-2">
+              <div className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-10 text-center flex flex-col items-center gap-2">
                 <span
                   className="material-symbols-outlined text-display-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
                   aria-hidden="true"

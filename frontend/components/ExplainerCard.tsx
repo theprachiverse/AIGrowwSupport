@@ -69,9 +69,9 @@ export function ExplainerCard({
 
   return (
     <article
-      className={`rounded-md border bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col gap-4 ${
+      className={`rounded-md border bg-light-surface-container dark:bg-dark-surface-container shadow-card p-5 flex flex-col gap-4 ${
         highlighted
-          ? "border-light-secondary dark:border-dark-secondary"
+          ? "border-light-secondary/50 dark:border-dark-secondary/50"
           : "border-light-outline dark:border-dark-outline"
       }`}
     >
@@ -85,15 +85,17 @@ export function ExplainerCard({
           {explainer.status === "published" ? (
             <span
               role="status"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
             >
+              <span className="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
               Published · Active in RAG
             </span>
           ) : explainer.status === "pending_approval" ? (
             <span
               role="status"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm"
             >
+              <span className="w-1.5 h-1.5 rounded-full bg-light-warning dark:bg-dark-warning" aria-hidden="true" />
               Pending Approval
             </span>
           ) : (
@@ -116,7 +118,7 @@ export function ExplainerCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {explainer.published_at && (
             <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
               Published {formatShortDate(explainer.published_at)}
@@ -125,9 +127,9 @@ export function ExplainerCard({
           <button
             type="button"
             onClick={() => onInspectSources(explainer.id, explainer.code)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:text-light-on-surface dark:hover:text-dark-on-surface"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change"
           >
-            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+            <span className="material-symbols-outlined text-body-sm text-light-primary dark:text-dark-primary" aria-hidden="true">
               fact_check
             </span>
             Claims
@@ -153,7 +155,7 @@ export function ExplainerCard({
       {retiring && (
         <form
           onSubmit={handleRetireSubmit}
-          className="rounded border border-light-warning dark:border-dark-warning bg-light-warning-container dark:bg-dark-warning-container p-3.5 flex flex-wrap items-center gap-2.5"
+          className="rounded border border-light-warning/50 dark:border-dark-warning/50 bg-light-warning-container dark:bg-dark-warning-container p-3.5 flex flex-wrap items-center gap-2.5"
         >
           <label htmlFor={`retire-${explainer.id}`} className="sr-only">
             Retirement reason
@@ -219,7 +221,7 @@ export function ExplainerCard({
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change ease-state-change"
           >
-            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+            <span className="material-symbols-outlined text-body-sm text-light-primary dark:text-dark-primary" aria-hidden="true">
               verified
             </span>
             <span>{formatUrlHost(url)} ↗</span>

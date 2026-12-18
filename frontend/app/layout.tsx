@@ -5,9 +5,9 @@ import { Providers } from "@/components/Providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GrowwAI desk: support answers and the weekly pulse",
+  title: "GrowwAI — Support & Product Feedback Hub",
   description:
-    "The support team's desk for mutual-fund answers drafted from official sources, the weekly product pulse from Play Store reviews, and approvals that only ever act on exactly what you reviewed.",
+    "Internal fintech operations workspace for verified mutual-fund support answers, weekly Play Store product pulse insights, and hash-bound approval gates.",
 };
 
 const themeInitScript = `
@@ -21,10 +21,7 @@ const themeInitScript = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-    >
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link

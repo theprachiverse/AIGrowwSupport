@@ -95,12 +95,10 @@ export default function SourcesPage() {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container px-6 lg:px-gutter-lg py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-3">
-                <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-                  Official Sources
-                </h1>
-              </div>
+            <div className="flex flex-col gap-0.5">
+              <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+                Official Sources
+              </h1>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Strict exact-URL allowlist · Public official sources only (HDFC AMC, AMFI, SEBI, Groww Help)
               </p>
@@ -110,9 +108,9 @@ export default function SourcesPage() {
               <button
                 type="button"
                 onClick={() => setInspectorOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
               >
-                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                <span className="material-symbols-outlined text-body-md text-light-primary dark:text-dark-primary" aria-hidden="true">
                   fact_check
                 </span>
                 Open Provenance Inspector
@@ -152,7 +150,7 @@ export default function SourcesPage() {
                 id="kind-filter"
                 value={kindFilter}
                 onChange={(e) => setKindFilter(e.target.value)}
-                className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container px-3 py-1.5 text-body-sm text-light-on-surface dark:text-dark-on-surface"
+                className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container px-3 py-1.5 text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary"
               >
                 <option value="all">All Kinds</option>
                 <option value="corpus">Corpus</option>
@@ -162,7 +160,7 @@ export default function SourcesPage() {
           </div>
 
           {/* Allowlisted Corpus Table */}
-          <div className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container overflow-x-auto">
+          <div className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
@@ -279,13 +277,13 @@ export default function SourcesPage() {
                         </td>
                         <td className="px-4 py-3">
                           {src.status === "fetch_failed" ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm">
                               Fetch Failed
                             </span>
                           ) : isStaleManual ? (
                             <span
                               title="Manual snapshot older than 35 days"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm"
                             >
                               Snapshot &gt;35d
                             </span>
@@ -309,14 +307,14 @@ export default function SourcesPage() {
       {inspectorOpen && (
         <aside
           aria-label="Claim Provenance Inspector"
-          className="w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col justify-between gap-6"
+          className="w-full lg:w-80 xl:w-96 shrink-0 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto border-t lg:border-t-0 lg:border-l border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col justify-between gap-6"
         >
           <div className="flex flex-col gap-5">
             {/* Header */}
             <div className="flex items-center justify-between gap-3 pb-4 border-b border-light-outline dark:border-dark-outline">
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="material-symbols-outlined text-headline-md text-light-on-primary-container dark:text-dark-on-primary-container shrink-0"
+                  className="material-symbols-outlined text-headline-md text-light-primary dark:text-dark-primary shrink-0"
                   aria-hidden="true"
                 >
                   fact_check
@@ -345,7 +343,7 @@ export default function SourcesPage() {
             {activeClaim && (
               <>
                 {/* Claim Block */}
-                <div className="rounded border border-light-secondary dark:border-dark-secondary bg-light-secondary-container dark:bg-dark-secondary-container p-4 flex flex-col gap-1.5">
+                <div className="rounded border border-light-secondary/40 dark:border-dark-secondary/40 bg-light-secondary-container dark:bg-dark-secondary-container p-4 flex flex-col gap-1.5">
                   <span className="font-label text-label-sm text-light-on-secondary-container dark:text-dark-on-secondary-container">
                     Draft Claim Being Verified
                   </span>
@@ -371,7 +369,7 @@ export default function SourcesPage() {
               </>
             )}
 
-            {/* Source Metadata Card (reflects currently selected row!) */}
+            {/* Source Metadata Card */}
             {selectedSource && (
               <div className="rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface p-4 flex flex-col gap-3">
                 <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

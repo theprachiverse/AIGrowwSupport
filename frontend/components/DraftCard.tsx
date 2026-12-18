@@ -38,8 +38,9 @@ function StatusPill({ status }: { status: string }) {
     return (
       <span
         role="status"
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
       >
+        <span className="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
         Ready
       </span>
     );
@@ -50,7 +51,10 @@ function StatusPill({ status }: { status: string }) {
         role="status"
         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
       >
-        Approved ✓
+        <span className="material-symbols-outlined material-symbols-filled text-body-sm text-light-primary dark:text-dark-primary" aria-hidden="true">
+          check_circle
+        </span>
+        Approved
       </span>
     );
   }
@@ -58,8 +62,9 @@ function StatusPill({ status }: { status: string }) {
     return (
       <span
         role="status"
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm"
       >
+        <span className="w-1.5 h-1.5 rounded-full bg-light-error dark:bg-dark-error" aria-hidden="true" />
         Flagged
       </span>
     );
@@ -77,8 +82,9 @@ function StatusPill({ status }: { status: string }) {
   return (
     <span
       role="status"
-      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm"
     >
+      <span className="w-1.5 h-1.5 rounded-full bg-light-warning dark:bg-dark-warning animate-pulse" aria-hidden="true" />
       Processing…
     </span>
   );
@@ -94,11 +100,12 @@ export function DraftCard({
 }: DraftCardProps) {
   const { question, draft, flags } = item;
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [routingOpen, setRoutingOpen] = useState(defaultExpanded);
+  const [routingOpen, setRoutingOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const isDecided = draft?.status === "approved" || draft?.status === "rejected";
@@ -133,11 +140,22 @@ export function DraftCard({
     }
   };
 
+  const handleCopy = async () => {
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(draft.body);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
   return (
-    <article className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col gap-4 transition-colors duration-state-change ease-state-change">
+    <article className="rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card hover:shadow-card-hover p-5 flex flex-col gap-4 transition-all duration-state-change ease-state-change">
       {/* Header Row */}
       <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-2 min-w-0">
+        <div className="flex flex-col gap-2 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {flags.map((flag, i) => (
               <FlagChip key={`${flag.code}-${i}`} flag={flag} />
@@ -150,7 +168,7 @@ export function DraftCard({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change ease-state-change"
               >
-                {formatUrlHost(draft.citation_url)}
+                {formatUrlHost(draft.citation_url)} ↗
               </a>
             )}
             <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
@@ -158,9 +176,15 @@ export function DraftCard({
             </span>
           </div>
 
-          <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface text-balance">
-            “{renderQuestionWithRedactions(question.text)}”
-          </h2>
+          <button
+            type="button"
+            onClick={() => draft && setExpanded((v) => !v)}
+            className="text-left group"
+          >
+            <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface group-hover:text-light-primary dark:group-hover:text-dark-primary transition-colors duration-state-change text-balance">
+              “{renderQuestionWithRedactions(question.text)}”
+            </h2>
+          </button>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -171,7 +195,7 @@ export function DraftCard({
               aria-expanded={expanded}
               aria-label={expanded ? "Collapse draft details" : "Expand draft details"}
               onClick={() => setExpanded((v) => !v)}
-              className="w-8 h-8 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change"
+              className="w-8 h-8 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change ease-state-change"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 {expanded ? "expand_less" : "expand_more"}
@@ -184,9 +208,7 @@ export function DraftCard({
       {/* Queued / Processing state */}
       {!draft && (
         <div className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low px-4 py-3 flex items-center gap-2.5 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-            hourglass_top
-          </span>
+          <span className="w-4 h-4 rounded-full border-2 border-light-primary dark:border-dark-primary border-t-transparent animate-spin shrink-0" />
           <span>
             Queued for Orchestrator → Agentic RAG → Reviewer pipeline. Auto-refreshing every 5 seconds…
           </span>
@@ -195,21 +217,36 @@ export function DraftCard({
 
       {/* Expanded Body */}
       {draft && expanded && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 pt-1 border-t border-light-outline/70 dark:border-dark-outline/70">
           {/* Reply Draft Box */}
-          <div className="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2">
+          <div className="mt-2 rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {draft.route.startsWith("REFUSE") ? "Compliance Refusal Draft" : "AI Reply Draft"}
                 {draft.version > 1 ? ` · v${draft.version}` : ""}
               </span>
-              <span className="font-mono text-mono-xs text-light-on-primary-container dark:text-dark-on-primary-container">
-                {draft.route === "CANONICAL_REUSE"
-                  ? "Verified canonical match"
-                  : draft.route === "FACTUAL_LOOKUP"
-                    ? "Verified factual match"
-                    : draft.route}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-mono-xs text-light-on-primary-container dark:text-dark-on-primary-container">
+                  {draft.route === "CANONICAL_REUSE"
+                    ? "Verified canonical match"
+                    : draft.route === "FACTUAL_LOOKUP"
+                      ? "Verified factual match"
+                      : draft.route}
+                </span>
+                {!editing && (
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    title="Copy draft reply"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-sm transition-colors duration-state-change"
+                  >
+                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                      {copied ? "check" : "content_copy"}
+                    </span>
+                    <span>{copied ? "Copied" : "Copy"}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {editing ? (
@@ -239,7 +276,7 @@ export function DraftCard({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change ease-state-change"
                 >
-                  <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                  <span className="material-symbols-outlined text-body-sm text-light-primary dark:text-dark-primary" aria-hidden="true">
                     verified
                   </span>
                   <span>{formatUrlHost(draft.citation_url)} ↗</span>
@@ -250,7 +287,7 @@ export function DraftCard({
                 onClick={() => onInspectSources(draft.id, draft.explainer_code)}
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
               >
-                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                <span className="material-symbols-outlined text-body-md text-light-primary dark:text-dark-primary" aria-hidden="true">
                   fact_check
                 </span>
                 <span>Inspect Sources</span>
@@ -273,14 +310,14 @@ export function DraftCard({
                 <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                   account_tree
                 </span>
-                <span className="font-label text-label-sm">Agent Routing Note</span>
+                <span className="font-label text-label-sm">Agent Routing Trace</span>
               </span>
               <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                 {routingOpen ? "expand_less" : "expand_more"}
               </span>
             </button>
             {routingOpen && (
-              <div className="px-3.5 pb-2.5 pt-1 border-t border-light-outline dark:border-dark-outline">
+              <div className="px-3.5 pb-2.5 pt-2 border-t border-light-outline dark:border-dark-outline">
                 <p className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                   {draft.routing_note}
                 </p>
@@ -292,7 +329,7 @@ export function DraftCard({
           {rejecting && (
             <form
               onSubmit={handleRejectSubmit}
-              className="rounded border border-light-error dark:border-dark-error bg-light-error-container dark:bg-dark-error-container p-3.5 flex flex-wrap items-center gap-2.5"
+              className="rounded border border-light-error/60 dark:border-dark-error/60 bg-light-error-container dark:bg-dark-error-container p-3.5 flex flex-wrap items-center gap-2.5"
             >
               <label htmlFor={`reject-reason-${draft.id}`} className="sr-only">
                 Rejection reason

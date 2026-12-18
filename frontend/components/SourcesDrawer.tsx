@@ -89,7 +89,7 @@ export function SourcesDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={headerLabel}>
-      <div className="fixed inset-0 bg-black/35" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
       <aside className="relative z-10 w-full max-w-md h-full border-l border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-xl flex flex-col justify-between animate-drawer-in">
         <div className="p-6 flex flex-col gap-5 overflow-y-auto">
           {/* Header */}
@@ -129,7 +129,7 @@ export function SourcesDrawer({
           )}
 
           {error && (
-            <div className="p-4 rounded border border-light-error dark:border-dark-error bg-light-error-container dark:bg-dark-error-container font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
+            <div className="p-4 rounded border border-light-error/50 dark:border-dark-error/50 bg-light-error-container dark:bg-dark-error-container font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
               {error}
             </div>
           )}
@@ -144,7 +144,7 @@ export function SourcesDrawer({
             claims.map((claim) => (
               <div key={claim.id} className="flex flex-col gap-4">
                 {/* Claim Block */}
-                <div className="rounded border border-light-secondary dark:border-dark-secondary bg-light-secondary-container dark:bg-dark-secondary-container p-4 flex flex-col gap-1.5">
+                <div className="rounded border border-light-secondary/40 dark:border-dark-secondary/40 bg-light-secondary-container dark:bg-dark-secondary-container p-4 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-label text-label-sm text-light-on-secondary-container dark:text-dark-on-secondary-container">
                       Claim Being Verified

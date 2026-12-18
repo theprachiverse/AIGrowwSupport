@@ -11,7 +11,7 @@ interface QuoteListProps {
 export function QuoteList({ quotes, onInspectReview }: QuoteListProps) {
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span className="font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">
         Traced Play Store Evidence
       </span>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
@@ -20,7 +20,7 @@ export function QuoteList({ quotes, onInspectReview }: QuoteListProps) {
           return (
             <article
               key={q.review_id}
-              className="h-full rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-3 flex flex-col justify-between gap-2.5"
+              className="h-full rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-3.5 flex flex-col justify-between gap-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <span

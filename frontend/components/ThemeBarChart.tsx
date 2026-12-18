@@ -21,10 +21,10 @@ export function ThemeBarChart({
   return (
     <section
       aria-label="Play Store Review Themes"
-      className="lg:col-span-7 h-full rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col justify-between gap-4"
+      className="lg:col-span-7 h-full rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-card p-5 flex flex-col justify-between gap-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
             Play Store Review Themes
           </h2>
@@ -37,7 +37,7 @@ export function ThemeBarChart({
         </span>
       </div>
 
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2.5">
         {themes.map((theme) => {
           const widthPct = Math.max(10, Math.round((theme.review_count / maxCount) * 100));
           const isSelected = selectedThemeId === theme.id;
@@ -49,18 +49,18 @@ export function ThemeBarChart({
 
           const barClass = theme.is_top3
             ? theme.rank === 2
-              ? "h-full rounded-full bg-light-secondary dark:bg-dark-secondary"
-              : "h-full rounded-full bg-light-primary dark:bg-dark-primary"
-            : "h-full rounded-full bg-light-on-surface-variant dark:bg-dark-on-surface-variant opacity-45";
+              ? "h-full rounded-full bg-light-secondary dark:bg-dark-secondary transition-all duration-surface-enter"
+              : "h-full rounded-full bg-light-primary dark:bg-dark-primary transition-all duration-surface-enter"
+            : "h-full rounded-full bg-light-on-surface-variant dark:bg-dark-on-surface-variant opacity-40 transition-all duration-surface-enter";
 
           return (
             <button
               key={theme.id}
               type="button"
               onClick={() => onSelectTheme(theme)}
-              className={`group text-left flex flex-col gap-1.5 p-2 -mx-2 rounded transition-colors duration-state-change ease-state-change ${
+              className={`group text-left flex flex-col gap-1.5 p-2.5 -mx-2.5 rounded transition-colors duration-state-change ease-state-change ${
                 isSelected
-                  ? "bg-light-surface-container-low dark:bg-dark-surface-container-low"
+                  ? "bg-light-surface-container-low dark:bg-dark-surface-container-low ring-1 ring-light-outline dark:ring-dark-outline"
                   : "hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
               }`}
             >
@@ -75,9 +75,7 @@ export function ThemeBarChart({
                   >
                     {theme.label}
                   </span>
-                  {theme.is_top3 && (
-                    <span className={badgeClass}>Top #{theme.rank}</span>
-                  )}
+                  {theme.is_top3 && <span className={badgeClass}>Top #{theme.rank}</span>}
                 </div>
                 <span
                   className={`font-mono text-mono-xs tabular-nums shrink-0 ${

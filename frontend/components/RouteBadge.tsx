@@ -17,7 +17,7 @@ export function RouteBadge({ route, explainerCode }: RouteBadgeProps) {
           hub
         </span>
         <span>
-          Reused explainer{explainerCode ? ` · ${explainerCode}` : ""}
+          Canonical Reuse{explainerCode ? ` · ${explainerCode}` : ""}
         </span>
       </span>
     );
@@ -27,9 +27,12 @@ export function RouteBadge({ route, explainerCode }: RouteBadgeProps) {
     return (
       <span
         role="status"
-        className="inline-flex items-center px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs"
       >
-        Looked up in sources
+        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+          menu_book
+        </span>
+        <span>Factual Lookup</span>
       </span>
     );
   }
@@ -37,9 +40,9 @@ export function RouteBadge({ route, explainerCode }: RouteBadgeProps) {
   return (
     <span
       role="status"
-      className="inline-flex items-center px-2.5 py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-xs"
+      className="inline-flex items-center px-2.5 py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-xs"
     >
-      {String(route).replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
+      {String(route).replace(/_/g, " ")}
     </span>
   );
 }
