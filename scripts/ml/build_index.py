@@ -25,19 +25,45 @@ def is_nav(p: str) -> bool:
     return p.count(" | ") >= 4 and len(re.findall(r"[.!?](\s|$)", p)) < 2
 
 
+def is_heading(line: str) -> bool:
+    """Same rule as backend/app/retrieval/chunk.py (keep in sync): a short label line that introduces the text after it."""
+    line = line.strip()
+    if not line: return False
+    if line.startswith("#"): return True
+    if len(line) > 90 or len(line.split()) > 12 or " | " in line or re.search(r"[.!?;,]$", line): return False
+    return sum(c.isdigit() for c in line) / len(line) < 0.25
+
+
+def size(lines): return sum(len(x) + 1 for x in lines)
+
+
 def chunk(text: str):
-    """Paragraph-aware chunks; headings stay attached to the text that follows them."""
+    """Paragraph-aware chunks. A heading is never left at the end of a chunk: it moves to the start of the next one, so
+    the text under 'NRI brokerage charges' cannot be read as a general rate. At most 2 short lines travel and no chunk
+    exceeds MAXC (keep in sync with backend/app/retrieval/chunk.py split_text)."""
     paras = [p.strip() for p in text.split("\n") if p.strip() and not is_nav(p)]
-    buf, out = "", []
+    buf, out = [], []
+    def flush():
+        nonlocal buf
+        if buf and len(buf) <= 2 and size(buf) <= 200 and all(is_heading(x) for x in buf): return
+        carry = []
+        while len(buf) > 1 and is_heading(buf[-1]) and len(carry) < 2 and size(carry) + len(buf[-1]) + 1 <= 200:
+            carry.insert(0, buf.pop())
+        if buf: out.append("\n".join(buf))
+        buf = carry
     for p in paras:
-        while len(p) > MAXC:  # hard-split very long lines at a sentence/space boundary
-            cut = p.rfind(". ", 0, MAXC) + 1 or p.rfind(" ", 0, MAXC) or MAXC
-            if buf: out.append(buf); buf = ""
-            out.append(p[:cut].strip()); p = p[cut:].strip()
-        if buf and len(buf) + len(p) + 1 > TARGET:
-            out.append(buf); buf = ""
-        buf = f"{buf}\n{p}" if buf else p
-    if buf: out.append(buf)
+        while size(buf) + len(p) > MAXC:  # does not fit: flush, then hard-split at a sentence or space boundary
+            flush()
+            room = MAXC - size(buf)
+            if len(p) <= room: break
+            i, j = p.rfind(". ", 0, room), p.rfind(" ", 0, room)
+            cut = i + 1 if i > 0 else j if j > 0 else room
+            out.append("\n".join([*buf, p[:cut].strip()])); buf = []
+            p = p[cut:].strip()
+        if buf and size(buf) + len(p) > TARGET: flush()
+        buf.append(p)
+    flush()
+    if buf: out.append("\n".join(buf))  # trailing headings with nothing after them
     return [c for c in out if len(c) >= 80]
 
 
