@@ -7,7 +7,7 @@ import type { ClaimEvidence, SourceItem } from "@/lib/types";
 
 const PUBLISHERS = [
   { key: "all", label: "All" },
-  { key: "AMC", label: "HDFC AMC" },
+  { key: "AMC", label: "Fund houses (AMCs)" },
   { key: "AMFI", label: "AMFI" },
   { key: "SEBI", label: "SEBI" },
   { key: "GROWW", label: "Groww Help" },
@@ -100,7 +100,7 @@ export default function SourcesPage() {
                 Official Sources
               </h1>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Strict exact-URL allowlist · Public official sources only (HDFC AMC, AMFI, SEBI, Groww Help)
+                Strict exact-URL allowlist · Public official sources only (fund houses, AMFI, SEBI, Groww)
               </p>
             </div>
 

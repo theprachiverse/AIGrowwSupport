@@ -243,7 +243,7 @@ export function SourcesDrawer({
                         Last Checked
                       </dt>
                       <dd className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                        {formatShortDate(claim.last_checked_at || "2026-12-06")}
+                        {claim.last_checked_at || claim.as_of ? formatShortDate((claim.last_checked_at || claim.as_of) as string) : "Not recorded"}
                       </dd>
                     </div>
                   </dl>

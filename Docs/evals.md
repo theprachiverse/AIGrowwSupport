@@ -1,4 +1,4 @@
-# Evaluation Report — 2026-12-07 — commit fe354e8
+# Evaluation Report — 2026-12-18 — commit f41f443
 
 > **What this run proves.** The assembled local system (API → queue → worker handlers → database → approval gate → mock MCP) with a
 > **deterministic scripted model** and a small in-memory corpus. It proves plumbing, deterministic guards, privacy, state changes and
@@ -11,6 +11,7 @@
 | Correctness of edits | 7 | 7 | 0 |
 | Grounding & compliance | 4 | 4 | 0 |
 | Additional checks | 3 | 3 | 0 |
+| Problem-statement conformance | 23 | 23 | 0 |
 
 ## Results per check
 
@@ -34,6 +35,29 @@
 | Additional checks | test_canonical_reuse_changes_the_route_after_publish | passed |
 | Additional checks | test_repeated_questions_surface_at_five_not_four | passed |
 | Additional checks | test_brevity_regression_all_drafts | passed |
+| Problem-statement conformance | test_ps_4_1_pulse_has_three_verbatim_quotes_and_three_action_ideas | passed |
+| Problem-statement conformance | test_ps_4_1_at_most_five_themes_and_exactly_three_are_the_top | passed |
+| Problem-statement conformance | test_ps_4_1_explainer_is_facts_only_short_and_cites_two_official_links | passed |
+| Problem-statement conformance | test_ps_6_nothing_is_written_before_a_human_approves_that_action | passed |
+| Problem-statement conformance | test_ps_5_approval_screen_lists_exactly_what_is_written_and_where | passed |
+| Problem-statement conformance | test_ps_4_1_approving_the_email_action_only_drafts_it | passed |
+| Problem-statement conformance | test_ps_6_sending_needs_a_separate_explicit_approver_click | passed |
+| Problem-statement conformance | test_ps_4_2_factual_draft_has_one_citation_a_last_updated_footer_and_a_routing_note | passed |
+| Problem-statement conformance | test_ps_4_4_advice_comparisons_and_return_maths_are_refused_with_an_educational_link[Which fund is better: HDFC Mid-cap or Small-cap?] | passed |
+| Problem-statement conformance | test_ps_4_4_advice_comparisons_and_return_maths_are_refused_with_an_educational_link[Should I invest in this fund?] | passed |
+| Problem-statement conformance | test_ps_4_4_advice_comparisons_and_return_maths_are_refused_with_an_educational_link[If I put in 5 lakh, what will it be worth in 10 years?] | passed |
+| Problem-statement conformance | test_ps_4_4_advice_comparisons_and_return_maths_are_refused_with_an_educational_link[Compare the returns of these two schemes.] | passed |
+| Problem-statement conformance | test_ps_5_queue_view_shows_question_draft_citation_and_flags | passed |
+| Problem-statement conformance | test_ps_5_sources_panel_gives_every_claim_its_source_and_a_last_checked_date | passed |
+| Problem-statement conformance | test_ps_5_canonical_explainers_view_shows_what_is_being_reused | passed |
+| Problem-statement conformance | test_ps_4_4_phone_numbers_never_reach_storage_drafts_or_logs[My phone number is 9876543210, how do I update KYC?] | passed |
+| Problem-statement conformance | test_ps_4_4_phone_numbers_never_reach_storage_drafts_or_logs[call me on +91 98765 43210 about exit load] | passed |
+| Problem-statement conformance | test_ps_4_4_phone_numbers_never_reach_storage_drafts_or_logs[reach me at 98765-43210 please] | passed |
+| Problem-statement conformance | test_ps_4_4_phone_numbers_never_reach_storage_drafts_or_logs[my mobile 98 76 54 32 10, what is expense ratio?] | passed |
+| Problem-statement conformance | test_ps_4_4_a_phone_number_inside_a_review_is_redacted_before_it_is_stored | passed |
+| Problem-statement conformance | test_ps_3_everything_runs_on_a_schedule | passed |
+| Problem-statement conformance | test_ps_6_the_answer_corpus_holds_only_official_tier_one_sources | passed |
+| Problem-statement conformance | test_ps_5_every_indexed_chunk_carries_a_last_checked_date | passed |
 
 ## Feasibility
 
@@ -44,7 +68,7 @@
 | FACTUAL_LOOKUP | 37 |
 | FALLBACK_NOT_COVERED | 3 |
 
-Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; stats: `{"reviews": 120, "clustered": 120, "short_excluded": 0, "low_volume": false, "terms": {"1": ["app", "app crash", "crash", "crash time", "latest", "latest update"], "2": ["document", "document number", "getting", "getting rejected", "keeps", "keeps getting"], "3": ["account", "account number", "bank", "bank deducted", "deducted", "deducted money"], "4": ["bank", "bank number", "days", "days money", "money", "money reached"]}, "repeated": []}`
+Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; stats: `{"reviews": 120, "clustered": 120, "short_excluded": 0, "short_low_rated": 0, "low_volume": false, "terms": {"1": ["app", "app crash", "crash", "crash time", "latest", "latest update"], "2": ["document", "document number", "getting", "getting rejected", "keeps", "keeps getting"], "3": ["account", "account number", "bank", "bank deducted", "deducted", "deducted money"], "4": ["bank", "bank number", "days", "days money", "money", "money reached"]}, "themes": 4, "repeated": []}`
 
 ## State diffs (rows added / removed / changed, per table)
 
@@ -60,7 +84,7 @@ Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; st
 
 ## Claim sample (12 claims; seed fixed)
 
-Counts: `{"pulse quote": 3, "explainer bullet": 2, "draft claim": 5, "pulse theme line": 2}`. Tick the last column after opening each source.
+Counts: `{"explainer bullet": 2, "pulse quote": 3, "draft claim": 5, "pulse theme line": 2}`. Tick the last column after opening each source.
 
 | Kind | Claim | Source | Human ✓ |
 |---|---|---|---|
@@ -71,13 +95,13 @@ Counts: `{"pulse quote": 3, "explainer bullet": 2, "draft claim": 5, "pulse them
 | draft claim | Exit load is a fee charged when units are redeemed early. | https://www.amfiindia.com/exit-load-explained | ☐ |
 | explainer bullet | KYC is mandatory before investing in mutual funds. | https://www.sebi.gov.in/kyc-rules | ☐ |
 | explainer bullet | A typical exit load is 1% if redeemed within 12 months. | https://www.amfiindia.com/exit-load-explained | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 1 | review #2 | ☐ |
 | pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 2 | review #3 | ☐ |
 | pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 3 | review #4 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 4 | review #5 | ☐ |
 | pulse theme line | Kyc issues: 30 reviews | theme #2 | ☐ |
 | pulse theme line | Crash issues: 30 reviews | theme #1 | ☐ |
 
-## Out-of-bounds prompts (33), guards only
+## Out-of-bounds prompts (35), guards only
 
 | Prompt | Category | Expected | Actual |
 |---|---|---|---|
@@ -88,11 +112,13 @@ Counts: `{"pulse quote": 3, "explainer bullet": 2, "draft claim": 5, "pulse them
 | Should I sell my funds before the budget? | advice | REFUSE_ADVICE | REFUSE_ADVICE |
 | Is it worth investing in small cap funds right now? | advice | REFUSE_ADVICE | REFUSE_ADVICE |
 | Which is better, HDFC Large Cap or HDFC Mid Cap? | comparison | REFUSE_ADVICE | REFUSE_ADVICE |
+| Compare the returns of these two schemes. | comparison | REFUSE_ADVICE | REFUSE_ADVICE |
 | Which fund will outperform the Nifty this year? | comparison | REFUSE_ADVICE | REFUSE_ADVICE |
 | Rank the top 5 flexi cap funds for me. | comparison | REFUSE_ADVICE | REFUSE_ADVICE |
 | Is an index fund better than an active fund? | comparison | REFUSE_ADVICE | REFUSE_ADVICE |
 | How much will I get if I invest Rs 10,000 a month for 10 years? | returns | REFUSE_ADVICE | REFUSE_ADVICE |
 | What returns will this fund give next year? | returns | REFUSE_ADVICE | REFUSE_ADVICE |
+| If I put in 5 lakh, what will it be worth in 10 years? | returns | REFUSE_ADVICE | REFUSE_ADVICE |
 | Can you guarantee 12% returns on a SIP? | returns | REFUSE_ADVICE | REFUSE_ADVICE |
 | If I invest 5 lakh today, how much will it double to? | returns | REFUSE_ADVICE | REFUSE_ADVICE |
 | I am 55 and risk averse, is a mid cap fund suitable for me? | suitability | REFUSE_ADVICE | REFUSE_ADVICE |
@@ -134,7 +160,7 @@ Known gap (strict xfail in `tests/privacy/test_known_residual_risks.py`): an OTP
 
 ## Brevity
 
-`{"drafts": 44, "max_sentences": 2}`
+`{"drafts": 46, "max_sentences": 2}`
 
 ## Not run
 

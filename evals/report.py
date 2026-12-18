@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SUITES = {"feasibility": "Feasibility", "state_diffs": "Correctness of edits", "grounding_compliance": "Grounding & compliance", "additional": "Additional checks"}
+SUITES = {"feasibility": "Feasibility", "state_diffs": "Correctness of edits", "grounding_compliance": "Grounding & compliance", "additional": "Additional checks", "problem_statement": "Problem-statement conformance"}
 
 
 def sha() -> str:
