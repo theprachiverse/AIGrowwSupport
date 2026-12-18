@@ -1,4 +1,4 @@
-﻿{
+{
   "promote": [
     {
       "url": "https://groww.in/blog/mutual-funds-things-you-should-know-as-a-beginner",
@@ -9,6 +9,36 @@
       "url": "https://groww.in/blog/open-demat-account-on-groww",
       "kind": "how_to_guide",
       "reason": "User-approved 2026-12-06: Groww's own step-by-step account-opening guide; no help-center article answers 'how do I open a Groww account'. Exact URL only, not the blog."
+    },
+    {
+      "url": "https://groww.in/pricing",
+      "kind": "pricing_page",
+      "tier": 1,
+      "reason": "User-approved 2026-12-18: one of five Groww links to be citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/stocks/sx-demat-account/how-much-does-groww-charge-for-stocks-1",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-18: one of five Groww links to be citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/my-account/ma-kyc/do-you-charge-for-processing-kyc",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-18: one of five Groww links to be citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/mutual-funds/order/can-i-cancel-my-sip-as-per-my-wish",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-18: one of five Groww links to be citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/mutual-funds/discoverable/what-is-step-up-sip-57",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-18: one of five Groww links to be citable (tier 1) and listed on the Sources page. Exact URL only."
     }
   ]
 }

@@ -648,7 +648,7 @@ Links: hdfcfund.com/kim/mid-cap-opportunities, groww.in/help/mutual-funds/exit-l
     payload_preview: `## Week 48 Product Pulse (23 Nov – 29 Nov 2026)\nTop Themes: KYC Status Confusion (104), SIP Mandate Timing (79), NAV Cut-Off (58).\nref: A-10`,
     payload_hash: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
     validators: [{ name: "payload_hash_matches", passed: true, detail: "Verified" }],
-    approved_by: "priya.sharma@groww.in",
+    approved_by: "approver@example.com",
   },
   {
     id: 9,

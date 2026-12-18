@@ -1,0 +1,29 @@
+# Sources listed on the Sources page of a fresh system (`uv run python -m app.scripts.seed_sources`).
+# Rows normally appear only after an answer cites them; this list makes the main citable pages visible from day one.
+# Every URL must be tier 1 in the corpus (citable). The five Groww pages are tier-1 promotions approved 2026-12-18
+# (data/promote.json). Publisher comes from the host (groww.in -> GROWW, growwmf.in and AMC sites -> AMC).
+sources:
+  # --- Groww (5) ---
+  - {url: "https://groww.in/pricing", title: "Brokerage Charges & Pricing | Groww", kind: corpus, volatility: mixed}
+  - {url: "https://groww.in/help/stocks/sx-demat-account/how-much-does-groww-charge-for-stocks-1", title: "How much does Groww charge for stocks?", kind: corpus, volatility: mixed}
+  - {url: "https://groww.in/help/my-account/ma-kyc/do-you-charge-for-processing-kyc", title: "Do you charge for processing KYC?", kind: corpus}
+  - {url: "https://groww.in/help/mutual-funds/order/can-i-cancel-my-sip-as-per-my-wish", title: "Can I cancel my SIP as per my wish?", kind: corpus}
+  - {url: "https://groww.in/help/mutual-funds/discoverable/what-is-step-up-sip-57", title: "What is a Step-Up SIP?", kind: educational}
+  # --- Groww Mutual Fund (the AMC) ---
+  - {url: "https://growwmf.in/new-kyc-regulations", title: "KYC guidelines & FAQs | Groww Mutual Fund", kind: corpus}
+  - {url: "https://growwmf.in/investor/grievance-redressal", title: "Grievance Redressal | Groww Mutual Fund", kind: corpus}
+  # --- AMFI ---
+  - {url: "https://www.amfiindia.com/investor/awareness-program", title: "Investor Awareness Program | AMFI", kind: educational}
+  - {url: "https://www.mutualfundssahihai.com/en/what-are-open-ended-and-close-ended-mutual-funds", title: "Open-ended and close-ended mutual funds | Mutual Funds Sahi Hai (AMFI)", kind: educational}
+  - {url: "https://www.mutualfundssahihai.com/en/calculators/sip-calculator", title: "SIP Calculator | Mutual Funds Sahi Hai (AMFI)", kind: educational}
+  # --- SEBI investor education ---
+  - {url: "https://investor.sebi.gov.in/ssis/entering-the-market-05.html", title: "Your Three Accounts and Your KYC | SEBI Investor", kind: educational}
+  - {url: "https://investor.sebi.gov.in/ssis/investing-through-mutual-funds-02.html", title: "Choosing a Mutual Fund Scheme | SEBI Investor", kind: educational}
+  - {url: "https://investor.sebi.gov.in/ssis/protecting-yourself-01.html", title: "How to Spot a Fraud Before It Costs You | SEBI Investor", kind: educational}
+  # --- other AMCs ---
+  - {url: "https://www.sbimf.com/sip", title: "SIP Mutual Fund | SBI Mutual Fund", kind: corpus}
+  - {url: "https://www.sbimf.com/ways-to-invest", title: "Ways to Invest | SBI Mutual Fund", kind: corpus}
+  - {url: "https://www.utimf.com/articles/how-mutual-fund-taxation-works", title: "How Does Mutual Fund Taxation Work in India? | UTI Mutual Fund", kind: educational, volatility: mixed}
+  - {url: "https://www.kotakmf.com/Information/blogs/direct-vs-regular-plan", title: "Direct vs Regular Mutual Funds | Kotak Mutual Fund", kind: educational}
+  - {url: "https://www.kotakmf.com/Information/blogs/what-is-sip-and-how-does-it-work", title: "What is SIP and how does it work | Kotak Mutual Fund", kind: educational}
+  - {url: "https://www.invescomutualfund.com/faqs", title: "Frequently Asked Questions | Invesco Mutual Fund", kind: corpus}
