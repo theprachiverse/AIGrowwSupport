@@ -56,6 +56,8 @@ class ExplainerDraft(StrictModel):
 class RelevanceVerdict(StrictModel):
     directly_answers: bool
     reason: str
+    # 1-based numbers of bullets that are not about the confusion (or about a different product); they are dropped.
+    off_topic_bullets: list[int] = Field(default_factory=list)
 
 
 class StepFailed(Exception):

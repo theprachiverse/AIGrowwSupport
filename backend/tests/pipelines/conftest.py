@@ -81,6 +81,7 @@ class Script:
             str, str
         ] = {}  # topic word -> category the labeller returns (to force same-category themes)
         self.explainer_relevant = True  # the independent relevance judge's verdict
+        self.explainer_off_topic: list[int] = []  # bullets (1-based) the judge flags as off-topic
 
     def _rag(self, kw: dict[str, Any]) -> Any:
         msgs = kw["messages"]
@@ -149,17 +150,12 @@ class Script:
         if system.startswith("You check whether a drafted explainer"):
             self.calls.append("relevance")
             return text(json.dumps({"directly_answers": self.explainer_relevant,
-                                    "reason": "bullets are about a different subject"}))  # fmt: skip
+                                    "reason": "bullets are about a different subject",
+                                    "off_topic_bullets": self.explainer_off_topic}))  # fmt: skip
         if system.startswith("You write a canonical factual explainer"):
             self.calls.append("explainer")
-            results = [
-                b
-                for m in kw["messages"]
-                if m["role"] == "user" and isinstance(m["content"], list)
-                for b in m["content"]
-            ]
-            if not results:
-                return tool_use("search_corpus", query="exit load kyc", scheme=None)
+            assert not kw.get("tools"), "the weekly explainer is a tool-free call: retrieval happens in code"
+            assert "[chunk_id: c1]" in kw["messages"][0]["content"], "the excerpts are in the prompt"
             bullets = [{"text": "A typical exit load is 1% if redeemed within 12 months.", "chunk_id": "c1"},
                        {"text": "KYC is mandatory before investing in mutual funds.", "chunk_id": "c2"}]  # fmt: skip
             if self.explainer_single_source:

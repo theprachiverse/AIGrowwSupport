@@ -11,6 +11,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -127,6 +128,38 @@ class Toolbox:
         """The best chunks for `query`, ready to paste into the first prompt ('' when nothing usable)."""
         hits = self._visible(self.store.search(query, k=8, scheme=scheme), PREFETCH_CHARS, PREFETCH_CHUNKS)
         return "\n\n".join(f"[chunk_id: {h.chunk_id}] {h.title}\n{h.text[:PREFETCH_CHARS]}" for h in hits)
+
+    def context(
+        self,
+        query: str,
+        *,
+        limit: int = 6,
+        per_doc: int = 2,
+        chars: int = 1200,
+        pool: int = 40,
+        prefer_host: str | None = None,
+        prefer_limit: int = 4,
+    ) -> str:
+        """Excerpts for a prompt, chosen in code (local hybrid search + cross-encoder rerank, no LLM call): the best
+        chunks for `query`, at most `per_doc` from one document so several official documents are represented.
+        With `prefer_host`, up to `prefer_limit` chunks from that host come first (the cross-encoder ranked a no-cost-EMI
+        blog above the broker's own pricing page for "hidden charges"), then the best of the rest fill up to `limit`.
+        Only the chunks returned here are registered as seen, so a model can cite nothing it was not shown."""
+        preferred: list[Hit] = []
+        others: list[Hit] = []
+        per_url: dict[str, int] = {}
+        for h in self.store.search(query, k=pool):
+            if not self.allow.is_allowed(h.url) or per_url.get(h.url, 0) >= per_doc:
+                continue
+            if not _pii_free(h.text[:chars]):
+                self.pii_skipped += 1
+                continue
+            per_url[h.url] = per_url.get(h.url, 0) + 1
+            is_preferred = bool(prefer_host) and (urlsplit(h.url).hostname or "").endswith(str(prefer_host))
+            (preferred if is_preferred else others).append(h)
+        chosen = preferred[:prefer_limit]
+        chosen += others[: max(0, limit - len(chosen))]
+        return "\n\n".join(f"[chunk_id: {h.chunk_id}] {h.title}\n{h.text[:chars]}" for h in self._show(chosen))
 
     def run(self, name: str, args: dict[str, Any]) -> str:
         if name == "search_corpus":

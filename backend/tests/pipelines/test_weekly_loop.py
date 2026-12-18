@@ -212,6 +212,53 @@ def test_explainer_needs_two_official_sources(factory, store, allowlist, script,
         assert s.scalar(select(func.count()).select_from(PendingAction)) == 0  # nothing reaches the approval gate
 
 
+def test_explainer_failure_names_the_rule_that_was_broken(factory, store, allowlist, script, csv_path):
+    script.explainer_single_source = True
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        reason = s.get(WeeklyRun, rid).attention_reason
+        assert "failed its checks twice" in reason
+        assert "at least 2 different official documents" in reason  # the real reason, not just "failed"
+
+
+def test_explainer_uses_one_writer_call_and_one_relevance_check(factory, store, allowlist, script, csv_path):
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        assert s.get(WeeklyRun, rid).status == "awaiting_approval"
+    assert script.calls.count("explainer") == 1 and script.calls.count("relevance") == 1
+
+
+def test_context_spreads_excerpts_over_documents_and_shows_only_what_it_registers(store, allowlist):
+    from app.agents.rag_agent import Toolbox
+
+    tb = Toolbox(store, allowlist)
+    ctx = tb.context("exit load kyc", limit=6, per_doc=1)
+    assert "[chunk_id: c1]" in ctx and "[chunk_id: c2]" in ctx
+    assert set(tb.seen) == {"c1", "c2"}
+
+
+def test_judge_flagged_off_topic_bullets_are_dropped_or_the_run_fails(factory, store, allowlist, script, csv_path):
+    script.explainer_off_topic = [2]  # of two bullets, one remains -> only one document -> repaired once, then fails
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "at least 2 different official documents" in run.attention_reason
+        assert s.scalar(select(func.count()).select_from(Explainer)) == 0
+    assert script.calls.count("explainer") == 2  # one writer call plus one repair turn
+
+
+def test_context_puts_the_preferred_host_first(store, allowlist):
+    from app.agents.rag_agent import Toolbox
+
+    tb = Toolbox(store, allowlist)
+    ctx = tb.context("exit load kyc", prefer_host="sebi.gov.in", prefer_limit=1, limit=2)
+    assert ctx.index("[chunk_id: c2]") < ctx.index("[chunk_id: c1]")  # c2 is the sebi.gov.in chunk
+    assert tb.context("exit load kyc", prefer_host="sebi.gov.in", prefer_limit=1, limit=1).startswith("[chunk_id: c2]")
+
+
 def _ask_factual(factory, n, text="What is exit load?", week_now=None):
     with factory() as s, s.begin():
         for _ in range(n):
