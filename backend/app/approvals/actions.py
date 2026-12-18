@@ -11,9 +11,22 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.approvals.email_html import PulseEmail, ThemeRow, render_pulse_email
 from app.approvals.errors import Conflict
 from app.approvals.hashing import payload_hash
-from app.db.models import AuditLog, Explainer, PendingAction, Pulse, WeeklyRun
+from app.db.models import (
+    AuditLog,
+    Confusion,
+    Explainer,
+    PendingAction,
+    Pulse,
+    PulseQuote,
+    PulseRepeatedQuestion,
+    QuestionCluster,
+    Review,
+    Theme,
+    WeeklyRun,
+)
 from app.jobs.queue import enqueue
 from app.settings import settings
 
@@ -53,15 +66,61 @@ def render_explainer(ex: Explainer) -> str:
     return "\n".join(lines)
 
 
+def email_context(s: Session, run: WeeklyRun, pulse: Pulse, ex: Explainer) -> PulseEmail:
+    """The facts of the weekly pulse email, read from the same records the plain-text pulse was written from."""
+    from app.pipelines.weekly.ingest import week_bounds
+
+    themes = list(s.scalars(select(Theme).where(Theme.weekly_run_id == run.id).order_by(Theme.rank)))
+    top = [t for t in themes if t.is_top3] or themes[:3]
+    quotes = [
+        text
+        for (text,) in s.execute(
+            select(Review.text)
+            .join(PulseQuote, PulseQuote.review_id == Review.id)
+            .where(PulseQuote.pulse_id == pulse.id)
+            .order_by(PulseQuote.position)
+        )
+    ]
+    confusion = s.scalars(select(Confusion).where(Confusion.weekly_run_id == run.id)).first()
+    repeated = [
+        (text, n)
+        for text, n in s.execute(
+            select(QuestionCluster.canonical_text, PulseRepeatedQuestion.count)
+            .join(PulseRepeatedQuestion, PulseRepeatedQuestion.cluster_id == QuestionCluster.id)
+            .where(PulseRepeatedQuestion.pulse_id == pulse.id)
+            .order_by(PulseRepeatedQuestion.count.desc())
+        )
+    ]
+    a, b = week_bounds(run.iso_year, run.iso_week)
+    st = run.stats or {}
+    return PulseEmail(
+        week_label=f"Week {run.iso_week}",
+        period=f"{a:%d %b} – {b:%d %b %Y}",
+        reviews=int(st.get("reviews", 0)),
+        themes_total=int(st.get("themes", len(themes))),
+        short_excluded=int(st.get("short_excluded", 0)),
+        top=[ThemeRow(t.label, t.review_count, t.description) for t in top],
+        all_theme_reviews=sum(t.review_count for t in themes),
+        confusion=confusion.statement if confusion else "",
+        quotes=quotes,
+        actions=[str(x) for x in (pulse.actions or [])],
+        repeated=repeated,
+        explainer_title=str(ex.title),
+        explainer_bullets=[str(x["text"]) for x in ex.bullets],
+        explainer_links=list(ex.links),
+    )
+
+
 def create_actions_for_run(s: Session, run: WeeklyRun, pulse: Pulse, ex: Explainer) -> list[PendingAction]:
     """The four actions of a weekly run. The visible `ref: A-<id>` marker (R11) lets a human find an external write
     in the doc/inbox and match it to its action, so an unknown-outcome write can be verified rather than retried."""
     heading = f"Weekly Pulse {run.iso_year}-W{run.iso_week:02d}"
     doc = {"doc_id": settings.gdoc_pulse_doc_id or DOC_AUTO_REF}
+    email = email_context(s, run, pulse, ex)
     specs: list[tuple[str, int, dict[str, Any], Any]] = [
         ("GDOC_APPEND_PULSE", pulse.id, {**doc, "heading": heading}, lambda r: {"text": f"{pulse.body}\n\n{r}"}),
         ("GDOC_APPEND_EXPLAINER", ex.id, {**doc, "heading": f"Explainer {ex.code}"}, lambda r: {"text": f"{render_explainer(ex)}\n\n{r}"}),
-        ("GMAIL_DRAFT_PULSE", pulse.id, {"to": GMAIL_TO_REF, "subject": heading}, lambda r: {"body": f"{pulse.body}\n\n{render_explainer(ex)}\n\n{r}"}),
+        ("GMAIL_DRAFT_PULSE", pulse.id, {"to": GMAIL_TO_REF, "subject": heading}, lambda r: {"body": f"{pulse.body}\n\n{render_explainer(ex)}\n\n{r}", "html": render_pulse_email(email, r)}),
         ("PUBLISH_CANONICAL_EXPLAINER", ex.id, {"store": "canonical_explainers", "ref": ex.code}, lambda _r: {"title": ex.title, "bullets": ex.bullets, "links": ex.links}),
     ]  # fmt: skip
     out = []
@@ -136,7 +195,8 @@ def send_reviewed_draft(s: Session, draft_id: int, seen_hash: str, user_email: s
     )
     s.add(send)
     s.flush()  # the id feeds the visible marker
-    send.payload = {"body": str(draft.payload["body"]).replace(f"ref: A-{draft.id}", f"ref: A-{send.id}")}
+    old, new = f"ref: A-{draft.id}", f"ref: A-{send.id}"
+    send.payload = {k: str(v).replace(old, new) for k, v in draft.payload.items()}  # body and, if present, html
     h = action_hash(send.type, send.target, send.payload)
     send.payload_hash, send.approved_hash = h, h
     send.approved_by, send.approved_at = user_email, datetime.now(UTC)
@@ -144,6 +204,69 @@ def send_reviewed_draft(s: Session, draft_id: int, seen_hash: str, user_email: s
     _audit(s, user_email, send.id, "approved", None, "approved", {"reviewed_draft": draft.id, "send": True})
     enqueue(s, "execute_action", {"action_id": send.id})
     return send.id
+
+
+def refresh_draft_email(s: Session, action_id: int) -> str:
+    """Rebuild a still-undecided Gmail draft action from the run's data (e.g. to give an older draft the HTML layout).
+    Only an action nobody has approved can change; the new hash is what the approver will then see and approve."""
+    a = s.get(PendingAction, action_id)
+    if a is None or a.type != "GMAIL_DRAFT_PULSE" or a.status != "awaiting_approval":
+        raise Conflict("only an undecided Gmail draft action can be rebuilt")
+    run = s.get(WeeklyRun, a.weekly_run_id)
+    pulse = s.get(Pulse, a.subject_id)
+    ex = s.scalars(select(Explainer).where(Explainer.weekly_run_id == a.weekly_run_id)).one()
+    if run is None or pulse is None:
+        raise Conflict("the run or pulse behind this action no longer exists")
+    ref = f"ref: A-{a.id}"
+    a.payload = {
+        "body": f"{pulse.body}\n\n{render_explainer(ex)}\n\n{ref}",
+        "html": render_pulse_email(email_context(s, run, pulse, ex), ref),
+    }
+    a.payload_hash = action_hash(a.type, a.target, a.payload)
+    _audit(s, "system", a.id, "payload_rebuilt", "awaiting_approval", "awaiting_approval")
+    return a.payload_hash
+
+
+def reissue_draft_email(s: Session, old_id: int) -> int:
+    """A Gmail draft that was already created (e.g. before the HTML layout existed) cannot change, and must not be edited
+    in place. This adds a NEW draft action for the same pulse, built the way a fresh run builds it, awaiting its own
+    approval; the old draft stays in Gmail for a person to delete. Returns the new action id."""
+    old = s.get(PendingAction, old_id)
+    if old is None or old.type != "GMAIL_DRAFT_PULSE" or old.status == "awaiting_approval":
+        raise Conflict("only a decided Gmail draft action can be reissued (an undecided one can be rebuilt instead)")
+    if s.scalar(
+        select(PendingAction.id)
+        .where(
+            PendingAction.type == "GMAIL_DRAFT_PULSE",
+            PendingAction.weekly_run_id == old.weekly_run_id,
+            PendingAction.status == "awaiting_approval",
+        )
+        .limit(1)
+    ):
+        raise Conflict("a new draft for this pulse is already waiting for approval")
+    run, pulse = s.get(WeeklyRun, old.weekly_run_id), s.get(Pulse, old.subject_id)
+    ex = s.scalars(select(Explainer).where(Explainer.weekly_run_id == old.weekly_run_id)).one()
+    if run is None or pulse is None:
+        raise Conflict("the run or pulse behind this action no longer exists")
+    new = PendingAction(
+        weekly_run_id=old.weekly_run_id,
+        type="GMAIL_DRAFT_PULSE",
+        subject_id=old.subject_id,
+        target=old.target,
+        payload={},
+        payload_hash="",
+        status="awaiting_approval",
+    )
+    s.add(new)
+    s.flush()  # the id feeds the visible marker
+    ref = f"ref: A-{new.id}"
+    new.payload = {
+        "body": f"{pulse.body}\n\n{render_explainer(ex)}\n\n{ref}",
+        "html": render_pulse_email(email_context(s, run, pulse, ex), ref),
+    }
+    new.payload_hash = action_hash(new.type, new.target, new.payload)
+    _audit(s, "system", new.id, "created", None, "awaiting_approval", {"reissued_from": old.id})
+    return new.id
 
 
 def reject(s: Session, action_id: int, user_email: str) -> None:

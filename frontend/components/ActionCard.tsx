@@ -143,6 +143,7 @@ export function ActionCard({
   const [conflictMsg, setConflictMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmSend, setConfirmSend] = useState(false);
+  const [emailView, setEmailView] = useState<"rendered" | "plain">("rendered");
 
   const meta = actionMeta(action);
   const shortHash =
@@ -318,12 +319,41 @@ export function ActionCard({
 
       {expanded && (
         <>
-          <PayloadPreview
-            payload={action.payload_preview}
-            payloadHash={action.payload_hash}
-            variant={meta.previewVariant}
-            label={meta.previewLabel}
-          />
+          {action.payload_html && (
+            <div className="flex flex-col gap-2">
+              <div role="tablist" aria-label="Email preview format" className="inline-flex self-start rounded border border-light-outline dark:border-dark-outline p-0.5">
+                {(["rendered", "plain"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={emailView === v}
+                    onClick={() => setEmailView(v)}
+                    className={buttonClass(emailView === v ? "primary" : "ghost", "sm")}
+                  >
+                    {v === "rendered" ? "Email as sent" : "Plain text"}
+                  </button>
+                ))}
+              </div>
+              {emailView === "rendered" && (
+                <iframe
+                  title="Email preview"
+                  sandbox=""
+                  referrerPolicy="no-referrer"
+                  srcDoc={action.payload_html}
+                  className="w-full h-[560px] rounded border border-light-outline dark:border-dark-outline bg-white"
+                />
+              )}
+            </div>
+          )}
+          {(!action.payload_html || emailView === "plain") && (
+            <PayloadPreview
+              payload={action.payload_preview}
+              payloadHash={action.payload_hash}
+              variant={meta.previewVariant}
+              label={meta.previewLabel}
+            />
+          )}
 
           <ValidatorList validators={action.validators} />
         </>

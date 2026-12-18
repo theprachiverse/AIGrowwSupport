@@ -197,6 +197,8 @@ export interface PendingActionItem {
     subject?: string | null;
   };
   payload_preview: string;
+  /** The exact HTML of an email action, shown in a sandboxed frame so the approver sees what will be sent. */
+  payload_html?: string | null;
   payload_hash: string;
   validators: ActionValidator[];
   approved_by: string | null;

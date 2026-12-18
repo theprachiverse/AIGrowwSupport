@@ -1,5 +1,6 @@
 """Approval-gate endpoints. Every route takes ONE action id; approving needs the hash the reviewer saw (impl 11)."""
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,9 +9,10 @@ from sqlalchemy import select, update
 
 from app.api.deps import DB
 from app.approvals import actions
+from app.approvals.email_html import visible_text
 from app.approvals.errors import Conflict
 from app.auth import require
-from app.db.models import AuditLog, PendingAction, WeeklyRun
+from app.db.models import AuditLog, PendingAction, Pulse, WeeklyRun
 from app.pipelines.draft_actions import User
 from app.privacy.detectors import find_pii
 from app.privacy.normalize import normalize
@@ -33,7 +35,7 @@ def _text_of(a: PendingAction) -> str:
     return str(p.get("text") or p.get("body") or "") if isinstance(p, dict) else ""
 
 
-def _validators(a: PendingAction) -> list[dict[str, object]]:
+def _validators(a: PendingAction, pulse_words: int | None = None) -> list[dict[str, object]]:
     text = _text_of(a)
     out: list[dict[str, object]] = [
         {
@@ -42,18 +44,34 @@ def _validators(a: PendingAction) -> list[dict[str, object]]:
             "detail": "",
         }
     ]
+    html = a.payload.get("html") if isinstance(a.payload, dict) else None
+    if html:
+        out += [
+            {"name": "html_inert", "passed": not re.search(r"<(script|iframe|object|embed|form)|(?<![\w-])on[a-z]+\s*=|javascript:", html, re.I), "detail": "no script, form, frame or event handler"},
+            {"name": "html_ref_marker", "passed": f"ref: A-{a.id}" in html, "detail": f"ref: A-{a.id}"},
+            {"name": "html_no_pii", "passed": not find_pii(normalize(visible_text(html))), "detail": ""},
+        ]  # fmt: skip
     if text:
         n = len(text.split())
         out += [
             {"name": "no_pii", "passed": not find_pii(normalize(text)), "detail": ""},
             {"name": "ref_marker", "passed": f"ref: A-{a.id}" in text, "detail": f"ref: A-{a.id}"},
         ]
-        if a.type in ("GDOC_APPEND_PULSE", "GMAIL_DRAFT_PULSE", "GMAIL_SEND_PULSE"):
+        if a.type in _EMAIL_TYPES and pulse_words is not None:
+            # the 250-word cap is the PULSE's; the email also carries the explainer, which has its own 6-bullet cap
+            out.append(
+                {
+                    "name": f"pulse_max_words({MAX_WORDS})",
+                    "passed": pulse_words <= MAX_WORDS,
+                    "detail": f"pulse {pulse_words} words (explainer and ref are sent alongside)",
+                }
+            )
+        elif a.type == "GDOC_APPEND_PULSE":
             out.append(
                 {
                     "name": f"max_words({MAX_WORDS})",
                     "passed": n <= MAX_WORDS + 40,
-                    "detail": f"{n} words incl. explainer/ref",
+                    "detail": f"{n} words incl. ref",
                 }
             )
     return out
@@ -93,6 +111,11 @@ def _send_info(s: DB, a: PendingAction) -> dict[str, object] | None:
     }
 
 
+def _pulse_words(s: DB, a: PendingAction) -> int | None:
+    pulse = s.get(Pulse, a.subject_id) if a.type in _EMAIL_TYPES and a.subject_id else None
+    return pulse.word_count if pulse else None
+
+
 def _view(s: DB, a: PendingAction) -> dict[str, object]:
     run = s.get(WeeklyRun, a.weekly_run_id) if a.weekly_run_id else None
     kind = {
@@ -111,7 +134,8 @@ def _view(s: DB, a: PendingAction) -> dict[str, object]:
             "doc_url": a.external_url if kind == "google_doc" else None,
             "new_doc": a.target.get("doc_id") in ("", actions.DOC_AUTO_REF) if kind == "google_doc" else None,
         },
-        "payload_preview": _text_of(a) or str(a.payload), "payload_hash": a.payload_hash, "validators": _validators(a),
+        "payload_preview": _text_of(a) or str(a.payload), "payload_hash": a.payload_hash,
+        "payload_html": a.payload.get("html") if isinstance(a.payload, dict) else None, "validators": _validators(a, _pulse_words(s, a)),
         "approved_by": a.approved_by,
     }  # fmt: skip
 

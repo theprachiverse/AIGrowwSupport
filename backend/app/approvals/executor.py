@@ -161,13 +161,23 @@ def execute(action_id: int, factory: sessionmaker[Session] | None = None) -> str
                 raise ValueError("no recipients configured")
             if type_ == "GMAIL_DRAFT_PULSE":
                 ref, url = gmail.create_draft(
-                    to, target["subject"], payload["body"], action_id=action_id, factory=factory
+                    to,
+                    target["subject"],
+                    payload["body"],
+                    html=payload.get("html"),
+                    action_id=action_id,
+                    factory=factory,
                 )
             else:
                 if not settings.gmail_send_enabled:
                     raise ValueError("sending is switched off (GMAIL_SEND_ENABLED)")
                 ref, url = gmail.send_email(
-                    to, target["subject"], payload["body"], action_id=action_id, factory=factory
+                    to,
+                    target["subject"],
+                    payload["body"],
+                    html=payload.get("html"),
+                    action_id=action_id,
+                    factory=factory,
                 )
         elif type_ == "PUBLISH_CANONICAL_EXPLAINER":
             with factory() as s, s.begin():

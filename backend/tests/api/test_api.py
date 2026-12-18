@@ -226,6 +226,16 @@ def test_sending_a_reviewed_draft_needs_the_approver_role_the_switch_and_an_exec
     assert sent["can_send"] is False and sent["status"] == "approved"
 
 
+def test_every_validator_passes_on_a_fresh_email_action_and_it_carries_html(client, weekly):
+    acts = {a["type"]: a for a in client.get("/actions", headers=hdr("apr")).json()}
+    mail = acts["GMAIL_DRAFT_PULSE"]
+    names = {v["name"] for v in mail["validators"]}
+    assert {"html_inert", "html_ref_marker", "html_no_pii", "pulse_max_words(250)"} <= names
+    assert all(v["passed"] for v in mail["validators"]), [v for v in mail["validators"] if not v["passed"]]
+    assert mail["payload_html"].startswith("<!DOCTYPE html>") and f"ref: A-{mail['id']}" in mail["payload_html"]
+    assert acts["GDOC_APPEND_PULSE"]["payload_html"] is None
+
+
 def test_approver_flow_hash_conflict_and_single_action(client, factory, weekly):
     acts = {a["type"]: a for a in client.get("/actions", headers=hdr("apr")).json()}
     a = acts["GMAIL_DRAFT_PULSE"]

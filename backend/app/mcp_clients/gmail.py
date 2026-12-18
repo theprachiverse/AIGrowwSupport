@@ -19,22 +19,41 @@ def _server() -> ServerCfg:
     return ServerCfg("gmail", settings.mcp_gmail_command, settings.mcp_gmail_args)
 
 
+def _message(to: list[str], subject: str, body: str, html: str | None) -> dict[str, object]:
+    """HTML mail: the approved HTML is the body (the server has no multipart option); plain text otherwise."""
+    if html:
+        return {"to": to, "subject": subject, "body": html, "body_type": "html"}
+    return {"to": to, "subject": subject, "body": body}
+
+
 def create_draft(
-    to: list[str], subject: str, body: str, *, action_id: int, factory: sessionmaker[Session] | None = None
+    to: list[str],
+    subject: str,
+    body: str,
+    *,
+    html: str | None = None,
+    action_id: int,
+    factory: sessionmaker[Session] | None = None,
 ) -> tuple[str, str]:
     """Returns (reference, URL where the draft can be reviewed)."""
     ref, data = call_tool_data(
-        _server(), DRAFT_TOOL, {"to": to, "subject": subject, "body": body}, action_id=action_id, factory=factory
+        _server(), DRAFT_TOOL, _message(to, subject, body, html), action_id=action_id, factory=factory
     )
     msg = data.get("message_id")
     return ref, f"{DRAFTS_URL}?compose={msg}" if msg else DRAFTS_URL
 
 
 def send_email(
-    to: list[str], subject: str, body: str, *, action_id: int, factory: sessionmaker[Session] | None = None
+    to: list[str],
+    subject: str,
+    body: str,
+    *,
+    html: str | None = None,
+    action_id: int,
+    factory: sessionmaker[Session] | None = None,
 ) -> tuple[str, str]:
     """Sends for real. Returns (reference, URL of the sent folder)."""
     ref, _ = call_tool_data(
-        _server(), SEND_TOOL, {"to": to, "subject": subject, "body": body}, action_id=action_id, factory=factory
+        _server(), SEND_TOOL, _message(to, subject, body, html), action_id=action_id, factory=factory
     )
     return ref, SENT_URL
