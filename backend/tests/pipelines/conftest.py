@@ -77,6 +77,8 @@ class Script:
         self.duplicate_labels = False
         self.pulse_words = 0
         self.explainer_single_source = False
+        self.category_for: dict[str, str] = {}  # topic word -> category the labeller returns (to force same-category themes)
+        self.explainer_relevant = True  # the independent relevance judge's verdict
 
     def _rag(self, kw: dict[str, Any]) -> Any:
         msgs = kw["messages"]
@@ -109,6 +111,7 @@ class Script:
             cat = {"kyc": "kyc", "payment": "payments", "withdraw": "withdrawals", "crash": "app_performance"}.get(
                 word, "other"
             )
+            cat = self.category_for.get(word, cat)
             if self.duplicate_labels:
                 word = "same"
             return text(
@@ -141,6 +144,10 @@ class Script:
             filler = " word" * self.pulse_words
             return text(json.dumps({"theme_lines": [f"Users report problem {i}{filler}" for i in range(n_themes)], "confusion_line": "Withdrawal timing is unclear.",
                                     "quote_review_ids": quotes, "actions": ["Explain withdrawal timing in app", "Add a status tracker", "Clarify KYC steps"]}))  # fmt: skip
+        if system.startswith("You check whether a drafted explainer"):
+            self.calls.append("relevance")
+            return text(json.dumps({"directly_answers": self.explainer_relevant,
+                                    "reason": "bullets are about a different subject"}))  # fmt: skip
         if system.startswith("You write a canonical factual explainer"):
             self.calls.append("explainer")
             results = [
@@ -202,8 +209,23 @@ def script(monkeypatch):
     llm.set_client(None)
 
 
+def _postgres_factory(url: str):
+    """TEST_DATABASE_URL=postgresql+psycopg://... runs the suite on a database prepared with `alembic upgrade head`."""
+    from sqlalchemy import text
+
+    engine = create_engine(url)
+    names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    with engine.begin() as c:
+        c.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+    return sessionmaker(engine, expire_on_commit=False)
+
+
 @pytest.fixture
 def factory():
+    import os
+
+    if os.environ.get("TEST_DATABASE_URL"):
+        return _postgres_factory(os.environ["TEST_DATABASE_URL"])
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
 
     @event.listens_for(engine, "connect")

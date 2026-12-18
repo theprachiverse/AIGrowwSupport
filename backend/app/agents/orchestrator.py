@@ -14,6 +14,9 @@ Route = Literal["FACTUAL", "REFUSE_ADVICE", "REFUSE_ACCOUNT", "OUT_OF_DOMAIN"]
 _ACCOUNT_NOUN = re.compile(r"\b(account|folio|order|sip|redemption|withdrawal|payment|portfolio|balance|kyc)\b", re.I)
 _REDACTED = re.compile(r"\[REDACTED_[A-Z]+\]")
 _WORD = re.compile(r"[A-Za-z]{3,}")
+# "my PAN is [REDACTED_PAN]", "my mobile number: [REDACTED_PHONE]": the user states a value as context; that is not a
+# request about their own account.
+_STATES_VALUE = re.compile(r"\bmy\b[^.?!\[\]:]{0,40}?(?:\b(?:is|are|was)\b|:)\s*\[REDACTED_[A-Z]+\]", re.I)
 
 
 class Classification(StrictModel):
@@ -40,7 +43,7 @@ _INTENT_ROUTE: dict[str, Route] = {
 
 def question_depends_on_redacted_value(text: str) -> bool:
     """True when what remains after removing [REDACTED_*] tokens is too thin to answer, or names an account item."""
-    rest = _REDACTED.sub(" ", text)
+    rest = _REDACTED.sub(" ", _STATES_VALUE.sub(" ", text))
     return len(_WORD.findall(rest)) < 4 or bool(re.search(r"\bmy\b", rest, re.I) and _ACCOUNT_NOUN.search(rest))
 
 

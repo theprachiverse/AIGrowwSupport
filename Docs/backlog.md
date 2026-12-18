@@ -61,7 +61,7 @@ Surveyed 2026-12-07 from the sitemaps that `groww.in/robots.txt` lists. URL coun
 
 | # | Step | State |
 |---|---|---|
-| E1 | Phase 2: database, job queue, scheduler | **Built** (SQLite-verified); PostgreSQL paths need Docker |
+| E1 | Phase 2: database, job queue, scheduler | **Built**, verified on SQLite and PostgreSQL 16 (embedded); Docker itself unrun |
 | E2 | Phase 3: retrieval + allowlist | **Built**; allowlist is a dev fallback until the M1 list arrives |
 | E3 | Phases 4-6: LLM wrapper, response loop, weekly loop | **Built** with a scripted model; live run needs an API key |
 | E4 | Phase 7: approval gate, MCP executor | **Built** in mock mode; live needs the M2 tool schemas |

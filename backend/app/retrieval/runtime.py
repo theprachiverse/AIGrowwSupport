@@ -1,6 +1,7 @@
 """Process-wide corpus store and allowlist (lazy; the numpy index is ~280 MB, so it loads once)."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from app.settings import settings
@@ -10,9 +11,12 @@ from .sources import Allowlist, allowlist_from_corpus, load_allowlist
 
 @lru_cache(maxsize=1)
 def get_store() -> Any:
-    from .search import LocalIndex
+    from .search import INDEX_DIR, LocalIndex
 
-    return LocalIndex(max_tier=1)  # tier 1 = official/citable only; tier 2/3 never reach the answer agent
+    # INDEX_DIR wins; else the compact production bundle (build_prod_index) when present; else the full local index.
+    bundle = INDEX_DIR.parent / "prod_index"
+    index_dir = settings.index_dir or (bundle if (bundle / "index.npy").exists() else None)
+    return LocalIndex(max_tier=1, index_dir=Path(index_dir) if index_dir else None)  # tier 1 = official/citable only
 
 
 @lru_cache(maxsize=1)

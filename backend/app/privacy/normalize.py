@@ -117,3 +117,32 @@ def normalize(text: str) -> str:
     """Normalized text only (no offset map). Fast path for plain ASCII."""
     s = text if text.isascii() else "".join(map(_norm_char, text))
     return _RUN.sub(lambda m: "".join(d for d, _, _ in _run_tokens(m.group(0))), s)
+
+
+# Chunk ids are minted by our own indexer (`retrieval.chunk.chunk_id`: source:slug:n:8-hex-of-sha256). They are public
+# identifiers, but their hash and slug look like OTPs and account numbers ("...:2:6e978245", "how-to-open-sip-account"),
+# which made the outbound guard withhold about a quarter of real answers. Verification scans of OUR OWN prompts, model
+# output and trace JSON mask them first. Same length, letters only, so offsets and neighbouring text are unchanged.
+# Never applied at intake: `redact()` still sees every character a user typed.
+_CHUNK_ID = re.compile(r"(?<![A-Za-z0-9])[a-z][a-z0-9_-]*:[a-z0-9-]+:\d{1,5}:[0-9a-f]{8}(?![A-Za-z0-9])")
+
+
+# Source ids are "src-" + 10 hex of sha256(url) (retrieval.persist.source_id); stored beside chunk ids in bullets/traces.
+_SOURCE_ID = re.compile(r"(?<![A-Za-z0-9])src-[0-9a-f]{10}(?![A-Za-z0-9])")
+
+
+# Official source links carry long digit runs in their paths ("...-fund94990070413c49458741c064b26bca8a.pdf"). The path
+# of a URL is masked; the query string and fragment are NOT, because those are where personal data travels.
+_URL_PATH = re.compile(r"https?://[^\s\"'<>?#]+")
+
+
+# Row labels our own prompt builders put in front of each review or quote candidate: "[8063] text". Only a label at the
+# start of a line (a real newline, or the two characters \n inside json.dumps output) is masked.
+_ROW_LABEL = re.compile(r"(?:^|(?<=\n)|(?<=\\n)|(?<=\"))\[\d{1,9}\](?= )")
+
+
+def mask_chunk_ids(text: str) -> str:
+    """Mask internal ids and URL paths (same length, letters only) for verification scans of our own data."""
+    for rx in (_CHUNK_ID, _SOURCE_ID, _URL_PATH, _ROW_LABEL):
+        text = rx.sub(lambda m: "x" * len(m.group(0)), text)
+    return text

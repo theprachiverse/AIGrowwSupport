@@ -1,6 +1,6 @@
 # Convenience targets. Every one is a plain command, so `make` is optional (impl §2.1).
 
-.PHONY: up down db sync lint typecheck test check api worker eval
+.PHONY: up down db sync lint typecheck test check api worker eval llm-check
 
 up:           ## start db, api and worker in Docker
 	docker compose up --build
@@ -34,3 +34,6 @@ worker:       ## run the worker locally
 eval:         ## assembled-system evals (scripted model) -> Docs/evals.md
 	cd backend && uv run pytest -c pyproject.toml ../evals -m eval -p no:cacheprovider
 	cd backend && PYTHONPATH=.. uv run python -m evals.report
+
+llm-check:    ## verify Gemini/Groq/Anthropic keys, model names and tool calling (needs keys in .env)
+	cd backend && uv run python -m app.scripts.llm_check

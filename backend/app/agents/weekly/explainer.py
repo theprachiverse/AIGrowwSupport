@@ -11,7 +11,7 @@ from app.retrieval.search import Hit
 from app.retrieval.sources import Allowlist
 from app.scope.validators import numbers_grounded, output_banned
 
-from .steps import ExplainerDraft, StepFailed
+from .steps import ExplainerDraft, RelevanceVerdict, StepFailed
 
 MAX_BULLETS = 6
 
@@ -34,6 +34,19 @@ def validate_explainer(draft: ExplainerDraft, seen: dict[str, Hit]) -> list[str]
         if getattr(seen[b.chunk_id], "volatile", False):
             problems.append("a bullet cites a volatile chunk (R14)")
     return problems
+
+
+def judge_relevance(*, run_id: int, confusion: str, draft: ExplainerDraft, session: Session) -> RelevanceVerdict:
+    """Independent check (a different model family than the writer) that the bullets answer THIS confusion. Found live:
+    complaints about the broker's own stock-trading charges got an explainer built from mutual fund scheme documents.
+    Embedding similarity could not separate such pairs from good ones (0.62-0.71 vs 0.54-0.84)."""
+    nl = chr(10)
+    bullets = nl.join(f"- {b.text}" for b in draft.bullets)
+    return llm.structured(
+        agent="reviewer", subject=("weekly_run", run_id), system=load("explainer_relevance_system"),
+        user=f"Confusion: {confusion}{nl}{nl}Explainer title: {draft.title}{nl}Bullets:{nl}{bullets}",
+        schema=RelevanceVerdict, effort="low", session=session, max_tokens=1500,
+    )  # fmt: skip
 
 
 def build_explainer(
@@ -66,6 +79,9 @@ def build_explainer(
             continue
         problems = validate_explainer(draft, tb.seen)
         if not problems:
+            verdict = judge_relevance(run_id=run_id, confusion=confusion, draft=draft, session=session)
+            if not verdict.directly_answers:
+                raise StepFailed(f"the official documents do not answer this confusion: {verdict.reason[:200]}")
             return draft, tb.seen
         feedback = "\n\nYour previous explainer was rejected: " + "; ".join(problems) + ". Fix it."
     raise StepFailed("explainer failed its checks twice")

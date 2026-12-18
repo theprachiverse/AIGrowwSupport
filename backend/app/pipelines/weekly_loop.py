@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -39,8 +39,9 @@ from app.jobs.handlers import register
 from app.llm.client import LLMRefusal
 from app.pipelines import connect
 from app.pipelines.weekly import ingest
-from app.pipelines.weekly.cluster import cluster_reviews, is_substantive
+from app.pipelines.weekly.cluster import cluster_reviews, is_substantive, rank_score
 from app.privacy.types import PIILeakError, assert_clean
+from app.retrieval import embed
 from app.retrieval.persist import ensure_chunk, vector_of
 from app.retrieval.sources import Allowlist
 from app.scope.validators import output_banned
@@ -141,6 +142,9 @@ def step_ingest(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         "reviews": len(week),
         "clustered": len(subst),
         "short_excluded": len(week) - len(subst),
+        # short reviews are mostly 5-star praise (87% on 12 real weeks), but a quarter of all low-rated reviews are short
+        # ("fraud", "slow"): they cannot be themed, so at least count them instead of dropping them silently
+        "short_low_rated": sum(1 for r in week if not is_substantive(str(r.text)) and r.rating is not None and r.rating <= 3),
         "low_volume": len(subst) < 20,
     }
 
@@ -180,9 +184,57 @@ def _theme_reviews(s: Session, theme_id: int, limit: int) -> list[tuple[int, str
     return [(int(i), str(t)) for i, t in s.execute(q)]
 
 
+MERGE_MAX_MEAN_RATING = 3.5  # only complaint themes merge; praise is never folded into a complaint
+NO_MERGE_CATEGORIES = {"other"}  # "other" is a catch-all, not a topic
+
+
+def merge_same_category(s: Session, ctx: Ctx, run: WeeklyRun, categories: dict[int, str]) -> int:
+    """Fold complaint themes the labeller put in the SAME category into the largest one; returns how many were folded.
+
+    Found live: k-means splits one complaint topic in two ("Brokerage and Fees" / "High Charges & Fees", "App Performance
+    Issues" / "App performance issues (2)") and two of the three top slots then say the same thing. Embedding similarity
+    cannot tell these from truly distinct pairs (customer service vs trading scored higher), the category can."""
+    themes = {t.id: t for t in s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id))}
+    mean = {
+        tid: float(s.scalar(select(func.avg(Review.rating)).join(ThemeReview, ThemeReview.review_id == Review.id).where(ThemeReview.theme_id == tid)) or 3.0)
+        for tid in themes
+    }  # fmt: skip
+    by_cat: dict[str, list[int]] = {}
+    for tid, cat in categories.items():
+        if tid in themes and cat not in NO_MERGE_CATEGORIES and mean[tid] <= MERGE_MAX_MEAN_RATING:
+            by_cat.setdefault(cat, []).append(tid)
+    folded = 0
+    stats = dict(run.stats)
+    terms = dict(stats.get("terms", {}))
+    for ids in by_cat.values():
+        if len(ids) < 2:
+            continue
+        keep = max(ids, key=lambda i: themes[i].review_count)
+        for gone in (i for i in ids if i != keep):
+            s.execute(update(ThemeReview).where(ThemeReview.theme_id == gone).values(theme_id=keep))
+            themes[keep].review_count += themes[gone].review_count
+            terms[str(keep)] = list(dict.fromkeys(terms.get(str(keep), []) + terms.pop(str(gone), [])))[:6]
+            s.flush()
+            s.delete(themes[gone])
+            folded += 1
+        members = s.execute(select(ThemeReview, Review.embedding).join(Review, Review.id == ThemeReview.review_id).where(ThemeReview.theme_id == keep)).all()
+        X = np.asarray([e for _, e in members], dtype=np.float32)
+        X /= np.linalg.norm(X, axis=1, keepdims=True) + 1e-9
+        centroid = X.mean(axis=0)
+        centroid /= np.linalg.norm(centroid) + 1e-9
+        themes[keep].centroid = centroid.tolist()
+        for (tr, _), x in zip(members, X, strict=True):
+            tr.distance = float(1 - x @ centroid)
+    if folded:
+        stats["terms"], stats["themes"] = terms, len(themes) - folded
+        run.stats = stats
+    return folded
+
+
 def step_label(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
     used: set[str] = set()
-    for n, th in enumerate(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id).order_by(Theme.rank)), 1):
+    categories: dict[int, str] = {}
+    for n, th in enumerate(list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id).order_by(Theme.rank))), 1):
         out = llm_steps.label_theme(
             run_id=ctx.run_id, theme_no=n, rows=_theme_reviews(s, th.id, LABEL_REVIEWS),
             terms=run.stats.get("terms", {}).get(str(th.id), []), session=s,
@@ -191,10 +243,12 @@ def step_label(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         while name.lower() in used:  # display names must be unique across themes
             name, k = f"{out.display_name.strip()} ({k})", k + 1
         used.add(name.lower())
+        categories[th.id] = out.label
         th.label, th.description = (
             assert_clean(name, what="theme label")[:80],
             assert_clean(out.description, what="theme description"),
         )
+    merge_same_category(s, ctx, run, categories)
 
 
 def step_rank(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
@@ -203,7 +257,7 @@ def step_rank(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         t.id: float(s.scalar(select(func.avg(Review.rating)).join(ThemeReview, ThemeReview.review_id == Review.id).where(ThemeReview.theme_id == t.id)) or 3.0)
         for t in themes
     }  # fmt: skip
-    for i, t in enumerate(sorted(themes, key=lambda t: (-t.review_count, mean[t.id])), 1):
+    for i, t in enumerate(sorted(themes, key=lambda t: -rank_score(t.review_count, mean[t.id])), 1):
         t.rank, t.is_top3 = i, i <= 3
 
 
@@ -262,9 +316,10 @@ def render_pulse(
 ) -> str:
     st = run.stats
     low = " · low review volume" if st.get("low_volume") else ""
+    short_low = f", {st['short_low_rated']} of them rated 1-3 stars" if st.get("short_low_rated") else ""
     out = [
         f"Groww Weekly Product Pulse: Week {run.iso_week}, {week_range(run.iso_year, run.iso_week)}",
-        f"Reviews analysed: {st['reviews']} ({st['short_excluded']} too short to theme) · Themes: {st.get('themes', len(top))}{low}", "", "Top themes",
+        f"Reviews analysed: {st['reviews']} ({st['short_excluded']} too short to theme{short_low}) · Themes: {st.get('themes', len(top))}{low}", "", "Top themes",
     ]  # fmt: skip
     out += [
         f"{i}. {t.label} ({t.review_count} reviews): {line}"
@@ -277,6 +332,23 @@ def render_pulse(
         ]
     out += ["", "Action ideas"] + [f"{i}. {a}" for i, a in enumerate(actions, 1)]
     return "\n".join(out)
+
+
+THEME_LINE_MARGIN = 0.03
+
+
+def misaligned_theme_lines(top: list[Theme], lines: list[str]) -> list[int]:
+    """1-based numbers of theme lines that read closer to ANOTHER top theme than to their own. Found live: the pulse
+    writer returned lines in the wrong order ("Hidden Charges: users praise the app interface"). Near-duplicate themes
+    stay within the margin, so only a clear swap is rejected."""
+    if len(top) < 2 or len(lines) != len(top):
+        return []
+    import numpy as np
+
+    vecs = np.array(embed.embed_passages([f"{t.label}. {t.description or ''}" for t in top] + list(lines)))
+    themes, texts = vecs[: len(top)], vecs[len(top) :]
+    sims = texts @ themes.T / (np.linalg.norm(texts, axis=1)[:, None] * np.linalg.norm(themes, axis=1)[None, :])
+    return [i + 1 for i in range(len(top)) if sims[i].max() - sims[i, i] > THEME_LINE_MARGIN]
 
 
 def step_pulse(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
@@ -309,6 +381,12 @@ def step_pulse(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
             continue
         if output_banned(body):
             feedback = "\n\nYour previous answer used banned advice wording. Rewrite it as plain facts."
+            continue
+        if bad := misaligned_theme_lines(top, parts.theme_lines):
+            feedback = (
+                "\n\nYour previous answer was rejected: theme_lines must be in the same order as the numbered themes and "
+                f"each line must describe ITS OWN theme. Lines {', '.join(map(str, bad))} describe a different theme."
+            )
             continue
         pulse = Pulse(
             weekly_run_id=ctx.run_id,
@@ -522,10 +600,11 @@ def run_weekly(
     factory = factory or make_session_factory()
     bind = factory.kw.get("bind")
     lock = None
+    key = WEEK_LOCK_BASE + iso_year * 100 + iso_week
     if bind is not None and bind.dialect.name == "postgresql":
         lock = bind.connect()
-        key = WEEK_LOCK_BASE + iso_year * 100 + iso_week
         if not lock.execute(sql_text("SELECT pg_try_advisory_lock(:k)"), {"k": key}).scalar():
+            lock.rollback()
             lock.close()
             log.info("weekly run %s-W%02d is already running elsewhere", iso_year, iso_week)
             return -1
@@ -533,7 +612,11 @@ def run_weekly(
         return _run_weekly(iso_year, iso_week, force=force, factory=factory, store=store, allowlist=allowlist)
     finally:
         if lock is not None:
-            lock.close()  # closing the session releases the advisory lock
+            # close() only returns the connection to the pool, where a session-level advisory lock would stay held and make
+            # every later run of this week look "already running": release it explicitly
+            lock.execute(sql_text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+            lock.commit()
+            lock.close()
 
 
 register("weekly_loop")(lambda iso_year, iso_week, force=0: run_weekly(int(iso_year), int(iso_week), force=bool(int(force))))

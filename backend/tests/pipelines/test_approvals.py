@@ -54,7 +54,7 @@ def test_approving_one_action_runs_exactly_that_one(factory, ready):
     assert executor.execute(aid, factory) == "executed"
     with factory() as s:
         calls = s.scalars(select(McpMockCall)).all()
-        assert [(c.action_id, c.server, c.tool) for c in calls] == [(aid, "google_docs", "append_text")]
+        assert [(c.action_id, c.server, c.tool) for c in calls] == [(aid, "google_docs", "google_docs_append_text")]
         assert f"ref: A-{aid}" in calls[0].args["text"]
         done = s.get(PendingAction, aid)
         assert (done.status, done.external_ref, done.approved_by) == ("executed", f"mock-{aid}", APPROVER)
@@ -91,7 +91,7 @@ def test_gmail_creates_a_draft_to_configured_recipients(factory, ready, monkeypa
     executor.execute(aid, factory)
     with factory() as s:
         c = s.scalars(select(McpMockCall)).one()
-        assert (c.server, c.tool, c.args["to"]) == ("gmail", "create_draft", "<1 recipients>")
+        assert (c.server, c.tool, c.args["to"]) == ("gmail", "gmail_create_draft", "<1 recipients>")
         assert "growth@example.com" not in str(c.args)
 
 

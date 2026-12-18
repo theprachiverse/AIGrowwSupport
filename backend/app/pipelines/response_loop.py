@@ -20,7 +20,7 @@ from app.db.base import make_session_factory
 from app.db.models import AuditLog, Claim, Draft, DraftVersion, ExplainerUsage, Question, ReviewerFlag
 from app.jobs.handlers import register
 from app.llm.client import LLMRefusal
-from app.privacy.types import assert_clean
+from app.privacy.types import PIILeakError, assert_clean
 from app.retrieval.persist import ensure_chunk, vector_of
 from app.retrieval.sources import Allowlist
 from app.scope.templates import RenderedDraft, render_answer, render_template
@@ -71,7 +71,8 @@ def routing_note(route: str, dec: RouteDecision, rag: RagResult | None, rev: rev
             best = f"{rag.best_canonical:.2f}" if rag.best_canonical is not None else "none"
             cited = rag.cited.chunk_id if rag.cited else "nothing"
             lines.append(
-                f"Retrieval: {rag.corpus_tool_calls} corpus tool calls; no canonical match (best {best} < 0.80); cited {cited}"
+                f"Retrieval: {rag.prefetched} chunks prefetched + {rag.corpus_tool_calls} corpus tool calls; "
+                f"no canonical match (best {best} < 0.80); cited {cited}"
             )
     non_info = [f for f in rev.flags if f.code not in reviewer.INFO_CODES]
     lines.append(
@@ -132,6 +133,15 @@ def run_pipeline(
         rev = reviewer.review(question_id=q.id, question_text=text, draft=draft, route=route, chunk_texts=[],
                               allowlist=allowlist, pii_redacted=q.pii_redacted, session=session)  # fmt: skip
         rev.flags.append(reviewer.Flag("model_refused", "llm", "Model declined this request"))
+    except PIILeakError:
+        # The model's own answer (or the reviewer's output) held personal-data-looking text, typically an official
+        # helpline number or a 6-digit figure the firewall cannot tell from an OTP. It must not be stored or shown:
+        # answer with the pre-approved "not covered" text and flag the draft for a human instead of failing the job.
+        refused = True  # skip the reviewer-action override below; the safe template is already chosen
+        draft, route = _safe_template("not_covered", today)
+        rev = reviewer.review(question_id=q.id, question_text=text, draft=draft, route=route, chunk_texts=[],
+                              allowlist=allowlist, pii_redacted=q.pii_redacted, session=session)  # fmt: skip
+        rev.flags.append(reviewer.Flag("pii_blocked", "privacy", "Answer withheld: it contained personal-data patterns"))
 
     if not refused and rev.action in ("refuse_advice", "not_covered", "regenerate"):
         action = "not_covered" if rev.action == "regenerate" else rev.action  # still failing after one retry

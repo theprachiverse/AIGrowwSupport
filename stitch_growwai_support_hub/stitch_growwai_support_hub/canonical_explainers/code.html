@@ -1,0 +1,538 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canonical Explainers — GrowwAI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'groww-emerald': '#00B386',
+        'groww-emerald-dark': '#00D09C',
+        'indigo-accent': '#4F46E5',
+        'indigo-accent-dark': '#818CF8',
+        'light-primary': '#00B386',
+        'light-on-primary': '#002116',
+        'light-primary-container': '#BCFFE1',
+        'light-on-primary-container': '#003828',
+        'light-secondary': '#4F46E5',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F2EFFF',
+        'light-on-secondary-container': '#1D00A5',
+        'light-surface': '#F8FAFC',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#E2E8F0',
+        'light-warning': '#F59E0B',
+        'light-on-warning': '#2A1700',
+        'light-warning-container': '#FFEEDE',
+        'light-on-warning-container': '#653E00',
+        'light-error': '#EF4444',
+        'light-on-error': '#410004',
+        'light-error-container': '#FFEDEB',
+        'light-on-error-container': '#930013',
+        'dark-primary': '#00D09C',
+        'dark-on-primary': '#002116',
+        'dark-primary-container': '#003828',
+        'dark-on-primary-container': '#BCFFE1',
+        'dark-secondary': '#818CF8',
+        'dark-on-secondary': '#0F0069',
+        'dark-secondary-container': '#1D00A5',
+        'dark-on-secondary-container': '#E2DFFF',
+        'dark-surface': '#0B1117',
+        'dark-surface-container': '#111922',
+        'dark-surface-container-low': '#16202B',
+        'dark-on-surface': '#F1F5F9',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#1E293B',
+        'dark-warning': '#F59E0B',
+        'dark-on-warning': '#2A1700',
+        'dark-warning-container': '#472A00',
+        'dark-on-warning-container': '#FFDDB8',
+        'dark-error': '#EF4444',
+        'dark-on-error': '#410004',
+        'dark-error-container': '#68000A',
+        'dark-on-error-container': '#FFDAD7',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-xs': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container dark:selection:bg-dark-primary-container selection:text-light-on-primary-container dark:selection:text-dark-on-primary-container">
+
+  <div class="min-h-[1024px] flex bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Collapsible Sidebar (240px) — Shell parity -->
+    <aside id="app-sidebar" class="w-60 shrink-0 min-h-[1024px] border-r border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex flex-col justify-between transition-colors duration-state-change ease-state-change" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <!-- Brand Header -->
+        <div class="px-4 py-5 border-b border-light-outline dark:border-dark-outline flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-light-on-primary dark:text-dark-on-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"></path>
+              </svg>
+            </div>
+            <div id="brand-text" class="flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-tight">GrowwAI</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Agentic Support &amp; Feedback</span>
+            </div>
+          </div>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Collapse sidebar" class="w-7 h-7 rounded flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change ease-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="#queue" class="flex items-center justify-between gap-2.5 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">inbox</span>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg truncate">Support Queue</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-badge inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">12</span>
+            </span>
+          </a>
+
+          <a href="#pulse" class="flex items-center justify-between gap-2.5 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">monitoring</span>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg truncate">Weekly Pulse</span>
+            </span>
+          </a>
+
+          <a href="#approvals" class="flex items-center justify-between gap-2.5 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">task_alt</span>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg truncate">Approvals</span>
+            </span>
+            <span class="sidebar-badge inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm tabular-nums">
+              <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" class="w-1.5 h-1.5 rounded-full bg-light-warning dark:bg-dark-warning" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm">4</span>
+            </span>
+          </a>
+
+          <a href="#explainers" class="flex items-center justify-between gap-2.5 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-headline-md shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">auto_stories</span>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg truncate">Canonical Explainers</span>
+            </span>
+            <span data-component-id="badge-numeric-active" data-component-type="badge" data-component-variant="numeric" class="sidebar-badge inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">3</span>
+            </span>
+          </a>
+
+          <a href="#sources" class="flex items-center justify-between gap-2.5 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">folder_check</span>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg truncate">Sources</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Bottom Section -->
+      <div class="p-3 border-t border-light-outline dark:border-dark-outline flex flex-col gap-3">
+        <!-- Light/Dark Mode Pill Switcher -->
+        <div id="theme-switcher" role="group" aria-label="Theme polarity" class="grid grid-cols-2 p-1 rounded-full border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low gap-1">
+          <button id="theme-light-btn" type="button" aria-pressed="true" class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-full bg-light-surface-container dark:bg-transparent text-light-on-surface dark:text-dark-on-surface-variant font-label text-label-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">light_mode</span>
+            <span class="sidebar-label" data-design-text-token="label-sm">Light</span>
+          </button>
+          <button id="theme-dark-btn" type="button" aria-pressed="false" class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-full bg-transparent dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface font-label text-label-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span>
+            <span class="sidebar-label" data-design-text-token="label-sm">Dark</span>
+          </button>
+        </div>
+
+        <!-- PII Firewall Indicator -->
+        <div class="flex items-center gap-2 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+          <span class="material-symbols-outlined text-title-md shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+          <span data-design-text-token="label-sm" class="sidebar-label font-label text-label-sm truncate">PII Firewall: Active</span>
+        </div>
+
+        <!-- Signed-in User -->
+        <div class="flex items-center gap-2.5 px-2 py-1.5">
+          <div class="w-8 h-8 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center font-label text-label-sm shrink-0">
+            <span data-design-text-token="label-sm">PS</span>
+          </div>
+          <div class="sidebar-label flex flex-col min-w-0">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Priya Sharma</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Approver</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Header Bar -->
+      <header class="border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container px-gutter-xl py-5">
+        <div class="max-w-6xl mx-auto flex flex-col gap-5">
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center gap-3">
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Canonical Explainers</h1>
+              <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-2 py-0.5 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline dark:border-dark-outline">/explainers</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Verified facts-only explainers generated from weekly Play Store confusions and reused directly by the Response Loop.
+            </p>
+          </div>
+
+          <!-- KPI Strip (3 cards) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface px-4 py-3 flex items-center justify-between gap-3">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Active Explainers</span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">3</span>
+              </div>
+              <span class="material-symbols-outlined text-headline-md text-light-on-primary-container dark:text-dark-on-primary-container" aria-hidden="true">auto_stories</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface px-4 py-3 flex items-center justify-between gap-3">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Reuses This Week</span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-secondary dark:text-dark-secondary tabular-nums">47</span>
+              </div>
+              <span class="material-symbols-outlined text-headline-md text-light-secondary dark:text-dark-secondary" aria-hidden="true">hub</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface px-4 py-3 flex items-center justify-between gap-3">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Corpus Calls Saved</span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums">141</span>
+              </div>
+              <span class="material-symbols-outlined text-headline-md text-light-on-primary-container dark:text-dark-on-primary-container" aria-hidden="true">bolt</span>
+            </article>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 px-gutter-xl py-6">
+        <div class="max-w-6xl mx-auto flex flex-col gap-5">
+
+          <!-- Status Tabs -->
+          <section aria-label="Explainer status tabs">
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+              <div role="tablist" aria-label="Explainer lifecycle status" class="inline-flex items-center p-1 rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low gap-1">
+                <button role="tab" data-tab-status="published" aria-selected="true" class="explainer-tab px-3 py-1.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg">Published (3)</span>
+                </button>
+                <button role="tab" data-tab-status="pending" aria-selected="false" class="explainer-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                  <span data-design-text-token="label-lg">Pending Approval (1)</span>
+                </button>
+                <button role="tab" data-tab-status="superseded" aria-selected="false" class="explainer-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                  <span data-design-text-token="label-lg">Superseded (2)</span>
+                </button>
+                <button role="tab" data-tab-status="retired" aria-selected="false" class="explainer-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg tabular-nums transition-colors duration-state-change ease-state-change hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                  <span data-design-text-token="label-lg">Retired (1)</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Stack of Explainer Cards -->
+          <section aria-label="Canonical explainers list" class="flex flex-col gap-4">
+
+            <!-- CARD 1: Published & Highlighted (CE-2026-W49-01) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-status="published" class="explainer-card rounded-md border border-light-secondary dark:border-dark-secondary bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col gap-4">
+              <!-- Top Row -->
+              <header class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-2.5 py-1 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface">CE-2026-W49-01</span>
+                  <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">
+                    <span data-design-text-token="label-sm">Published · Active in RAG</span>
+                  </span>
+                  <span data-component-id="badge-status-indigo" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-xs tabular-nums">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">hub</span>
+                    <span data-design-text-token="mono-xs">Reused 29 times · 0 corpus calls</span>
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Published 02 Dec 2026</span>
+                  <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="px-3 py-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change ease-state-change">
+                    <span data-design-text-token="label-sm">Retire</span>
+                  </button>
+                </div>
+              </header>
+
+              <!-- Title -->
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Mutual Fund Exit Load Deduction on Redemption Within 1 Year
+              </h2>
+
+              <!-- Bullets List (4 concise facts-only bullets with source tags) -->
+              <ul class="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2.5">
+                <li class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    HDFC Mid-Cap Opportunities Fund levies a 1.00% exit load if redeemed or switched out within 1 year from allotment.
+                    <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">[HDFC KIM]</span>
+                  </span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    Redemptions made after 1 year from the allotment date carry Nil (0%) exit load.
+                    <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">[HDFC KIM]</span>
+                  </span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    For SIPs, each monthly installment is evaluated independently on a First-In, First-Out (FIFO) basis.
+                    <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">[Groww Help]</span>
+                  </span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    Exit load is deducted directly from the applicable NAV at the time of unit redemption.
+                    <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">[Groww Help]</span>
+                  </span>
+                </li>
+              </ul>
+
+              <!-- Official Source Links Row -->
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="#hdfc-kim" data-design-text-token="mono-xs" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                  <span>hdfcfund.com — HDFC Mid-Cap KIM ↗</span>
+                </a>
+                <a href="#groww-help" data-design-text-token="mono-xs" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                  <span>groww.in/help — Exit Load &amp; Redemption ↗</span>
+                </a>
+              </div>
+
+              <!-- Bottom "Recently Reused By" Strip -->
+              <footer class="pt-3 border-t border-light-outline dark:border-dark-outline flex flex-col gap-2">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Recently Reused By (links to /queue)</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <a href="#queue" data-design-text-token="mono-xs" class="px-2.5 py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs hover:border-light-secondary dark:hover:border-dark-secondary tabular-nums">
+                    “HDFC midcap exit load if sold in 6 months?” · sim 0.91
+                  </a>
+                  <a href="#queue" data-design-text-token="mono-xs" class="px-2.5 py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs hover:border-light-secondary dark:hover:border-dark-secondary tabular-nums">
+                    “Exit load on SIP units redeemed after 8 months?” · sim 0.89
+                  </a>
+                  <a href="#queue" data-design-text-token="mono-xs" class="px-2.5 py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs hover:border-light-secondary dark:hover:border-dark-secondary tabular-nums">
+                    “Will 1% exit load apply on switch-out within 1 year?” · sim 0.88
+                  </a>
+                </div>
+              </footer>
+            </article>
+
+            <!-- CARD 2: Published (CE-2026-W48-02) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-status="published" class="explainer-card rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container p-5 flex flex-col gap-4">
+              <header class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-2.5 py-1 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface">CE-2026-W48-02</span>
+                  <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">
+                    <span data-design-text-token="label-sm">Published · Active in RAG</span>
+                  </span>
+                  <span data-component-id="badge-status-indigo" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-xs tabular-nums">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">hub</span>
+                    <span data-design-text-token="mono-xs">Reused 18 times · 0 corpus calls</span>
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Published 25 Nov 2026</span>
+                  <button type="button" class="px-3 py-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                    <span data-design-text-token="label-sm">Retire</span>
+                  </button>
+                </div>
+              </header>
+
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                SEBI Mutual Fund KYC Statuses: Validated vs Registered vs On-Hold
+              </h2>
+
+              <ul class="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-2">
+                <li class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    <strong>KYC Validated</strong> allows investing across any SEBI-registered mutual fund without re-verification.
+                    <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">[SEBI Circular]</span>
+                  </span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    <strong>KYC On-Hold</strong> indicates PAN-Aadhaar seeding or mobile/email validation is incomplete with the KRA.
+                    <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">[AMFI Guidelines]</span>
+                  </span>
+                </li>
+              </ul>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="#sebi" data-design-text-token="mono-xs" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                  <span>sebi.gov.in — KYC Master Circular ↗</span>
+                </a>
+                <a href="#amfi-kyc" data-design-text-token="mono-xs" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-xs hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                  <span>amfiindia.com — KRA Validation ↗</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- CARD 3: Compact Retired Example (CE-2026-W45-01) -->
+            <article data-component-id="card-retired" data-component-type="card" data-component-variant="filled" data-status="retired" class="explainer-card rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-wrap items-center justify-between gap-3 opacity-90">
+              <div class="flex flex-wrap items-center gap-3 min-w-0">
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-2.5 py-1 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">CE-2026-W45-01</span>
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Equity LTCG Tax Exemption Limit &amp; Holding Period</span>
+              </div>
+              <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm tabular-nums shrink-0">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">history</span>
+                <span data-design-text-token="label-sm">Auto-Retired: Source document hash changed on 28 Nov 2026</span>
+              </span>
+            </article>
+
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+
+      function setTheme(mode) {
+        if (mode === 'dark') {
+          root.classList.add('dark');
+          lightBtn.setAttribute('aria-pressed', 'false');
+          darkBtn.setAttribute('aria-pressed', 'true');
+        } else {
+          root.classList.remove('dark');
+          lightBtn.setAttribute('aria-pressed', 'true');
+          darkBtn.setAttribute('aria-pressed', 'false');
+        }
+        try { localStorage.setItem('growwai-theme', mode); } catch (e) {}
+      }
+
+      lightBtn.addEventListener('click', () => setTheme('light'));
+      darkBtn.addEventListener('click', () => setTheme('dark'));
+
+      // Sidebar collapse
+      const sidebar = document.getElementById('app-sidebar');
+      const collapseBtn = document.getElementById('sidebar-collapse-btn');
+      const brandText = document.getElementById('brand-text');
+      collapseBtn.addEventListener('click', () => {
+        const collapsed = sidebar.classList.toggle('w-16');
+        sidebar.classList.toggle('w-60', !collapsed);
+        brandText.classList.toggle('hidden', collapsed);
+        document.querySelectorAll('.sidebar-label, .sidebar-badge').forEach((el) => {
+          el.classList.toggle('hidden', collapsed);
+        });
+      });
+
+      // Tabs filtering
+      document.querySelectorAll('.explainer-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const status = tab.dataset.tabStatus;
+          document.querySelectorAll('.explainer-tab').forEach((t) => {
+            const selected = t === tab;
+            t.setAttribute('aria-selected', String(selected));
+            t.classList.toggle('bg-light-surface-container', selected);
+            t.classList.toggle('dark:bg-dark-surface-container', selected);
+            t.classList.toggle('text-light-on-surface', selected);
+            t.classList.toggle('dark:text-dark-on-surface', selected);
+            t.classList.toggle('text-light-on-surface-variant', !selected);
+            t.classList.toggle('dark:text-dark-on-surface-variant', !selected);
+          });
+          document.querySelectorAll('.explainer-card').forEach((card) => {
+            if (status === 'published') {
+              card.classList.toggle('hidden', card.dataset.status !== 'published' && card.dataset.status !== 'retired');
+            } else {
+              card.classList.toggle('hidden', card.dataset.status !== status);
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

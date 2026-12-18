@@ -53,6 +53,11 @@ class ExplainerDraft(StrictModel):
     bullets: list[ExplainerBullet] = Field(default_factory=list)
 
 
+class RelevanceVerdict(StrictModel):
+    directly_answers: bool
+    reason: str
+
+
 class StepFailed(Exception):
     """A generator output that failed its code-side checks after the allowed retries."""
 

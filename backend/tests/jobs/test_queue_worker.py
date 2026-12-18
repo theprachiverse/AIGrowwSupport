@@ -149,3 +149,33 @@ def test_scheduler_registers_the_four_jobs_and_sqlite_is_always_leader(factory):
     conn = acquire_leadership(engine)
     assert conn is not None
     conn.close()
+
+
+def test_worker_loop_survives_a_database_error(monkeypatch):
+    """Found in the E2E run: 'database is locked' while claiming a job killed the worker process, so nothing was drafted."""
+    import app.jobs.scheduler as scheduler_mod
+    from app import worker
+
+    calls = {"n": 0}
+
+    def flaky_run_one(_factory, _worker_id):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("database is locked")
+        worker._stop.set()  # second pass: the loop is still alive, so stop it cleanly
+        return False
+
+    monkeypatch.setattr(worker, "run_one", flaky_run_one)
+    monkeypatch.setattr(worker, "load_all", lambda: None)
+    monkeypatch.setattr(worker, "get_engine", lambda: None)
+    monkeypatch.setattr(worker, "make_session_factory", lambda _e: None)
+    monkeypatch.setattr(scheduler_mod, "start_scheduler", lambda _e: None)
+    monkeypatch.setattr(worker, "ERROR_BACKOFF_SECONDS", 0.01)
+    monkeypatch.setattr(worker, "configure_logging", lambda: None)
+    monkeypatch.setattr(worker.signal, "signal", lambda *_a: None)
+    worker._stop.clear()
+    try:
+        worker.main()
+    finally:
+        worker._stop.clear()
+    assert calls["n"] == 2

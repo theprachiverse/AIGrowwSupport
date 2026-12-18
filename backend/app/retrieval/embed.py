@@ -38,8 +38,14 @@ def embed_passages(texts: list[str], batch_size: int = 64) -> list[list[float]]:
     return [v.tolist() for v in _model().embed(texts, batch_size=batch_size)]
 
 
+@lru_cache(maxsize=512)
+def _embed_query(text: str) -> tuple[float, ...]:
+    return tuple(next(iter(_model().embed([QUERY_PREFIX + text]))).tolist())
+
+
 def embed_query(text: str) -> list[float]:
-    return next(iter(_model().embed([QUERY_PREFIX + text]))).tolist()
+    """Cached: the canonical-explainer lookup and the corpus search embed the same question."""
+    return list(_embed_query(text))
 
 
 def rerank(query: str, passages: list[str]) -> list[float]:

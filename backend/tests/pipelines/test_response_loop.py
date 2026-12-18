@@ -241,3 +241,68 @@ def test_every_route_label_set_produces_a_valid_draft(factory, store, allowlist,
             r"^(FACTUAL_LOOKUP|CANONICAL_REUSE|FALLBACK_NOT_COVERED|REFUSE_ADVICE|REFUSE_ACCOUNT|OUT_OF_DOMAIN)$",
             d.route,
         )
+
+
+# ---- PII firewall vs official text, and single-shot prefetch -------------------------------------------------------
+from datetime import date  # noqa: E402
+from types import SimpleNamespace as NS  # noqa: E402
+
+from app.llm import client as llm  # noqa: E402
+from app.retrieval.search import Hit  # noqa: E402
+from app.retrieval.sources import allowlist_from_corpus  # noqa: E402
+from tests.pipelines.conftest import LINKS  # noqa: E402
+
+HELPLINE = Hit("c3", "https://www.sebi.gov.in/exit-load-helpline", "Exit load helpline",
+               "Exit load questions: Toll-Free Investor Helpline 1800-22-7575 / 1800-266-7575 exit load exit load exit load.",
+               1, "page", "sebi", as_of=date(2026, 12, 1))  # fmt: skip
+
+
+def capture_prompts(script):
+    seen: list[str] = []
+
+    def create(**kw):
+        seen.append(str(kw["messages"]) + str(kw["system"]))
+        return script.create(**kw)
+
+    llm.set_client(NS(beta=NS(messages=NS(create=create))))
+    return seen
+
+
+def test_chunk_with_a_helpline_number_is_never_sent_to_the_model_and_does_not_crash(factory, store, script):
+    store.hits["c3"] = HELPLINE  # ranks first for "exit load"
+    allow = allowlist_from_corpus({**{h.url: h.title for h in store.hits.values()}, **LINKS}, strict=True)
+    prompts = capture_prompts(script)
+    q, d, _ = run(factory, store, allow)
+    assert q.status == "drafted" and d.route == "FACTUAL_LOOKUP" and d.citation_url == H1.url
+    assert prompts and not any("1800" in p for p in prompts)  # withheld, so the guard never has to refuse the prompt
+
+
+def test_answer_containing_a_phone_number_becomes_a_flagged_not_covered_draft(factory, store, allowlist, script):
+    script.sentences = ["Call the investor helpline on 1800 266 7575."]
+    q, d, flags = run(factory, store, allowlist)
+    assert q.status == "drafted" and d.route == "FALLBACK_NOT_COVERED" and d.status == "flagged"
+    assert "pii_blocked" in flags and "1800" not in d.body
+
+
+def test_first_prompt_already_carries_the_best_chunks(factory, store, allowlist, script):
+    prompts = capture_prompts(script)
+    _, d, _ = run(factory, store, allowlist)
+    first_rag = next(p for p in prompts if "Question:" in p and "chunk_id: c1" in p)
+    assert "Exit load is a fee charged when units are redeemed early" in first_rag
+    assert "chunks prefetched" in d.routing_note
+
+
+@pytest.mark.parametrize(
+    ("text", "depends"),
+    [
+        ("My PAN is [REDACTED_PAN], how do I complete KYC on Groww?", False),
+        ("My mobile number is [REDACTED_PHONE] and the app asks for an OTP, what is an OTP?", False),
+        ("My folio is [REDACTED_ACCOUNT], what is my balance?", True),
+        ("My PAN is [REDACTED_PAN]. What is my KYC status?", True),
+        ("[REDACTED_PAN] [REDACTED_PHONE] ok?", True),
+    ],
+)
+def test_stating_a_value_is_not_an_account_question(text: str, depends: bool) -> None:
+    from app.agents.orchestrator import question_depends_on_redacted_value
+
+    assert question_depends_on_redacted_value(text) is depends

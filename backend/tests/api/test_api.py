@@ -179,6 +179,7 @@ def test_run_list_detail_and_theme_traceability(client, weekly):
     d = client.get(f"/weekly-runs/{weekly}", headers=hdr("sup")).json()
     assert 3 <= len(d["themes"]) <= 5 and d["pulse"]["word_count"] <= 250 and len(d["pulse"]["quotes"]) == 3
     assert d["explainer"]["status"] == "pending_approval" and len(d["actions"]) == 4 and d["confusion"]["statement"]
+    assert d["repeated_questions"] == []  # the field the Pulse page reads exists even when nothing repeated
     th = client.get(f"/themes/{d['themes'][0]['id']}/reviews?limit=5", headers=hdr("sup")).json()
     assert th["total"] == d["themes"][0]["review_count"] and len(th["reviews"]) == 5 and "distance" in th["reviews"][0]
     assert client.get("/weekly-runs/9999", headers=hdr("sup")).status_code == 404

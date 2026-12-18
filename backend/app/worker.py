@@ -23,6 +23,7 @@ from app.settings import settings
 log = logging.getLogger("worker")
 _stop = threading.Event()
 IDLE_SECONDS = 1.0
+ERROR_BACKOFF_SECONDS = 5.0
 
 
 def _request_stop(_signum: int, _frame: FrameType | None) -> None:
@@ -79,7 +80,13 @@ def main() -> None:
         log.info("scheduler: %s", "leader" if scheduler else "follower")
         factory = make_session_factory(engine)
         while not _stop.is_set():
-            if not run_one(factory, worker_id):
+            try:
+                idle = not run_one(factory, worker_id)
+            except Exception as exc:  # noqa: BLE001 - the database being locked or briefly down must not kill the worker
+                log.error("worker_loop_error error_type=%s: backing off %.0fs", type(exc).__name__, ERROR_BACKOFF_SECONDS)
+                idle = False
+                _stop.wait(ERROR_BACKOFF_SECONDS)
+            if idle:
                 _stop.wait(IDLE_SECONDS)
         if scheduler:
             scheduler[0].shutdown(wait=False)

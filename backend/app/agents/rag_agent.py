@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.llm import client as llm
 from app.llm.client import StrictModel
+from app.privacy.detectors import find_pii
+from app.privacy.normalize import normalize
 from app.retrieval import embed
 from app.retrieval.canonical import CANONICAL_THRESHOLD, CanonicalHit, canonical_search
 from app.retrieval.search import Hit
@@ -27,6 +29,7 @@ from .orchestrator import Classification
 from .prompts import load
 
 MAX_TOOL_CALLS = 6
+PREFETCH_CHUNKS, PREFETCH_CHARS, EXCERPT_CHARS = 4, 900, 300
 Route = Literal["FACTUAL_LOOKUP", "CANONICAL_REUSE", "FALLBACK_NOT_COVERED"]
 
 
@@ -77,15 +80,27 @@ class RagResult:
     best_canonical: float | None = None
     repaired: bool = False
     primary_url: str | None = None  # first allowlisted document shown to the agent (link for fallback replies)
+    prefetched: int = 0  # chunks put in the first prompt (a typical question then needs ONE model call, not 3-4)
+    pii_skipped: int = 0  # chunks withheld from the model because the PII firewall would have blocked the prompt
+
+
+def _pii_free(text: str) -> bool:
+    return not find_pii(normalize(text))
 
 
 class Toolbox:
-    """Read-only tools over the corpus store. Records the documents touched and every chunk shown."""
+    """Read-only tools over the corpus store. Records the documents touched and every chunk shown.
+
+    Official pages carry helpline numbers, e-mail addresses and 6-digit figures that the PII firewall (built for user
+    input) flags; about 7% of real questions retrieve such a chunk. The LLM wrapper refuses to send flagged text, which
+    would crash the question, so a chunk is withheld here unless the exact text shown is clean.
+    """
 
     def __init__(self, store: Any, allowlist: Allowlist) -> None:
         self.store, self.allow = store, allowlist
         self.docs: set[str] = set()
         self.seen: dict[str, Hit] = {}
+        self.pii_skipped = 0
 
     def _show(self, hits: list[Hit]) -> list[Hit]:
         ok = [h for h in hits if self.allow.is_allowed(h.url)]
@@ -94,20 +109,44 @@ class Toolbox:
             self.seen[h.chunk_id] = h
         return ok
 
+    def _visible(self, hits: list[Hit], chars: int, limit: int | None = None) -> list[Hit]:
+        """Allowlisted hits whose shown text (first `chars` characters) is PII-free, registered as seen."""
+        out: list[Hit] = []
+        for h in hits:
+            if not self.allow.is_allowed(h.url):
+                continue
+            if not _pii_free(h.text[:chars]):
+                self.pii_skipped += 1
+                continue
+            out.append(h)
+            if limit is not None and len(out) == limit:
+                break
+        return self._show(out)
+
+    def prefetch(self, query: str, scheme: str | None = None) -> str:
+        """The best chunks for `query`, ready to paste into the first prompt ('' when nothing usable)."""
+        hits = self._visible(self.store.search(query, k=8, scheme=scheme), PREFETCH_CHARS, PREFETCH_CHUNKS)
+        return "\n\n".join(f"[chunk_id: {h.chunk_id}] {h.title}\n{h.text[:PREFETCH_CHARS]}" for h in hits)
+
     def run(self, name: str, args: dict[str, Any]) -> str:
         if name == "search_corpus":
-            hits = self._show(self.store.search(str(args["query"]), k=8, scheme=args.get("scheme")))[:5]
-            return json.dumps([{"chunk_id": h.chunk_id, "title": h.title, "excerpt": h.text[:300]} for h in hits])
+            hits = self._visible(self.store.search(str(args["query"]), k=8, scheme=args.get("scheme")), EXCERPT_CHARS, 5)
+            return json.dumps([{"chunk_id": h.chunk_id, "title": h.title, "excerpt": h.text[:EXCERPT_CHARS]} for h in hits])
         if name == "list_corpus_documents":
-            hits = self._show(self.store.search(str(args.get("topic") or "overview"), k=12))
+            hits = self._visible(self.store.search(str(args.get("topic") or "overview"), k=12), EXCERPT_CHARS)
             return json.dumps(sorted({h.title for h in hits})[:10])
         if name == "read_chunk":
             h = self.store.get(str(args["chunk_id"]))
             if h is None or not self.allow.is_allowed(h.url):
                 return "chunk not found"
-            self._show([h, *self.store.neighbours(h.chunk_id)])
+            neighbours = self.store.neighbours(h.chunk_id)
+            shown = [n for n in neighbours if _pii_free(n.text[:600])]
+            if not _pii_free(h.text):
+                self.pii_skipped += 1
+                return "chunk not available"
+            self._show([h, *shown])
             return json.dumps({"chunk_id": h.chunk_id, "title": h.title, "text": h.text,
-                               "neighbours": [n.text[:600] for n in self.store.neighbours(h.chunk_id)]})  # fmt: skip
+                               "neighbours": [n.text[:600] for n in shown]})  # fmt: skip
         if name == "report_insufficient":
             self.docs.update(str(d) for d in args.get("docs_searched", []))
             return "recorded"
@@ -181,6 +220,16 @@ def answer(
         handlers = {t["name"]: corpus_handler(t["name"]) for t in CORPUS_TOOLS}
 
     user = f"Question: {question}\nTopic: {cls.topic}\nContext: {context}"
+    prefetched = 0
+    if route == "FACTUAL_LOOKUP":
+        found = tb.prefetch(qtext, cls.scheme)
+        if found:
+            prefetched = found.count("[chunk_id: ")
+            user += (
+                "\n\nSearch results already retrieved for this question (you may cite these chunk ids). If one chunk "
+                "states the fact directly, answer now without any tool call; otherwise search again with a better "
+                f"query.\n\n{found}"
+            )
     if feedback:
         user += f"\n\nA previous draft was rejected by the reviewer: {feedback}. Answer again, fixing that."
     res = llm.agent_turn(
@@ -212,6 +261,6 @@ def answer(
     return RagResult(
         route=final_route, answer=ans, canonical=hits[0] if route == "CANONICAL_REUSE" else None,
         corpus_tool_calls=len(res.tool_calls) if route == "FACTUAL_LOOKUP" else 0, chunk_texts=texts, cited=cited,
-        best_canonical=best, repaired=repaired,
+        best_canonical=best, repaired=repaired, prefetched=prefetched, pii_skipped=tb.pii_skipped,
         primary_url=next(iter(tb.seen.values())).url if tb.seen else None,
     )  # fmt: skip

@@ -38,3 +38,10 @@ eval_artifacts/
 Thumbs.db
 .idea/
 .vscode/
+
+# --- Deployment build outputs and the compact retrieval bundle (rebuilt with app.scripts.build_prod_index) ---
+dist/
+data/prod_index/
+
+# --- Build artefacts ---
+*.tsbuildinfo

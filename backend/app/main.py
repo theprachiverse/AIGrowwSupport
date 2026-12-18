@@ -12,9 +12,11 @@ from app.privacy.errors import install_error_handlers
 from app.privacy.logging import configure_logging
 from app.settings import settings
 
-# Credential isolation (impl 11): only the worker may hold Google / MCP credentials. The API only records decisions.
+# Credential isolation (impl 11): only the worker may hold Google / MCP credentials and LLM keys. The API only records
+# decisions. (ANTHROPIC_API_KEY is not listed: the SDK also reads it from developer shells.)
 WORKER_ONLY_ENV = (
     "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN", "MCP_GDOCS_COMMAND", "MCP_GDOCS_ARGS", "MCP_GMAIL_COMMAND", "MCP_GMAIL_ARGS",
+    "GEMINI_API_KEY", "GROQ_API_KEY",
 )  # fmt: skip
 
 

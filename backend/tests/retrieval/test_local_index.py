@@ -1,6 +1,7 @@
 """Phase 3: LocalIndex mechanics on a tiny synthetic index (no model download; embeddings are faked)."""
 
 import json
+from datetime import date
 
 import numpy as np
 import pytest
@@ -69,3 +70,63 @@ def test_hit_chunk_ids_are_deterministic(index):
     b = LocalIndex(index_dir=index).search("exit load", k=1, do_rerank=False)[0].chunk_id
     assert a == b and a.count(":") >= 3
     assert search.PDF_PENALTY > 0
+
+
+# ---- sparse BM25, query cache, production bundle -------------------------------------------------------------------
+def test_sparse_bm25_matches_a_reference_okapi_implementation():
+    import math
+
+    from app.retrieval.bm25 import SparseBM25
+
+    docs = [d.split() for d in ["exit load fee", "nav of the scheme", "exit load exit load details", "the the the", "kyc rules"]]
+    k1, b, eps = 1.5, 0.75, 0.25
+    n, avgdl = len(docs), sum(map(len, docs)) / len(docs)
+    df: dict[str, int] = {}
+    for d in docs:
+        for w in set(d):
+            df[w] = df.get(w, 0) + 1
+    idf = {w: math.log((n - f + 0.5) / (f + 0.5)) for w, f in df.items()}
+    floor = eps * (sum(idf.values()) / len(idf))
+    idf = {w: (v if v >= 0 else floor) for w, v in idf.items()}
+
+    def ref(q: list[str]) -> list[float]:
+        return [
+            sum(idf[w] * d.count(w) * (k1 + 1) / (d.count(w) + k1 * (1 - b + b * len(d) / avgdl)) for w in q if w in idf)
+            for d in docs
+        ]
+
+    bm = SparseBM25(iter(docs))  # a generator works too
+    for q in (["exit", "load"], ["the"], ["exit", "exit"], ["unknownterm"], []):
+        assert bm.get_scores(q) == pytest.approx(ref(q), abs=1e-5)
+
+
+def test_repeated_searches_are_served_from_cache(index, monkeypatch):
+    calls = []
+    monkeypatch.setattr(embed, "embed_query", lambda q: calls.append(q) or _vec(0).tolist())
+    idx = LocalIndex(index_dir=index)
+    a = idx.search("exit load", k=2, do_rerank=False)
+    b = idx.search("exit load", k=2, do_rerank=False)
+    assert calls == ["exit load"] and [h.chunk_id for h in a] == [h.chunk_id for h in b]
+    b.clear()  # callers may mutate their copy without poisoning the cache
+    assert len(idx.search("exit load", k=2, do_rerank=False)) == 2
+
+
+def test_production_bundle_is_smaller_keeps_ranking_and_carries_as_of(index, tmp_path, monkeypatch):
+    import gzip
+    import os
+
+    from app.scripts.build_prod_index import build
+
+    os.utime(index / "s.npy", (1_000_000_000, 1_000_000_000))  # the day the source was indexed: 2001-09-09
+    out = tmp_path / "bundle"
+    stats = build(index, out, max_tier=1)
+    assert stats["chunks"] == 2  # tier-1 only, off-topic SEBI title dropped
+    assert (out / "index.npy").exists() and (out / "index.meta.jsonl.gz").exists()
+    with gzip.open(out / "index.meta.jsonl.gz", "rt", encoding="utf-8") as f:
+        assert all("as_of" in json.loads(line) for line in f)
+    for f in out.iterdir():  # a copy / git checkout / docker COPY resets mtimes: the footer date must survive it
+        os.utime(f, None)
+    full = LocalIndex(max_tier=1, index_dir=index).search("what is nav", k=2, do_rerank=False)
+    bundle = LocalIndex(max_tier=1, index_dir=out).search("what is nav", k=2, do_rerank=False)
+    assert [h.url for h in bundle] == [h.url for h in full]
+    assert bundle[0].as_of == date(2001, 9, 9)

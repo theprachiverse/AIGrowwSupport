@@ -247,3 +247,81 @@ def test_four_repeats_do_not_surface(factory):
     with factory() as s:
         assert [r.n for r in connect.repeated_questions(s, 2026, 49)] == [5]
         assert connect.repeated_questions(s, 2026, 50) == []
+
+
+# ---- quality fixes found in the first live weekly runs ----
+def test_complaint_themes_in_the_same_category_are_merged(factory, store, allowlist, script, csv_path):
+    script.category_for = {"kyc": "fees_charges", "payment": "fees_charges"}  # two clusters, one topic
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "awaiting_approval"
+        themes = s.scalars(select(Theme).where(Theme.weekly_run_id == rid)).all()
+        assert len(themes) == 3 and run.stats["themes"] == 3
+        merged = max(themes, key=lambda t: t.review_count)
+        assert merged.review_count == 60
+        n = s.scalar(select(func.count()).select_from(ThemeReview).where(ThemeReview.theme_id == merged.id))
+        assert n == 60
+        # every review still belongs to exactly one live theme
+        assert s.scalar(select(func.count()).select_from(ThemeReview)) == 120
+        assert sum(t.review_count for t in themes) == 120
+        assert validate_run(s, Ctx(factory, store, allowlist, rid, 2026, 49)) == []
+
+
+def test_praise_is_never_merged_into_a_complaint_theme(factory, store, allowlist, script, csv_path):
+    script.category_for = {"kyc": "app_performance", "crash": "app_performance"}
+    rows = reviews(30)
+    for r in rows:
+        if "crash" in r[4]:
+            r[3] = 5  # the crash-worded cluster is happy here, so it must stay apart
+    write_csv(csv_path, rows)
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        assert len(s.scalars(select(Theme).where(Theme.weekly_run_id == rid)).all()) == 4
+
+
+def test_explainer_that_does_not_answer_the_confusion_needs_attention(factory, store, allowlist, script, csv_path):
+    script.explainer_relevant = False
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention"
+        assert "do not answer this confusion" in run.attention_reason
+        assert s.scalar(select(func.count()).select_from(Explainer)) == 0
+        assert s.scalar(select(func.count()).select_from(PendingAction)) == 0
+
+
+def test_short_low_rated_reviews_are_counted_in_the_pulse_header(factory, store, allowlist, script, csv_path):
+    extra = [[f"s{i}", DAYS[i % 7], "2026-W49", 1, "fraud app", "1.0"] for i in range(7)]
+    extra += [[f"p{i}", DAYS[i % 7], "2026-W49", 5, "nice app", "1.0"] for i in range(5)]
+    write_csv(csv_path, reviews(30, extra=extra))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.stats["short_excluded"] == 12 and run.stats["short_low_rated"] == 7
+        assert "12 too short to theme, 7 of them rated 1-3 stars" in s.scalars(select(Pulse)).one().body
+
+
+def test_run_detail_exposes_repeated_questions_for_the_frontend(factory, store, allowlist, script, csv_path):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from app.api.weekly import run_detail
+
+    _ask_factual(factory, 5, week_now=datetime(2026, 12, 3, 12, tzinfo=ZoneInfo("Asia/Kolkata")))  # inside 2026-W49
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        d = run_detail(rid, s, None)
+    assert d["repeated_questions"] and d["repeated_questions"][0]["count"] == 5
+    assert set(d["repeated_questions"][0]) == {"cluster_id", "canonical_text", "count"}
+
+
+def test_week_lock_is_released_after_a_run(factory, store, allowlist, script, csv_path):
+    """Postgres only: close() returns a connection to the pool, so the advisory lock must be released explicitly, else every
+    later run of the same week reads as 'already running' (-1). On SQLite there is no lock, so this passes trivially."""
+    write_csv(csv_path, reviews(30))
+    runs = [go(factory, store, allowlist, force=bool(i)) for i in range(4)]  # more runs than pooled connections
+    assert -1 not in runs

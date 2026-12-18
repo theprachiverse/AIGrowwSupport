@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from .detectors import find_pii
-from .normalize import normalize, normalize_with_map
+from .normalize import mask_chunk_ids, normalize, normalize_with_map
 
 
 class PIILeakError(ValueError):
@@ -76,9 +76,10 @@ def contains_pii(text: str) -> bool:
     return bool(find_pii(normalize(text)))
 
 
-def assert_clean(text: str, *, what: str = "text") -> RedactedText:
-    """For model outputs and human edits: verify, never rewrite."""
-    found = find_pii(normalize(text))
+def assert_clean(text: str, *, what: str = "text", allow_chunk_ids: bool = False) -> RedactedText:
+    """For model outputs and human edits: verify, never rewrite. `allow_chunk_ids` is for our own agent output, which
+    carries internal chunk ids (see normalize.mask_chunk_ids); human-written text never gets it."""
+    found = find_pii(normalize(mask_chunk_ids(text) if allow_chunk_ids else text))
     if found:
         kinds = sorted({s.kind for s in found})
         raise PIILeakError(f"{what} contains PII of types {kinds}")

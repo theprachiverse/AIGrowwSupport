@@ -1,11 +1,11 @@
-"""Google Docs append via the M2 MCP server. Tool and argument names are UNVERIFIED until the owner supplies M2's schema."""
+"""Google Docs append via the M2 MCP server. Tool name verified against theprachiverse/mcp_server (list_tools, 2026-12-18)."""
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.mcp_clients.base import ServerCfg, call_tool
 from app.settings import settings
 
-TOOL = "append_text"
+TOOL = "google_docs_append_text"
 
 
 def append_text(doc_id: str, text: str, *, action_id: int, factory: sessionmaker[Session] | None = None) -> str:

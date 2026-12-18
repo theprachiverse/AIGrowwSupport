@@ -21,6 +21,9 @@ services:
     environment:
       # Inside the compose network the database host is `db`, not localhost.
       DATABASE_URL: postgresql+psycopg://groww:groww@db:5432/groww
+      # The API never holds LLM keys (worker only); blank them even when .env carries them for the worker.
+      GEMINI_API_KEY: ""
+      GROQ_API_KEY: ""
     depends_on:
       db: { condition: service_healthy }
     ports: ["8000:8000"]

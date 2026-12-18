@@ -9,17 +9,22 @@ Only chunks with tier <= max_tier are searchable; tier 3 and synthetic text are 
 """
 
 import glob
+import gzip
 import json
 import re
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from rank_bm25 import BM25Okapi
+
+from app.privacy.detectors import find_pii
+from app.privacy.normalize import normalize
 
 from . import embed
+from .bm25 import SparseBM25
 from .chunk import chunk_id
 
 INDEX_DIR = Path(__file__).resolve().parents[3] / "data" / "index"
@@ -43,6 +48,22 @@ DOC_INTENT = re.compile(
     re.I,
 )
 PDF_PENALTY = 2.5
+# Cross-encoder budget, the dominant query cost on CPU. Swept on the 48-question tier-1 eval: 20 x 600 keeps MRR (0.825 vs
+# 0.826 at 40 x 1200) and recall, at ~2.4x lower latency. Without the cross-encoder MRR is 0.78 (still 48/48 lenient recall).
+RERANK_CANDIDATES, RERANK_CHARS = 20, 600
+QUERY_CACHE_SIZE = 256
+
+
+def safe_title(title: str) -> str:
+    """Corpus titles are sometimes raw file names ("factsheetmay2220220531 070541", a 32-hex id): long digit runs the PII
+    firewall would flag in every prompt and database column that carries the title. Public identifiers, not personal
+    data, so drop the digit runs instead of withholding the document."""
+    if not find_pii(normalize(title)):
+        return title
+    cleaned = re.sub(r"\s+", " ", re.sub(r"\d{4,}", "", title)).strip()
+    if find_pii(normalize(cleaned)):
+        cleaned = re.sub(r"\s+", " ", re.sub(r"\d+", "", cleaned)).strip()
+    return cleaned or "Untitled document"
 
 
 @dataclass
@@ -64,33 +85,42 @@ class Hit:
         return self.tier <= 2  # whether the URL may be cited still needs Allowlist.is_allowed()
 
 
+def _read_meta(npy: str) -> list[dict[str, Any]]:
+    """`<name>.meta.jsonl`, or the gzipped form the production bundle uses."""
+    base = npy[:-4] + ".meta.jsonl"
+    opener, path = (gzip.open, base + ".gz") if Path(base + ".gz").exists() else (open, base)
+    with opener(path, "rt", encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
 class LocalIndex:
     def __init__(self, max_tier: int = 2, index_dir: Path | str | None = None) -> None:
         d = Path(index_dir or INDEX_DIR)
         vecs, self.meta = [], []
-        self.source_dates: dict[str, date] = {}
+        self.source_dates: dict[str, date] = {}  # fallback only: rows of a production bundle carry their own `as_of`
         for npy in sorted(glob.glob(str(d / "*.npy"))):
             self.source_dates[Path(npy).stem] = datetime.fromtimestamp(Path(npy).stat().st_mtime).date()
-            rows = [json.loads(line) for line in open(npy[:-4] + ".meta.jsonl", encoding="utf-8")]
+            rows = _read_meta(npy)
             v = np.load(npy)
             keep = [
                 i
                 for i, m in enumerate(rows)
                 if m["tier"] <= max_tier and not (m["source"] in ("sebi", "amfi") and OFFTOPIC.search(m["title"]))
             ]
-            vecs.append(v[keep])
+            vecs.append(v[keep].astype(np.float32, copy=False))  # bundles store float16 to halve the download
             self.meta += [rows[i] for i in keep]
+            del rows, v
         if not self.meta:
             raise FileNotFoundError(f"no index found in {d}; build it with scripts/ml/build_index.py")
         self.vecs = np.vstack(vecs)
-        self.bm25 = BM25Okapi([_tok(m["title"] + " " + m["text"]) for m in self.meta])
+        self.bm25 = SparseBM25(_tok(m["title"] + " " + m["text"]) for m in self.meta)
 
     def _hit(self, i: int, **scores: float) -> Hit:
         m = self.meta[i]
         return Hit(
-            as_of=self.source_dates.get(m["source"]),
+            as_of=date.fromisoformat(m["as_of"]) if m.get("as_of") else self.source_dates.get(m["source"]),
             chunk_id=chunk_id(m["source"], m["url"].rsplit("/", 1)[-1] or m["title"], m["chunk"], m["text"]),
-            url=m["url"], title=m["title"], text=m["text"], tier=m["tier"], kind=m["kind"], source=m["source"],
+            url=m["url"], title=safe_title(m["title"]), text=m["text"], tier=m["tier"], kind=m["kind"], source=m["source"],
             scores=scores,
         )  # fmt: skip
 
@@ -123,8 +153,24 @@ class LocalIndex:
         scheme: str | None = None,
         pool: int = 50,
         rrf_k: int = 60,
-        cand: int = 40,
+        cand: int = RERANK_CANDIDATES,
+        rerank_chars: int = RERANK_CHARS,
         do_rerank: bool = True,
+    ) -> list[Hit]:
+        """Hybrid search. Results are cached per query (the agent repeats searches during repair turns)."""
+        key = (q, k, scheme, pool, rrf_k, cand, rerank_chars, do_rerank)
+        cache = self.__dict__.setdefault("_cache", OrderedDict())
+        if key in cache:
+            cache.move_to_end(key)
+            return list(cache[key])
+        out = self._search(q, k, pool=pool, rrf_k=rrf_k, cand=cand, rerank_chars=rerank_chars, do_rerank=do_rerank)
+        cache[key] = out
+        if len(cache) > QUERY_CACHE_SIZE:
+            cache.popitem(last=False)
+        return list(out)
+
+    def _search(
+        self, q: str, k: int, *, pool: int, rrf_k: int, cand: int, rerank_chars: int, do_rerank: bool
     ) -> list[Hit]:
         qv = np.asarray(embed.embed_query(q), dtype=np.float32)
         dense = self.vecs @ qv  # both L2-normalised -> cosine

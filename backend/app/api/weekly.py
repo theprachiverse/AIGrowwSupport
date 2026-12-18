@@ -131,6 +131,9 @@ def run_detail(run_id: int, s: DB, _u: User = Depends(require("support"))) -> di
         "pulse": {"id": pulse.id, "body": pulse.body, "word_count": pulse.word_count, "actions": pulse.actions, "status": pulse.status, "quotes": quotes} if pulse else None,
         "explainer": {"id": ex.id, "code": ex.code, "title": ex.title, "bullets": ex.bullets, "links": ex.links, "status": ex.status} if ex else None,
         "actions": [{"id": a.id, "type": a.type, "status": a.status} for a in acts],
+        "repeated_questions": [
+            {"cluster_id": r["cluster_id"], "canonical_text": r["text"], "count": r["n"]} for r in (run.stats or {}).get("repeated", [])
+        ],
     }  # fmt: skip
 
 

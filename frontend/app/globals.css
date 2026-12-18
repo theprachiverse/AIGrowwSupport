@@ -1,0 +1,167 @@
+/* Self-hosted fonts: no build-time dependency on Google Fonts. Fraunces carries the editorial voice. */
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/fraunces/opsz-italic.css";
+@import "@fontsource-variable/instrument-sans/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --rule: #1d2620;
+  --card-shadow: 3px 3px 0 0 rgb(29 38 32 / 0.13);
+  --grain-opacity: 0.5;
+}
+.dark {
+  --rule: #eae4d3;
+  --card-shadow: 3px 3px 0 0 rgb(0 0 0 / 0.5);
+  --grain-opacity: 0.22;
+}
+
+@layer base {
+  html {
+    font-feature-settings: "ss01", "cv11";
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased;
+    /* paper grain: an SVG noise tile, so the page does not read as flat UI */
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.17  0 0 0 0 0.1  0 0 0 0.07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-attachment: fixed;
+  }
+
+  /* headings breathe like set type: optical size follows the font size, wonk off for a calmer face */
+  h1, h2, h3, .font-display, .font-headline, .font-title {
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 40, "WONK" 0;
+    text-wrap: balance;
+  }
+  h1 { font-variation-settings: "SOFT" 60, "WONK" 1; }
+
+  ::selection {
+    background: rgb(184 69 42 / 0.22);
+  }
+
+  :focus-visible {
+    outline: 2px solid #b8452a;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  .dark :focus-visible { outline-color: #f0906f; }
+
+  /* tabular figures wherever numbers are compared */
+  .tabular-nums, .font-mono { font-variant-numeric: tabular-nums; }
+}
+
+/* ---- the ledger look, applied to the existing markup without touching behaviour ---- */
+
+/* cards: a printed offset shadow instead of a soft SaaS blur */
+[class~="rounded-md"][class~="border"][class~="bg-light-surface-container"] {
+  box-shadow: var(--card-shadow);
+}
+
+/* chips and badges become small label stamps instead of pills (avatars and dots carry no horizontal padding) */
+[class~="rounded-full"][class*="px-"] {
+  border-radius: 3px;
+}
+
+/* page headers end in a double rule, like a ledger page */
+header[class~="border-b"] {
+  border-bottom: 4px double color-mix(in srgb, var(--rule) 55%, transparent);
+  background-color: transparent;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(1.25) rotate(-6deg); }
+  60% { opacity: 1; transform: scale(0.96) rotate(-2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+
+/* gentle load-in: page blocks rise one after another */
+main > div > * {
+  animation: fade-up 420ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+main > div > *:nth-child(2) { animation-delay: 60ms; }
+main > div > *:nth-child(3) { animation-delay: 120ms; }
+main > div > *:nth-child(4) { animation-delay: 180ms; }
+main > div > *:nth-child(n + 5) { animation-delay: 240ms; }
+
+/* buttons press down into the page */
+button:not(:disabled):active,
+a[class*="bg-light-primary"]:active {
+  transform: translateY(1px);
+}
+
+/* hand-set emphasis: a slightly uneven marker underline used for key words */
+.marker {
+  background-image: linear-gradient(transparent 62%, rgb(184 69 42 / 0.28) 62%, rgb(184 69 42 / 0.28) 92%, transparent 92%);
+  background-repeat: no-repeat;
+  padding: 0 0.15em;
+  margin: 0 -0.15em;
+  border-radius: 2px 6px 3px 5px / 5px 3px 6px 2px;
+}
+
+/* a rubber stamp: used for the firewall status and the demo flag */
+.stamp {
+  display: inline-block;
+  transform: rotate(-2deg);
+  animation: stamp-in 360ms cubic-bezier(0.2, 0, 0, 1) both;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-family: var(--font-mono, "JetBrains Mono Variable", monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.92;
+  mix-blend-mode: multiply;
+}
+.dark .stamp { mix-blend-mode: normal; }
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: "FILL" 0, "wght" 350, "GRAD" 0, "opsz" 24;
+}
+
+.material-symbols-filled {
+  font-variation-settings: "FILL" 1, "wght" 350, "GRAD" 0, "opsz" 24;
+}
+
+/* Smooth drawer animation */
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+/* thin, warm scrollbars */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rule) 35%, transparent) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

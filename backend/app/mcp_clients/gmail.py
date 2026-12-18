@@ -1,11 +1,11 @@
-"""Gmail DRAFT creation (never send) via the M2 MCP server. Tool and argument names are UNVERIFIED until M2's schema is supplied."""
+"""Gmail DRAFT creation (never send) via the M2 MCP server. Tool name verified against theprachiverse/mcp_server (list_tools, 2026-12-18)."""
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.mcp_clients.base import ServerCfg, call_tool
 from app.settings import settings
 
-TOOL = "create_draft"
+TOOL = "gmail_create_draft"  # theprachiverse/mcp_server; its separate gmail_send_email tool is never called here
 
 
 def create_draft(

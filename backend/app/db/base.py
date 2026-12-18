@@ -13,13 +13,13 @@ from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import BigInteger, Engine, Integer, Text, create_engine
+from sqlalchemy import BigInteger, Engine, Integer, Text, create_engine, event
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import JSON, TypeDecorator
 
 from app.privacy.detectors import find_pii
-from app.privacy.normalize import normalize
+from app.privacy.normalize import mask_chunk_ids, normalize
 from app.privacy.types import PIILeakError, RedactedText, _trust
 from app.settings import settings
 
@@ -62,7 +62,7 @@ class CleanJSONType(TypeDecorator[Any]):
         return dialect.type_descriptor(JSONB() if dialect.name == "postgresql" else JSON())
 
     def process_bind_param(self, value: Any, dialect: Any) -> Any:
-        if value is not None and find_pii(normalize(json.dumps(value, ensure_ascii=False))):
+        if value is not None and find_pii(normalize(mask_chunk_ids(json.dumps(value, ensure_ascii=False)))):
             raise PIILeakError("PII detected in JSON at storage boundary")
         return value
 
@@ -98,7 +98,22 @@ def bigint_array() -> Any:
 
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
-    return create_engine(settings.database_url, echo=False, hide_parameters=True, pool_pre_ping=True)
+    kwargs: dict[str, Any] = {"echo": False, "hide_parameters": True, "pool_pre_ping": True}
+    if settings.database_url.startswith("postgresql"):
+        # Free-tier Postgres (Neon, Supabase) sleeps when idle, caps connections, and drops idle ones: wake-up can take
+        # several seconds, so wait for it, but never hang for minutes when the database is simply down.
+        kwargs |= {"connect_args": {"connect_timeout": 15}, "pool_size": 4, "max_overflow": 3, "pool_recycle": 240}
+    elif settings.database_url.startswith("sqlite") and ":memory:" not in settings.database_url:
+        # API and worker share the file: wait for the other writer instead of failing after the default 5 s
+        kwargs["connect_args"] = {"timeout": 30}
+    engine = create_engine(settings.database_url, **kwargs)
+    if "connect_args" in kwargs and settings.database_url.startswith("sqlite"):
+
+        @event.listens_for(engine, "connect")
+        def _wal(dbapi_conn: Any, _rec: Any) -> None:
+            dbapi_conn.execute("PRAGMA journal_mode=WAL")
+
+    return engine
 
 
 def make_session_factory(engine: Engine | None = None) -> sessionmaker[Session]:
