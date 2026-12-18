@@ -83,7 +83,9 @@ def main() -> None:
             try:
                 idle = not run_one(factory, worker_id)
             except Exception as exc:  # noqa: BLE001 - the database being locked or briefly down must not kill the worker
-                log.error("worker_loop_error error_type=%s: backing off %.0fs", type(exc).__name__, ERROR_BACKOFF_SECONDS)
+                log.error(
+                    "worker_loop_error error_type=%s: backing off %.0fs", type(exc).__name__, ERROR_BACKOFF_SECONDS
+                )
                 idle = False
                 _stop.wait(ERROR_BACKOFF_SECONDS)
             if idle:

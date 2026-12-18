@@ -44,11 +44,22 @@ def test_pulse_theme_lines_in_the_wrong_order_are_detected() -> None:
     from app.pipelines.weekly_loop import misaligned_theme_lines
 
     top = [
-        N(label="High Fees & Charges", description="Users report excessive brokerage fees, hidden costs and fee structures."),
+        N(
+            label="High Fees & Charges",
+            description="Users report excessive brokerage fees, hidden costs and fee structures.",
+        ),
         N(label="Hidden Charges", description="Users report hidden fees and excessive charges when using the app."),
         N(label="User Friendly App", description="Users praise the app as easy, simple and intuitive for investing."),
     ]
-    swapped = ["Users report high brokerage fees.", "Users praise the app interface as easy and intuitive.", "Users report hidden fees and deductions."]
-    ordered = ["Users report high brokerage fees.", "Users report unexpected hidden charges.", "Users find the app easy and simple to use."]
+    swapped = [
+        "Users report high brokerage fees.",
+        "Users praise the app interface as easy and intuitive.",
+        "Users report hidden fees and deductions.",
+    ]
+    ordered = [
+        "Users report high brokerage fees.",
+        "Users report unexpected hidden charges.",
+        "Users find the app easy and simple to use.",
+    ]
     assert misaligned_theme_lines(top, swapped)
     assert misaligned_theme_lines(top, ordered) == []

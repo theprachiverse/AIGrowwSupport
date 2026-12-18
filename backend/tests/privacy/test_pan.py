@@ -4,26 +4,24 @@ from .util import FAKE_PAN, counts, out
 
 
 def test_plain_pan_and_surrounding_text_is_untouched():
-    assert out(f"My PAN is {FAKE_PAN}, what is the exit load?") == (
-        "My PAN is [REDACTED_PAN], what is the exit load?"
-    )
+    assert out(f"My PAN is {FAKE_PAN}, what is the exit load?") == ("My PAN is [REDACTED_PAN], what is the exit load?")
     assert counts(f"PAN {FAKE_PAN}") == {"PAN": 1}
 
 
 @pytest.mark.parametrize(
     "form",
     [
-        "abcde1234f",                       # lower case
-        "ABCDE 1234 F",                     # spaced
-        "A-B-C-D-E-1-2-3-4-F",              # dashed every char
-        "ABCDE - 1234 - F",                 # space, dash, space
-        "ABCDE_1234_F",                     # underscores
-        "ABCDE/1234/F",                     # slashes
-        "ABCDE  1234  F",                   # double spaces
+        "abcde1234f",  # lower case
+        "ABCDE 1234 F",  # spaced
+        "A-B-C-D-E-1-2-3-4-F",  # dashed every char
+        "ABCDE - 1234 - F",  # space, dash, space
+        "ABCDE_1234_F",  # underscores
+        "ABCDE/1234/F",  # slashes
+        "ABCDE  1234  F",  # double spaces
         "\uff21\uff22\uff23\uff24\uff25\uff11\uff12\uff13\uff14\uff26",  # full-width
-        "ABC\u200bDE1234F",                 # zero-width space inside
-        "\u0410BCD\u04151234F",             # Cyrillic А and Е standing in for A and E
-        "\u0391BCDE1234F",                  # Greek capital alpha
+        "ABC\u200bDE1234F",  # zero-width space inside
+        "\u0410BCD\u04151234F",  # Cyrillic А and Е standing in for A and E
+        "\u0391BCDE1234F",  # Greek capital alpha
     ],
 )
 def test_pan_forms_are_redacted(form):

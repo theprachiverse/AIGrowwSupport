@@ -77,7 +77,9 @@ class Script:
         self.duplicate_labels = False
         self.pulse_words = 0
         self.explainer_single_source = False
-        self.category_for: dict[str, str] = {}  # topic word -> category the labeller returns (to force same-category themes)
+        self.category_for: dict[
+            str, str
+        ] = {}  # topic word -> category the labeller returns (to force same-category themes)
         self.explainer_relevant = True  # the independent relevance judge's verdict
 
     def _rag(self, kw: dict[str, Any]) -> Any:

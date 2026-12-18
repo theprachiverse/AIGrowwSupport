@@ -130,8 +130,12 @@ class Toolbox:
 
     def run(self, name: str, args: dict[str, Any]) -> str:
         if name == "search_corpus":
-            hits = self._visible(self.store.search(str(args["query"]), k=8, scheme=args.get("scheme")), EXCERPT_CHARS, 5)
-            return json.dumps([{"chunk_id": h.chunk_id, "title": h.title, "excerpt": h.text[:EXCERPT_CHARS]} for h in hits])
+            hits = self._visible(
+                self.store.search(str(args["query"]), k=8, scheme=args.get("scheme")), EXCERPT_CHARS, 5
+            )
+            return json.dumps(
+                [{"chunk_id": h.chunk_id, "title": h.title, "excerpt": h.text[:EXCERPT_CHARS]} for h in hits]
+            )
         if name == "list_corpus_documents":
             hits = self._visible(self.store.search(str(args.get("topic") or "overview"), k=12), EXCERPT_CHARS)
             return json.dumps(sorted({h.title for h in hits})[:10])

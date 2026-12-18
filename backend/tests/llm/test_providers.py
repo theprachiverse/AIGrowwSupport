@@ -174,7 +174,10 @@ def test_response_format_is_degraded_when_a_model_rejects_it():
     bad = httpx.Response(400, json={"error": {"message": "response_format json_schema is not supported", "code": "x"}})
     net = serve(bad, chat('{"intent":"factual","topic":"nav"}'))
     assert call().intent == "factual"
-    assert net.body(0)["response_format"]["type"] == "json_schema" and net.body(1)["response_format"]["type"] == "json_object"
+    assert (
+        net.body(0)["response_format"]["type"] == "json_schema"
+        and net.body(1)["response_format"]["type"] == "json_object"
+    )
     net2 = serve(chat('{"intent":"factual","topic":"nav"}'))  # remembered: no more doomed json_schema attempts
     call()
     assert net2.body()["response_format"]["type"] == "json_object"
@@ -203,7 +206,10 @@ def test_pii_never_reaches_the_network():
 def test_tool_loop_translates_both_directions(env):
     session, _ = env
     net = serve(
-        chat(finish="stop", tool_calls=[fn_call("search", {"q": "exit load"}, "c1", extra_content={"google": {"sig": "S"}})]),
+        chat(
+            finish="stop",
+            tool_calls=[fn_call("search", {"q": "exit load"}, "c1", extra_content={"google": {"sig": "S"}})],
+        ),
         chat("done"),
     )  # Gemini reports finish_reason "stop" even when it called a tool
     res = llm.agent_turn(

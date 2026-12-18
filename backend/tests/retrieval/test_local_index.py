@@ -78,7 +78,10 @@ def test_sparse_bm25_matches_a_reference_okapi_implementation():
 
     from app.retrieval.bm25 import SparseBM25
 
-    docs = [d.split() for d in ["exit load fee", "nav of the scheme", "exit load exit load details", "the the the", "kyc rules"]]
+    docs = [
+        d.split()
+        for d in ["exit load fee", "nav of the scheme", "exit load exit load details", "the the the", "kyc rules"]
+    ]
     k1, b, eps = 1.5, 0.75, 0.25
     n, avgdl = len(docs), sum(map(len, docs)) / len(docs)
     df: dict[str, int] = {}
@@ -91,7 +94,9 @@ def test_sparse_bm25_matches_a_reference_okapi_implementation():
 
     def ref(q: list[str]) -> list[float]:
         return [
-            sum(idf[w] * d.count(w) * (k1 + 1) / (d.count(w) + k1 * (1 - b + b * len(d) / avgdl)) for w in q if w in idf)
+            sum(
+                idf[w] * d.count(w) * (k1 + 1) / (d.count(w) + k1 * (1 - b + b * len(d) / avgdl)) for w in q if w in idf
+            )
             for d in docs
         ]
 

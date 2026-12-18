@@ -12,7 +12,7 @@ MUST_SURVIVE = [
     "SIP of Rs 1000",
     "2026",
     "HDFC Mid Cap Fund",
-    "scheme code 118989",                        # public AMFI identifier, not an OTP
+    "scheme code 118989",  # public AMFI identifier, not an OTP
     "What is the NAV for AMFI scheme code 118989?",
     "scheme code is 119018",
     "NAV of 118989 today",

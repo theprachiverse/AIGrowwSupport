@@ -45,7 +45,15 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = rid
         return response
 
-    for r in (health.router, questions.router, drafts.router, weekly.router, actions.router, sources.router, explainers.router):
+    for r in (
+        health.router,
+        questions.router,
+        drafts.router,
+        weekly.router,
+        actions.router,
+        sources.router,
+        explainers.router,
+    ):
         app.include_router(r)
     return app
 

@@ -144,7 +144,9 @@ def step_ingest(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         "short_excluded": len(week) - len(subst),
         # short reviews are mostly 5-star praise (87% on 12 real weeks), but a quarter of all low-rated reviews are short
         # ("fraud", "slow"): they cannot be themed, so at least count them instead of dropping them silently
-        "short_low_rated": sum(1 for r in week if not is_substantive(str(r.text)) and r.rating is not None and r.rating <= 3),
+        "short_low_rated": sum(
+            1 for r in week if not is_substantive(str(r.text)) and r.rating is not None and r.rating <= 3
+        ),
         "low_volume": len(subst) < 20,
     }
 
@@ -217,7 +219,11 @@ def merge_same_category(s: Session, ctx: Ctx, run: WeeklyRun, categories: dict[i
             s.flush()
             s.delete(themes[gone])
             folded += 1
-        members = s.execute(select(ThemeReview, Review.embedding).join(Review, Review.id == ThemeReview.review_id).where(ThemeReview.theme_id == keep)).all()
+        members = s.execute(
+            select(ThemeReview, Review.embedding)
+            .join(Review, Review.id == ThemeReview.review_id)
+            .where(ThemeReview.theme_id == keep)
+        ).all()
         X = np.asarray([e for _, e in members], dtype=np.float32)
         X /= np.linalg.norm(X, axis=1, keepdims=True) + 1e-9
         centroid = X.mean(axis=0)
@@ -234,7 +240,9 @@ def merge_same_category(s: Session, ctx: Ctx, run: WeeklyRun, categories: dict[i
 def step_label(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
     used: set[str] = set()
     categories: dict[int, str] = {}
-    for n, th in enumerate(list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id).order_by(Theme.rank))), 1):
+    for n, th in enumerate(
+        list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id).order_by(Theme.rank))), 1
+    ):
         out = llm_steps.label_theme(
             run_id=ctx.run_id, theme_no=n, rows=_theme_reviews(s, th.id, LABEL_REVIEWS),
             terms=run.stats.get("terms", {}).get(str(th.id), []), session=s,
@@ -588,7 +596,6 @@ def _run_weekly(
     return run_id
 
 
-
 WEEK_LOCK_BASE = 7_000_000
 
 
@@ -619,7 +626,9 @@ def run_weekly(
             lock.close()
 
 
-register("weekly_loop")(lambda iso_year, iso_week, force=0: run_weekly(int(iso_year), int(iso_week), force=bool(int(force))))
+register("weekly_loop")(
+    lambda iso_year, iso_week, force=0: run_weekly(int(iso_year), int(iso_week), force=bool(int(force)))
+)
 
 
 def last_completed_week(today: date) -> tuple[int, int]:

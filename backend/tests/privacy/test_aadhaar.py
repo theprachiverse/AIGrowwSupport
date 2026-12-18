@@ -6,7 +6,7 @@ A = make_aadhaar()  # Verhoeff-valid
 
 
 def _grouped(v: str, sep: str) -> str:
-    return sep.join(v[i:i + 4] for i in range(0, len(v), 4))
+    return sep.join(v[i : i + 4] for i in range(0, len(v), 4))
 
 
 def test_plain_valid_aadhaar():
@@ -35,10 +35,30 @@ def test_devanagari_and_fullwidth_digits():
     assert "[REDACTED_AADHAAR]" in out(f"aadhaar {full}")
 
 
-WORDS = {"0": "zero", "1": "one", "2": "two", "3": "three", "4": "four",
-         "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine"}
-HINDI = {"0": "shunya", "1": "ek", "2": "do", "3": "teen", "4": "char",
-         "5": "paanch", "6": "chhe", "7": "saat", "8": "aath", "9": "nau"}
+WORDS = {
+    "0": "zero",
+    "1": "one",
+    "2": "two",
+    "3": "three",
+    "4": "four",
+    "5": "five",
+    "6": "six",
+    "7": "seven",
+    "8": "eight",
+    "9": "nine",
+}
+HINDI = {
+    "0": "shunya",
+    "1": "ek",
+    "2": "do",
+    "3": "teen",
+    "4": "char",
+    "5": "paanch",
+    "6": "chhe",
+    "7": "saat",
+    "8": "aath",
+    "9": "nau",
+}
 
 
 def test_english_number_words():

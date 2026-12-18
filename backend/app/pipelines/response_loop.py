@@ -141,7 +141,9 @@ def run_pipeline(
         draft, route = _safe_template("not_covered", today)
         rev = reviewer.review(question_id=q.id, question_text=text, draft=draft, route=route, chunk_texts=[],
                               allowlist=allowlist, pii_redacted=q.pii_redacted, session=session)  # fmt: skip
-        rev.flags.append(reviewer.Flag("pii_blocked", "privacy", "Answer withheld: it contained personal-data patterns"))
+        rev.flags.append(
+            reviewer.Flag("pii_blocked", "privacy", "Answer withheld: it contained personal-data patterns")
+        )
 
     if not refused and rev.action in ("refuse_advice", "not_covered", "regenerate"):
         action = "not_covered" if rev.action == "regenerate" else rev.action  # still failing after one retry
@@ -203,7 +205,10 @@ def respond(
         store, allowlist = store or get_store(), allowlist or get_allowlist()
     with factory() as s, s.begin():
         q = s.get(Question, question_id, with_for_update=True)
-        if q is None or q.status not in ("queued", "processing"):  # "processing" = a worker died mid-run; the retry resumes it
+        if q is None or q.status not in (
+            "queued",
+            "processing",
+        ):  # "processing" = a worker died mid-run; the retry resumes it
             return
         q.status = "processing"
     try:

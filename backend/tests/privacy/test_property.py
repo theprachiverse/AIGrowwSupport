@@ -32,7 +32,7 @@ def _compact(text: str) -> str:
 
 
 def _group(value: str, size: int, sep: str) -> str:
-    return sep.join(value[i:i + size] for i in range(0, len(value), size))
+    return sep.join(value[i : i + size] for i in range(0, len(value), size))
 
 
 def _assert_removed(value: str, template: str, label: str) -> None:
@@ -44,9 +44,11 @@ def _assert_removed(value: str, template: str, label: str) -> None:
 
 @st.composite
 def pans(draw):
-    v = (draw(st.text(string.ascii_uppercase, min_size=5, max_size=5))
-         + draw(st.text(string.digits, min_size=4, max_size=4))
-         + draw(st.text(string.ascii_uppercase, min_size=1, max_size=1)))
+    v = (
+        draw(st.text(string.ascii_uppercase, min_size=5, max_size=5))
+        + draw(st.text(string.digits, min_size=4, max_size=4))
+        + draw(st.text(string.ascii_uppercase, min_size=1, max_size=1))
+    )
     form = draw(st.sampled_from(["plain", "lower", "dash_every", "groups"]))
     if form == "lower":
         return v.lower()

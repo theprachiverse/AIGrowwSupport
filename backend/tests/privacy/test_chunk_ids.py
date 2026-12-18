@@ -57,7 +57,10 @@ def test_filename_titles_become_clean(title: str) -> None:
 
 
 def test_normal_titles_are_untouched() -> None:
-    assert safe_title("Kotak Quant Fund - NAV & Returns | Direct - Growth") == "Kotak Quant Fund - NAV & Returns | Direct - Growth"
+    assert (
+        safe_title("Kotak Quant Fund - NAV & Returns | Direct - Growth")
+        == "Kotak Quant Fund - NAV & Returns | Direct - Growth"
+    )
 
 
 def test_numeric_ids_in_a_structured_reply_are_not_pii_but_strings_still_are() -> None:
@@ -101,9 +104,19 @@ def test_outbound_guard_sees_decoded_text_not_json_escapes() -> None:
     import json
 
     chunk = "Expenses not exceeding 0.30 per cent, if new inflows are at least \u2013 30 percent of gross new inflows."
-    tool_result = json.dumps([{"chunk_id": IDS[0], "title": "KIM", "excerpt": chunk}])  # ensure_ascii=True, like rag_agent
+    tool_result = json.dumps(
+        [{"chunk_id": IDS[0], "title": "KIM", "excerpt": chunk}]
+    )  # ensure_ascii=True, like rag_agent
     _guard_outbound("system", [{"role": "user", "content": [{"type": "tool_result", "content": tool_result}]}])
     with pytest.raises(PIILeakError):  # real PII inside a tool result is still found after decoding
-        _guard_outbound("system", [{"role": "user", "content": [{"type": "tool_result", "content": json.dumps([{"excerpt": "call 9876543210"}])}]}])
+        _guard_outbound(
+            "system",
+            [
+                {
+                    "role": "user",
+                    "content": [{"type": "tool_result", "content": json.dumps([{"excerpt": "call 9876543210"}])}],
+                }
+            ],
+        )
     with pytest.raises(PIILeakError):
         _guard_outbound("system", [{"role": "user", "content": "my PAN is ABCDE1234F"}])

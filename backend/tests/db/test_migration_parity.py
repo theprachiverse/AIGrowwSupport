@@ -29,7 +29,11 @@ def sql_columns() -> dict[str, set[str]]:
             else:
                 cur += c
         items.append(cur)
-        out[m.group(1)] = {w[0] for w in (i.split() for i in items) if w and w[0].upper() not in ("PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT")}
+        out[m.group(1)] = {
+            w[0]
+            for w in (i.split() for i in items)
+            if w and w[0].upper() not in ("PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT")
+        }
     return out
 
 

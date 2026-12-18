@@ -63,6 +63,7 @@ def is_hinglish(text: str) -> bool:
     hits = sum(w in HINGLISH for w in words)
     return hits >= 3 or (hits >= 2 and hits / max(len(words), 1) >= 0.2)
 
+
 def to_ist(at: datetime) -> datetime:
     """google-play-scraper returns a NAIVE datetime built with fromtimestamp(), i.e. in this
     machine's local zone. Interpret it as local, then convert to IST. Never shifts the date."""
@@ -100,13 +101,19 @@ def main() -> None:
 
     seen: set[str] = set()
     rows: list[dict[str, object]] = []
-    stats = {"fetched": 0, "in_window": 0, "dropped_hindi": 0, "dropped_emoji": 0,
-             "dropped_empty": 0, "redacted_rows": 0, "duplicates": 0}
+    stats = {
+        "fetched": 0,
+        "in_window": 0,
+        "dropped_hindi": 0,
+        "dropped_emoji": 0,
+        "dropped_empty": 0,
+        "redacted_rows": 0,
+        "duplicates": 0,
+    }
     token = None
     done = False
     while not done and stats["fetched"] < a.max_reviews:
-        page, token = reviews(APP_ID, lang="en", country="in", sort=Sort.NEWEST, count=200,
-                              continuation_token=token)
+        page, token = reviews(APP_ID, lang="en", country="in", sort=Sort.NEWEST, count=200, continuation_token=token)
         if not page:
             break
         last = today
@@ -135,11 +142,16 @@ def main() -> None:
                 continue
             res = redact(text)  # PII out before the row exists anywhere on disk
             stats["redacted_rows"] += res.had_pii
-            rows.append({
-                "review_id": rid, "date": d.isoformat(), "iso_week": wk(d),
-                "rating": r["score"], "text": str(res.text),
-                "app_version": r.get("reviewCreatedVersion") or r.get("appVersion") or "",
-            })
+            rows.append(
+                {
+                    "review_id": rid,
+                    "date": d.isoformat(),
+                    "iso_week": wk(d),
+                    "rating": r["score"],
+                    "text": str(res.text),
+                    "app_version": r.get("reviewCreatedVersion") or r.get("appVersion") or "",
+                }
+            )
         print(f"fetched={stats['fetched']} kept={len(rows)} reached={last}", flush=True)
         if token is None:
             break
@@ -158,11 +170,15 @@ def main() -> None:
         per_week[str(x["iso_week"])] = per_week.get(str(x["iso_week"]), 0) + 1
     lib = importlib.metadata.version("google-play-scraper")
     meta = {
-        "app": APP_ID, "library": f"google-play-scraper {lib}",
+        "app": APP_ID,
+        "library": f"google-play-scraper {lib}",
         "collected_at": datetime.now(IST).isoformat(timespec="seconds"),
         "window": [start.isoformat(), end.isoformat()],
         "timezone": "IST (naive library timestamps read as machine-local time)",
-        "filters": ["devanagari", "emoji"], "rows": len(rows), "per_week": per_week, **stats,
+        "filters": ["devanagari", "emoji"],
+        "rows": len(rows),
+        "per_week": per_week,
+        **stats,
     }
     (OUT_DIR / f"reviews-{tag}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(json.dumps(meta, indent=2))

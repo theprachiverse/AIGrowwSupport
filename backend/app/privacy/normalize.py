@@ -26,26 +26,78 @@ _INVISIBLE = frozenset(
 # Latin look-alikes used to dodge a PAN regex. Applied for detection only.
 _CONFUSABLE_MAP = {
     # Cyrillic
-    "А": "A", "В": "B", "С": "C", "Е": "E", "Н": "H", "І": "I",
-    "Ј": "J", "К": "K", "М": "M", "О": "O", "Р": "P", "Ѕ": "S",
-    "Т": "T", "Х": "X", "а": "a", "с": "c", "е": "e", "о": "o",
-    "р": "p", "х": "x", "у": "y", "і": "i", "ѕ": "s", "ј": "j",
+    "А": "A",
+    "В": "B",
+    "С": "C",
+    "Е": "E",
+    "Н": "H",
+    "І": "I",
+    "Ј": "J",
+    "К": "K",
+    "М": "M",
+    "О": "O",
+    "Р": "P",
+    "Ѕ": "S",
+    "Т": "T",
+    "Х": "X",
+    "а": "a",
+    "с": "c",
+    "е": "e",
+    "о": "o",
+    "р": "p",
+    "х": "x",
+    "у": "y",
+    "і": "i",
+    "ѕ": "s",
+    "ј": "j",
     # Greek
-    "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I",
-    "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T",
-    "Υ": "Y", "Χ": "X", "ο": "o", "ν": "v",
+    "Α": "A",
+    "Β": "B",
+    "Ε": "E",
+    "Ζ": "Z",
+    "Η": "H",
+    "Ι": "I",
+    "Κ": "K",
+    "Μ": "M",
+    "Ν": "N",
+    "Ο": "O",
+    "Ρ": "P",
+    "Τ": "T",
+    "Υ": "Y",
+    "Χ": "X",
+    "ο": "o",
+    "ν": "v",
 }
 
 _CONFUSABLES = str.maketrans(_CONFUSABLE_MAP)
 
 NUMBER_WORDS = {
     # English
-    "zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4",
-    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+    "zero": "0",
+    "oh": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
     # Hindi / Hinglish
-    "shunya": "0", "ek": "1", "do": "2", "teen": "3", "char": "4", "chaar": "4",
-    "paanch": "5", "panch": "5", "chhe": "6", "che": "6", "saat": "7",
-    "aath": "8", "nau": "9",
+    "shunya": "0",
+    "ek": "1",
+    "do": "2",
+    "teen": "3",
+    "char": "4",
+    "chaar": "4",
+    "paanch": "5",
+    "panch": "5",
+    "chhe": "6",
+    "che": "6",
+    "saat": "7",
+    "aath": "8",
+    "nau": "9",
 }
 _W = "(?:" + "|".join(sorted(NUMBER_WORDS, key=len, reverse=True)) + ")"
 _TOKEN = rf"(?:(?:double|triple)\s+)?{_W}"
@@ -102,8 +154,8 @@ def normalize_with_map(text: str) -> tuple[str, list[Span]]:
     out_spans: list[Span] = []
     last = 0
     for m in _RUN.finditer(s):
-        out_chars.extend(s[last:m.start()])
-        out_spans.extend(spans[last:m.start()])
+        out_chars.extend(s[last : m.start()])
+        out_spans.extend(spans[last : m.start()])
         for d, sp in _run_digits(m.group(0), m.start(), spans):
             out_chars.append(d)
             out_spans.append(sp)

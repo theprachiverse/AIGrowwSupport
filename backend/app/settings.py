@@ -34,7 +34,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_model: str = "claude-opus-5-5"  # the Anthropic model
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash-lite"  # probed: fast, correct, tool calls work. 2.5-flash is retired for new keys
+    gemini_model: str = (
+        "gemini-3.5-flash-lite"  # probed: fast, correct, tool calls work. 2.5-flash is retired for new keys
+    )
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"  # stronger Groq model (reviewer)
     groq_fast_model: str = "openai/gpt-oss-20b"  # cheap and quick (orchestrator, theme labels)

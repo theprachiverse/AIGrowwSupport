@@ -356,7 +356,9 @@ def parse_response(data: dict[str, Any], *, wants_json: bool, request_id: str | 
     rid = request_id or data.get("id")
     choices = data.get("choices") or []
     if not choices:  # Gemini returns no candidate when its safety filter blocks the prompt
-        return NS(content=[], stop_reason="refusal", stop_details=NS(category="empty_response"), usage=u, _request_id=rid)
+        return NS(
+            content=[], stop_reason="refusal", stop_details=NS(category="empty_response"), usage=u, _request_id=rid
+        )
     choice = choices[0]
     msg = choice.get("message") or {}
     text = msg.get("content") or ""

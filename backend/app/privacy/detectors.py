@@ -28,9 +28,7 @@ PAN_PATTERNS = [
     # ABCDE 1234 F / ABCDE-1234-F: the same separator on both sides of the digits
     re.compile(rf"{_B}[A-Za-z]{{5}}({_PAN_SEP})\d{{4}}\1[A-Za-z]{_E}"),
     # A-B-C-D-E-1-2-3-4-F: one separator between every character
-    re.compile(
-        rf"{_B}[A-Za-z]([\s\-./_])[A-Za-z]\1[A-Za-z]\1[A-Za-z]\1[A-Za-z]\1\d\1\d\1\d\1\d\1[A-Za-z]{_E}"
-    ),
+    re.compile(rf"{_B}[A-Za-z]([\s\-./_])[A-Za-z]\1[A-Za-z]\1[A-Za-z]\1[A-Za-z]\1\d\1\d\1\d\1\d\1[A-Za-z]{_E}"),
     # All upper case (how a PAN is written; ordinary prose is not): any separators, even mixed,
     # e.g. "ABCDE 1234F", "ABCDE1234 F", "ABCDE 1234-F"
     re.compile(rf"{_B}[A-Z]{{5}}{_PAN_SEP_OPT}\d{{4}}{_PAN_SEP_OPT}[A-Z]{_E}"),
@@ -63,25 +61,21 @@ KW_OTP_CODE = re.compile(r"\bcode\b", re.I)  # weak: "Bankruptcy Code, 2016", "s
 YEAR_RE = re.compile(r"^(19|20)\d{2}$")
 YEAR_THEN_NUMBER_RE = re.compile(r"^(19|20)\d{2}\s\d{1,2}$")  # "June 19, 2014 11 SEBI circular"
 KW_PHONE = re.compile(r"phone|mobile|whatsapp|\bcall(?:s|ed|ing)?\b|contact|\bph\b", re.I)
-UNIT_NEAR = re.compile(
-    r"(₹|\brs\.?|\binr\b|rupees?|lakh|crore|days?|months?|years?|%|units?|\bsip\b|nav)", re.I
-)
+UNIT_NEAR = re.compile(r"(₹|\brs\.?|\binr\b|rupees?|lakh|crore|days?|months?|years?|%|units?|\bsip\b|nav)", re.I)
 # "scheme code 118989", "AMFI code: 118989": a public identifier, not an OTP
-SCHEME_CODE_BEFORE = re.compile(
-    r"(?:scheme|amfi|fund|isin)\s*(?:code|id|no\.?|number)\s*(?:is|of|:|=|-)?\s*$", re.I
-)
+SCHEME_CODE_BEFORE = re.compile(r"(?:scheme|amfi|fund|isin)\s*(?:code|id|no\.?|number)\s*(?:is|of|:|=|-)?\s*$", re.I)
 
 
 @dataclass(frozen=True)
 class Span:
     start: int
     end: int
-    kind: str      # PAN | AADHAAR | PHONE | ACCOUNT | OTP | EMAIL | UPI
+    kind: str  # PAN | AADHAAR | PHONE | ACCOUNT | OTP | EMAIL | UPI
     priority: int  # higher wins on overlap
 
 
 def _window(text: str, start: int, end: int, n: int = 40) -> str:
-    return text[max(0, start - n): end + n]
+    return text[max(0, start - n) : end + n]
 
 
 def _plausible_date(raw: str) -> bool:
@@ -98,13 +92,15 @@ def _is_non_pii_run(raw: str) -> bool:
         return True
     pieces = raw.split()
     if len(pieces) > 1 and any(
-        DECIMAL_RE.match(p) or AMOUNT_WESTERN_RE.match(p) or AMOUNT_INDIAN_RE.match(p)
-        for p in pieces
+        DECIMAL_RE.match(p) or AMOUNT_WESTERN_RE.match(p) or AMOUNT_INDIAN_RE.match(p) for p in pieces
     ):
         return True  # a formatted figure inside the chain: prose or a table row, not an identifier
     return bool(
-        MONTH_YEAR_RE.match(raw) or YEAR_RANGE_RE.match(raw) or DECIMAL_RE.match(raw)
-        or AMOUNT_WESTERN_RE.match(raw) or AMOUNT_INDIAN_RE.match(raw)
+        MONTH_YEAR_RE.match(raw)
+        or YEAR_RANGE_RE.match(raw)
+        or DECIMAL_RE.match(raw)
+        or AMOUNT_WESTERN_RE.match(raw)
+        or AMOUNT_INDIAN_RE.match(raw)
     )
 
 
@@ -115,7 +111,7 @@ def _classify_digit_run(text: str, m: re.Match[str], *, strict_otp: bool) -> Spa
     digits = "".join(c for c in raw if c.isdigit())
     n = len(digits)
     ctx = _window(text, m.start(), m.end())
-    plus91 = text[max(0, m.start() - 1): m.start()] == "+"
+    plus91 = text[max(0, m.start() - 1) : m.start()] == "+"
     start, end = m.start(), m.end()
 
     if n == 12 and (verhoeff_valid(digits) or KW_AADHAAR.search(ctx)) and not plus91:
@@ -132,7 +128,7 @@ def _classify_digit_run(text: str, m: re.Match[str], *, strict_otp: bool) -> Spa
     # section number or version, never an OTP or a partial phone number.
     if "." in raw or YEAR_THEN_NUMBER_RE.match(raw):
         return None
-    if 4 <= n <= 8 and SCHEME_CODE_BEFORE.search(text[max(0, start - 30): start]):
+    if 4 <= n <= 8 and SCHEME_CODE_BEFORE.search(text[max(0, start - 30) : start]):
         return None
     year_like = bool(YEAR_RE.match(digits))  # a lone 4-digit year is not an OTP or a phone part
     if 4 <= n <= 8 and KW_OTP_STRONG.search(ctx):
@@ -149,9 +145,7 @@ def _classify_digit_run(text: str, m: re.Match[str], *, strict_otp: bool) -> Spa
 
 def find_pii(text: str, *, strict_otp: bool = True) -> list[Span]:
     """Find PII spans in already-normalized `text`, resolved so no two spans overlap."""
-    spans = [
-        Span(m.start(), m.end(), "PAN", 60) for rx in PAN_PATTERNS for m in rx.finditer(text)
-    ]
+    spans = [Span(m.start(), m.end(), "PAN", 60) for rx in PAN_PATTERNS for m in rx.finditer(text)]
     spans += [Span(m.start(), m.end(), "EMAIL", 10) for m in EMAIL_RE.finditer(text)]
     spans += [Span(m.start(), m.end(), "UPI", 10) for m in UPI_RE.finditer(text)]
     for m in DIGIT_RUN_RE.finditer(text):

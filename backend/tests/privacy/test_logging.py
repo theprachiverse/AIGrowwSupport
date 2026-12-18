@@ -17,8 +17,7 @@ def _configured():
 
 
 def test_structlog_event_with_pan_is_scrubbed(capsys):
-    structlog.get_logger().info("question_received", detail={"text": f"my pan is {FAKE_PAN}"},
-                                items=[f"x {FAKE_PAN}"])
+    structlog.get_logger().info("question_received", detail={"text": f"my pan is {FAKE_PAN}"}, items=[f"x {FAKE_PAN}"])
     captured = capsys.readouterr().out
     assert FAKE_PAN not in captured
     assert "[REDACTED_PAN]" in captured

@@ -5,9 +5,17 @@ from .util import counts, out
 
 @pytest.mark.parametrize(
     "text",
-    ["OTP is 482913", "my otp 4 8 2 9 1 3", "code: 4829", "verification code 482913",
-     "482913", "otp 482913 came but I want the expense ratio", "pin 4829", "OTP 48-29-13",
-     "OTP 4829,13"],
+    [
+        "OTP is 482913",
+        "my otp 4 8 2 9 1 3",
+        "code: 4829",
+        "verification code 482913",
+        "482913",
+        "otp 482913 came but I want the expense ratio",
+        "pin 4829",
+        "OTP 48-29-13",
+        "OTP 4829,13",
+    ],
 )
 def test_otp_forms(text):
     result = out(text)

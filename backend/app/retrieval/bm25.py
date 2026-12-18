@@ -13,9 +13,7 @@ import scipy.sparse as sp
 
 
 class SparseBM25:
-    def __init__(
-        self, docs: Iterable[list[str]], k1: float = 1.5, b: float = 0.75, epsilon: float = 0.25
-    ) -> None:
+    def __init__(self, docs: Iterable[list[str]], k1: float = 1.5, b: float = 0.75, epsilon: float = 0.25) -> None:
         """`docs` may be a generator: documents are tokenised one at a time and never held all at once."""
         vocab: dict[str, int] = {}
         rows, cols, vals = array("i"), array("i"), array("f")  # typed arrays: ~12 bytes per nonzero, not ~70
@@ -32,7 +30,10 @@ class SparseBM25:
         n = len(lengths)
         doc_len = np.frombuffer(lengths, dtype=np.float32) if n else np.zeros(0, dtype=np.float32)
         tf = sp.csr_matrix(
-            (np.frombuffer(vals, dtype=np.float32), (np.frombuffer(rows, dtype=np.int32), np.frombuffer(cols, dtype=np.int32))),
+            (
+                np.frombuffer(vals, dtype=np.float32),
+                (np.frombuffer(rows, dtype=np.int32), np.frombuffer(cols, dtype=np.int32)),
+            ),
             shape=(max(len(vocab), 1), max(n, 1)),
         )  # term x document
         df = np.diff(tf.indptr).astype(np.float64)

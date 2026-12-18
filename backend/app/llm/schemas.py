@@ -23,7 +23,9 @@ def _walk(node: Any) -> Any:
         for k, v in node.items():
             if k in _STRIP:
                 continue
-            out[k] = {name: _walk(sub) for name, sub in v.items()} if k in _NAME_MAPS and isinstance(v, dict) else _walk(v)
+            out[k] = (
+                {name: _walk(sub) for name, sub in v.items()} if k in _NAME_MAPS and isinstance(v, dict) else _walk(v)
+            )
         if out.get("type") == "object" or "properties" in out:
             out["additionalProperties"] = False
             out["required"] = list(out.get("properties", {}))
