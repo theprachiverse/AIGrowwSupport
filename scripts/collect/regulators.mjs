@@ -23,6 +23,10 @@ const CFG = {
   uti:      amc('https://www.utimf.com',               ['/sitemap-index.xml'], /(^|\.)utimf\.com$/),
   franklin: amc('https://www.franklintempletonindia.com', ['/sitemap.xml'],    /(^|\.)franklintempletonindia\.com$/),
   invesco:  amc('https://www.invescomutualfund.com',   ['/sitemap.xml'],       /(^|\.)invescomutualfund\.com$/),
+  // robots.txt checked 2026-12-19: `User-agent: *` allows these (Axis disallows /cms/ and ?tag= only; the crawler honours both)
+  motilal:  amc('https://www.motilaloswalmf.com',      ['/sitemap.xml'],       /(^|\.)motilaloswalmf\.com$/),
+  axis:     amc('https://www.axismf.com',              ['/sitemap-index.xml'], /(^|\.)axismf\.com$/),
+  mirae:    amc('https://www.miraeassetmf.co.in',      ['/sitemap.xml'],       /(^|\.)miraeassetmf\.co\.in$/),
   // investor-education / service sites: follow in-site links (BFS, capped by --max-pages), save pages + PDFs
   investorsebi: amc('https://investor.sebi.gov.in',    ['/'], /^investor\.sebi\.gov\.in$/,            { follow: /^\//, delayMs: 700 }),
   mfsahihai:    amc('https://www.mutualfundssahihai.com', ['/sitemap.xml', '/'], /(^|\.)mutualfundssahihai\.com$/, { follow: /^\// }),
@@ -48,7 +52,7 @@ const CFG = {
     delayMs: 400, concurrency: 3,
   },
 }[SRC];
-if (!CFG) { console.error('--source sebi|amfi|sbimf|icici|kotak|uti|franklin|invesco'); process.exit(1); }
+if (!CFG) { console.error('--source sebi|amfi|sbimf|icici|kotak|uti|franklin|invesco|motilal|axis|mirae'); process.exit(1); }
 
 const robotsOk = await loadRobots(CFG.origin);
 const robotsCache = new Map([[CFG.origin, robotsOk]]);

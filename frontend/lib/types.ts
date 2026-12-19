@@ -4,6 +4,7 @@ export type DraftRoute =
   | "REFUSE_ADVICE"
   | "REFUSE_ACCOUNT"
   | "OUT_OF_DOMAIN"
+  | "APP_TROUBLE"
   | "FALLBACK_NOT_COVERED"
   | string;
 

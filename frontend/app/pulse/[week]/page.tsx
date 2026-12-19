@@ -30,6 +30,7 @@ import {
 import {
   approvalSummary,
   parseWeekParam,
+  defaultPulseWeek,
   repeatedQuestions as getRepeatedQuestions,
   runPeriod,
   weekCode,
@@ -44,7 +45,7 @@ import type {
 export default function WeeklyPulsePage() {
   const params = useParams<{ week: string }>();
   const router = useRouter();
-  const weekParam = params?.week || "2026-W49";
+  const weekParam = params?.week || defaultPulseWeek([]);
 
   const [runs, setRuns] = useState<WeeklyRunSummary[]>([]);
   const [detail, setDetail] = useState<WeeklyRunDetail | null>(null);

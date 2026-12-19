@@ -68,3 +68,19 @@ describe("period", () => {
     expect(runPeriod({ iso_year: 2026, iso_week: 49, stats: {} })).toBe("30 Nov – 6 Dec 2026");
   });
 });
+
+import { defaultPulseWeek, isoWeekOf, previousIsoWeek } from "@/lib/pulse";
+
+describe("default pulse week", () => {
+  it("computes ISO weeks across year boundaries", () => {
+    expect(isoWeekOf(new Date("2026-12-19T10:00:00Z"))).toEqual({ iso_year: 2026, iso_week: 51 });
+    expect(isoWeekOf(new Date("2021-01-03T00:00:00Z"))).toEqual({ iso_year: 2020, iso_week: 53 });
+    expect(isoWeekOf(new Date("2024-12-30T00:00:00Z"))).toEqual({ iso_year: 2025, iso_week: 1 });
+  });
+  it("opens the newest run, else last week, never a fixed week", () => {
+    const now = new Date("2026-12-19T10:00:00Z");
+    expect(previousIsoWeek(now)).toEqual({ iso_year: 2026, iso_week: 50 });
+    expect(defaultPulseWeek([], now)).toBe("2026-W50");
+    expect(defaultPulseWeek([{ id: 3, iso_year: 2026, iso_week: 48 }, { id: 9, iso_year: 2026, iso_week: 40 }], now)).toBe("2026-W40");
+  });
+});

@@ -131,3 +131,24 @@ export function runPeriod(run: Pick<WeeklyRunSummary, "iso_year" | "iso_week" | 
   const given = run.stats?.date_range;
   return typeof given === "string" && given.trim() ? given : isoWeekRange(run.iso_year, run.iso_week);
 }
+
+/** ISO 8601 week of a date (UTC): the week containing its Thursday. */
+export function isoWeekOf(d: Date): { iso_year: number; iso_week: number } {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = t.getUTCDay() || 7; // Mon=1 .. Sun=7
+  t.setUTCDate(t.getUTCDate() + 4 - day); // the Thursday of this week
+  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return { iso_year: t.getUTCFullYear(), iso_week: Math.ceil(((t.getTime() - yearStart.getTime()) / 86400000 + 1) / 7) };
+}
+
+/** The week the weekly loop reports on by default: the ISO week before the one containing `now`. */
+export function previousIsoWeek(now: Date = new Date()): { iso_year: number; iso_week: number } {
+  return isoWeekOf(new Date(now.getTime() - 7 * 86400000));
+}
+
+/** Where /pulse should land: the newest run's week, else last week (never a hard-coded week). */
+export function defaultPulseWeek(runs: Pick<WeeklyRunSummary, "id" | "iso_year" | "iso_week">[], now: Date = new Date()): string {
+  const latest = [...runs].sort((a, b) => b.id - a.id)[0];
+  const w = latest ?? previousIsoWeek(now);
+  return weekCode(w.iso_year, w.iso_week);
+}
