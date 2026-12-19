@@ -110,21 +110,16 @@ def test_process_env_is_not_polluted_with_the_dev_user():
     assert os.environ.get("STREAMLIT_LOCAL_DEV_USER") is None
 
 
-def test_pulse_defaults_to_a_week_that_has_reviews(monkeypatch: pytest.MonkeyPatch):
-    """An empty week used to be the default and ended in 'needs attention: no reviews'. It must follow the data."""
+def test_pulse_needs_no_csv_and_defaults_to_the_last_full_week(monkeypatch: pytest.MonkeyPatch):
+    """Run Weekly Loop is the whole flow (reviews come from the Play Store); the CSV upload is an optional extra."""
     monkeypatch.setenv("STREAMLIT_LOCAL_DEV_USER", "dev@example.com")
-    from app.db.base import session_scope
-    from app.pipelines.weekly import ingest
+    from datetime import date, timedelta
 
-    csv = ROOT / "data" / "incoming" / "reviews-2026-W37_to_2026-W48.csv"
-    if not csv.exists():
-        pytest.skip("real reviews CSV is not in this checkout (it is gitignored)")
-    with session_scope() as s:
-        ingest.import_csv(s, csv, "test")
-        s.commit()
     at = _app().run()
     at.switch_page("views/pulse.py").run()
     assert not at.exception, [e.value for e in at.exception]
-    years = [n for n in at.number_input if n.key == "wk_year"]
-    weeks = [n for n in at.number_input if n.key == "wk_week"]
-    assert (years[0].value, weeks[0].value) == (2026, 48)
+    iso = (date.today() - timedelta(days=7)).isocalendar()
+    assert [n.value for n in at.number_input if n.key == "wk_year"] == [iso[0]]
+    assert [n.value for n in at.number_input if n.key == "wk_week"] == [iso[1]]
+    assert any(b.label == "Run Weekly Loop" for b in at.button)
+    assert "Upload Play Store CSV" not in [b.label for b in at.button]  # no second "Upload" button step

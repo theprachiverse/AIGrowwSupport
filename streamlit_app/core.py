@@ -83,6 +83,7 @@ def boot() -> Runtime:
     os.environ.setdefault("RUN_WORKER_IN_API", "true")  # one process: the worker is a thread below
     os.environ.setdefault("MCP_MODE", "mock")  # nothing reaches Google unless MCP_MODE=live and MCP_URL are set
     os.environ.setdefault("PYTHONUNBUFFERED", "1")
+    os.environ.setdefault("PLAY_STORE_FETCH", "true")  # a week with no stored reviews is read from the Play Store
     if not os.environ.get("DATABASE_URL"):  # ephemeral SQLite: fine for a demo, resets when the host restarts the app
         os.environ["DATABASE_URL"] = f"sqlite:///{(Path(tempfile.gettempdir()) / 'growwai.db').as_posix()}"
     sys.path.insert(0, str(BACKEND))

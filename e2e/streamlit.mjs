@@ -4,7 +4,7 @@
 //   node e2e/streamlit.mjs
 //   RERANK=false node e2e/streamlit.mjs      # the lighter search configuration
 //
-// Needs: uv, node, Chrome (or Edge), streamlit installed in backend/.venv, LLM keys in .env, data/prod_index, data/incoming/reviews-*.csv.
+// Needs: uv, node, Chrome (or Edge), streamlit installed in backend/.venv, LLM keys in .env, data/prod_index, internet (the weekly loop reads the Play Store).
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,23 +97,14 @@ check('approving a draft in the UI is recorded', /\[\((\d+),\)\]/.test(sqlite("s
 
 // ---------------------------------------------------------------- weekly loop (live LLM)
 console.log('== weekly loop');
-const csv = fs.readdirSync(path.join(ROOT, 'data', 'incoming')).find((f) => /^reviews-.*\.csv$/.test(f));
-const lines = fs.readFileSync(path.join(ROOT, 'data', 'incoming', csv), 'utf8').split('\n');
-const csvPath = path.join(OUT, 'reviews-W48.csv');
-fs.writeFileSync(csvPath, lines.filter((l, i) => i === 0 || l.includes(',2026-W48,')).join('\n'));
 sqlite('update questions set iso_year=2026, iso_week=48');   // fixture: the questions are asked in the reviews' week
 await goto('pulse');
 await idle();
-await page.locator('input[type="file"]').first().setInputFiles(csvPath);
-await idle();
-await page.getByRole('button', { name: 'Upload Play Store CSV', exact: true }).click();
-await waitFor(async () => /Uploaded CSV/.test(await body()), { timeout: 60000, what: 'upload toast' }).catch(() => {});
-check('reviews CSV uploaded through the UI', /Uploaded CSV \(\d+ rows\)/.test(await body()), (await body()).match(/Uploaded CSV[^\n]*/)?.[0]);
 const yr = page.getByLabel('ISO year'), wk = page.getByLabel('ISO week');
 await idle(); await yr.fill('2026'); await yr.press('Enter'); await idle(); await wk.fill('48'); await wk.press('Enter'); await idle();
 await page.getByRole('button', { name: 'Run Weekly Loop' }).click();
-await waitFor(async () => /Queued weekly loop job/.test(await body()), { timeout: 30000, what: 'queued toast' }).catch(() => {});
-check('weekly run queued from the UI', /Queued weekly loop job/.test(await body()));
+await waitFor(async () => /Started the weekly loop for 2026-W48/.test(await body()), { timeout: 30000, what: 'queued toast' }).catch(() => {});
+check('weekly run queued from the UI', /Started the weekly loop for 2026-W48/.test(await body()));
 let status = '';
 try {
   await waitFor(async () => { const o = sqlite('select status from weekly_runs').stdout; status = o; return /awaiting_approval|needs_attention|failed|completed/.test(o); }, { timeout: 15 * 60000, every: 5000, what: 'the weekly run to finish' });

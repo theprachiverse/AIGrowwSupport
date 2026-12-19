@@ -1,4 +1,5 @@
-"""Offline Play Store review collector (research §4). Never imported by the API or the worker.
+"""Play Store review collector (research §4). Run by hand to write a CSV, or called by the weekly loop for a week
+that has no stored reviews (PLAY_STORE_FETCH=true).
 
 Usage (from backend/):
     uv run python -m app.scripts.collect_reviews --weeks 12
@@ -21,6 +22,7 @@ import importlib.metadata
 import json
 import re
 import time
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -81,24 +83,17 @@ def wk(d: date) -> str:
     return f"{iso.year}-W{iso.week:02d}"
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    g = ap.add_mutually_exclusive_group()
-    g.add_argument("--weeks", type=int, default=12, help="last N full ISO weeks (default 12)")
-    g.add_argument("--week", help="one explicit ISO week, e.g. 2026-W48")
-    ap.add_argument("--delay", type=float, default=1.5, help="seconds between pages")
-    ap.add_argument("--max-reviews", type=int, default=150_000, help="safety cap on reviews read")
-    a = ap.parse_args()
-
+def collect(
+    start: date,
+    end: date,
+    *,
+    delay: float = 1.5,
+    max_reviews: int = 150_000,
+    log: Callable[[str], None] | None = None,
+) -> tuple[list[dict[str, object]], dict[str, int]]:
+    """Read the public Play Store page newest-first back to `start`; keep English, emoji-free, redacted reviews in
+    [start, end]. Returns (rows, stats). Also used by the weekly loop when a week has no stored reviews."""
     today = datetime.now(IST).date()
-    if a.week:
-        start, end = week_bounds(a.week)
-        tag = a.week.upper()
-    else:  # N complete ISO weeks ending last Sunday
-        this_monday = today - timedelta(days=today.weekday())
-        start, end = this_monday - timedelta(weeks=a.weeks), this_monday - timedelta(days=1)
-        tag = f"{wk(start)}_to_{wk(end)}"
-
     seen: set[str] = set()
     rows: list[dict[str, object]] = []
     stats = {
@@ -112,7 +107,7 @@ def main() -> None:
     }
     token = None
     done = False
-    while not done and stats["fetched"] < a.max_reviews:
+    while not done and stats["fetched"] < max_reviews:
         page, token = reviews(APP_ID, lang="en", country="in", sort=Sort.NEWEST, count=200, continuation_token=token)
         if not page:
             break
@@ -140,7 +135,7 @@ def main() -> None:
             if not text:
                 stats["dropped_empty"] += 1
                 continue
-            res = redact(text)  # PII out before the row exists anywhere on disk
+            res = redact(text)  # PII out before the row exists anywhere
             stats["redacted_rows"] += res.had_pii
             rows.append(
                 {
@@ -152,10 +147,33 @@ def main() -> None:
                     "app_version": r.get("reviewCreatedVersion") or r.get("appVersion") or "",
                 }
             )
-        print(f"fetched={stats['fetched']} kept={len(rows)} reached={last}", flush=True)
+        if log:
+            log(f"fetched={stats['fetched']} kept={len(rows)} reached={last}")
         if token is None:
             break
-        time.sleep(a.delay)
+        time.sleep(delay)
+    return rows, stats
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--weeks", type=int, default=12, help="last N full ISO weeks (default 12)")
+    g.add_argument("--week", help="one explicit ISO week, e.g. 2026-W48")
+    ap.add_argument("--delay", type=float, default=1.5, help="seconds between pages")
+    ap.add_argument("--max-reviews", type=int, default=150_000, help="safety cap on reviews read")
+    a = ap.parse_args()
+
+    today = datetime.now(IST).date()
+    if a.week:
+        start, end = week_bounds(a.week)
+        tag = a.week.upper()
+    else:  # N complete ISO weeks ending last Sunday
+        this_monday = today - timedelta(days=today.weekday())
+        start, end = this_monday - timedelta(weeks=a.weeks), this_monday - timedelta(days=1)
+        tag = f"{wk(start)}_to_{wk(end)}"
+
+    rows, stats = collect(start, end, delay=a.delay, max_reviews=a.max_reviews, log=lambda m: print(m, flush=True))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     rows.sort(key=lambda x: (str(x["date"]), str(x["review_id"])))

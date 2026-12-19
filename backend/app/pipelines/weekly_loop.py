@@ -7,7 +7,7 @@ it. Each step first deletes the rows it (and every later step) owns for this run
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -125,6 +125,30 @@ def _substantive_reviews(s: Session, ctx: Ctx) -> list[Review]:
     return [r for r in ingest.reviews_for_week(s, ctx.iso_year, ctx.iso_week) if is_substantive(str(r.text))]
 
 
+def _fetch_from_play_store(s: Session, ctx: Ctx) -> None:
+    """Read this ISO week from the public Play Store page (English, emoji-free, PII redacted) and store it."""
+    import csv
+    import io
+
+    from app.scripts.collect_reviews import collect
+
+    start = date.fromisocalendar(ctx.iso_year, ctx.iso_week, 1)
+    try:
+        rows, _stats = collect(start, start + timedelta(days=6))
+    except Exception as exc:  # noqa: BLE001 - network, rate limit or a changed page: say so instead of failing the run
+        raise NeedsAttention(f"could not read the Play Store for {ctx.iso_year}-W{ctx.iso_week:02d}: {exc}") from exc
+    if not rows:
+        return
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=["review_id", "date", "iso_week", "rating", "text", "app_version"])
+    w.writeheader()
+    w.writerows(rows)
+    buf.seek(0)
+    up_id = ingest.import_csv(s, buf, "play-store")
+    s.get(ReviewUpload, up_id).filename = f"playstore:{ctx.iso_year}-W{ctx.iso_week:02d}"  # type: ignore[union-attr]
+    s.flush()
+
+
 # ---------- steps ----------
 def step_ingest(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
     path = Path(settings.reviews_csv_path)
@@ -135,6 +159,9 @@ def step_ingest(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
             up_id = ingest.import_csv(s, path, "scheduler")
             s.get(ReviewUpload, up_id).filename = marker  # type: ignore[union-attr]  # re-import only when the file changes
     week = ingest.reviews_for_week(s, ctx.iso_year, ctx.iso_week)
+    if not week and settings.play_store_fetch:
+        _fetch_from_play_store(s, ctx)
+        week = ingest.reviews_for_week(s, ctx.iso_year, ctx.iso_week)
     if not week:
         raise NeedsAttention(f"no reviews for ISO week {ctx.iso_year}-W{ctx.iso_week:02d}")
     subst = [r for r in week if is_substantive(str(r.text))]

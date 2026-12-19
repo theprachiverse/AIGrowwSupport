@@ -410,3 +410,38 @@ def test_the_run_stops_for_a_human_only_after_every_confusion_failed(factory, st
         assert s.scalar(select(func.count()).select_from(PendingAction)) == 0
     assert script.calls.count("confusion") == 3  # the first plus two alternatives
     assert script.calls.count("relevance") == weekly_loop.MAX_CONFUSION_TRIES
+
+
+COLS = ["review_id", "date", "iso_week", "rating", "text", "app_version"]
+
+
+def test_empty_week_is_read_from_the_play_store_when_fetching_is_on(
+    factory, store, allowlist, script, csv_path, monkeypatch
+):
+    """No CSV for the week: the loop reads the public Play Store page itself, then themes and drafts as usual."""
+    import app.scripts.collect_reviews as collector
+
+    write_csv(csv_path, [["x", "2026-01-05", "2026-W02", "5", "great app for investing in funds", "1"]])
+    monkeypatch.setattr(settings, "play_store_fetch", True)
+    monkeypatch.setattr(collector, "collect", lambda start, end, **kw: ([dict(zip(COLS, r, strict=True)) for r in reviews(30)], {}))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "awaiting_approval", run.attention_reason
+        assert s.scalar(select(func.count()).select_from(Review).where(Review.upload_id.is_not(None))) > 100
+
+
+def test_a_play_store_failure_is_reported_not_raised(factory, store, allowlist, script, csv_path, monkeypatch):
+    import app.scripts.collect_reviews as collector
+
+    write_csv(csv_path, [["x", "2026-01-05", "2026-W02", "5", "great app for investing in funds", "1"]])
+    monkeypatch.setattr(settings, "play_store_fetch", True)
+
+    def boom(start, end, **kw):
+        raise ConnectionError("no route to host")
+
+    monkeypatch.setattr(collector, "collect", boom)
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "could not read the Play Store" in run.attention_reason

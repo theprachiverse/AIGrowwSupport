@@ -191,49 +191,19 @@ if queued_week:
         queued_week = None
 
 # ---------------------------------------------------------------- controls
+try:
+    data_weeks = core.get("/weekly-runs/review-weeks")
+except ApiError:
+    data_weeks = []
+with_data = {(w["iso_year"], w["iso_week"]): w["reviews"] for w in data_weeks}
+default_week = previous_week()  # the last full ISO week
+
 with st.container(border=True):
-    c1, c2, c3 = st.columns([2.2, 1.6, 1.2])
-    with c1:
-        up = st.file_uploader(
-            "Upload Play Store CSV",
-            type="csv",
-            help="Columns: date/at, rating/score, text/content. Rows containing PII are dropped.",
-        )
-        if up is not None and st.button("Upload Play Store CSV", key="upload"):
-            try:
-                r = core.post("/weekly-runs/upload", files={"file": (up.name, up.getvalue(), "text/csv")})
-                newest = core.get("/weekly-runs/review-weeks")
-                if newest:  # point the week pickers at data that exists
-                    st.session_state["wk_year"], st.session_state["wk_week"] = newest[0]["iso_year"], newest[0]["iso_week"]
-                st.session_state["toast"] = (
-                    "success",
-                    f"Uploaded CSV ({r['rows_total']} rows): {r['rows_kept']} kept, {r['rows_dropped_pii']} dropped for PII, {r['rows_duplicate']} duplicates skipped.",
-                )
-                st.rerun()
-            except ApiError as e:
-                st.error(f"Upload failed: {e}")
-    try:
-        data_weeks = core.get("/weekly-runs/review-weeks")
-    except ApiError:
-        data_weeks = []
-    with_data = {(w["iso_year"], w["iso_week"]): w["reviews"] for w in data_weeks}
-    if data_weeks:  # newest week that really has reviews, never an empty one
-        default_week = (data_weeks[0]["iso_year"], data_weeks[0]["iso_week"])
-    else:
-        default_week = (runs[0]["iso_year"], runs[0]["iso_week"]) if runs else previous_week()
+    c2, c3 = st.columns([2.4, 1])
     with c2:
-        year = st.number_input("ISO year", 2020, 2100, default_week[0], key="wk_year")
-        week = st.number_input("ISO week", 1, 53, default_week[1], key="wk_week")
-        if not data_weeks:
-            st.caption("No reviews stored yet. Upload the Play Store CSV first.")
-        elif (int(year), int(week)) in with_data:
-            st.caption(f"{with_data[(int(year), int(week))]} reviews stored for this week.")
-        else:
-            lo, hi = data_weeks[-1], data_weeks[0]
-            st.warning(
-                f"No reviews for {week_code(int(year), int(week))}. Stored reviews cover "
-                f"{week_code(lo['iso_year'], lo['iso_week'])} to {week_code(hi['iso_year'], hi['iso_week'])}."
-            )
+        y_col, w_col = st.columns(2)
+        year = y_col.number_input("ISO year", 2020, 2100, default_week[0], key="wk_year")
+        week = w_col.number_input("ISO week", 1, 53, default_week[1], key="wk_week")
     with c3:
         st.write("")
         st.write("")
@@ -244,15 +214,22 @@ with st.container(border=True):
                 st.session_state["poll_week"] = (r["iso_year"], r["iso_week"])
                 st.session_state["toast"] = (
                     "success",
-                    f"Queued weekly loop job #{r['job_id']} for {week_code(r['iso_year'], r['iso_week'])}.",
+                    f"Started the weekly loop for {week_code(r['iso_year'], r['iso_week'])}: reading Play Store reviews, "
+                    "finding themes, drafting the pulse.",
                 )
                 st.rerun()
             except ApiError as e:
                 st.error(f"Failed to queue weekly run: {e}")
+    stored = with_data.get((int(year), int(week)), 0)
+    st.caption(
+        f"{stored} reviews already stored for {week_code(int(year), int(week))}."
+        if stored
+        else f"No reviews stored for {week_code(int(year), int(week))} yet. They are read from the Play Store when you run the loop (about 30 seconds)."
+    )
 
 if not runs:
     st.info(
-        "No weekly runs yet. Upload a Play Store reviews CSV, then run the weekly loop to generate the first pulse."
+        "No weekly runs yet. Pick a week and press Run Weekly Loop: it reads the Play Store reviews and builds the first pulse."
     )
     if queued_week:
         st.caption("Queued: waiting for the worker to start the run…")

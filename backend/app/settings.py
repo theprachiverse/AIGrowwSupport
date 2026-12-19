@@ -84,6 +84,7 @@ class Settings(BaseSettings):
     # --- weekly loop ---
     reviews_csv_path: str = "./data/incoming/reviews.csv"
     weekly_cron: str = "0 9 * * mon"  # interpreted in tz_name
+    play_store_fetch: bool = False  # true: a week with no stored reviews is read from the public Play Store page
 
     @field_validator("database_url")
     @classmethod
