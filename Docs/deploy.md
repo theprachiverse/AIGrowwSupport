@@ -80,6 +80,19 @@ Import the repo, **root directory `frontend`**. Environment variables (Productio
 3. Ask a few questions (Queue, or `POST /questions`), upload a reviews CSV on the Pulse page and run the week.
 4. `python -m app.scripts.llm_check` (Railway shell) confirms the model names and keys.
 
+## Free option: Hugging Face Space (backend) + Vercel (frontend) + Neon (database)
+
+Full retrieval quality (reranker on), no card, no Railway. Needs a Hugging Face account that can start a **free CPU Basic Docker Space** (2 vCPU / 16 GB; some free accounts were blocked in mid-2026, so create a blank Docker Space first and check that it starts; if it reports a quota error, this route is closed).
+
+1. **Neon** (neon.tech, free): create a project, copy the connection string (`postgresql://...`). The first migration runs `CREATE EXTENSION vector`, which Neon supports.
+2. **Assemble the Space repo:** `cd backend && uv run python ../deploy/assemble_space.py` (writes `dist/space`, about 50 MB; it is the Railway image listening on port 7860).
+3. **Create the Space** (huggingface.co/new-space, SDK **Docker**, Blank, CPU basic, public or private). Push `dist/space` to it: `cd dist/space && git init && git lfs install && git add -A && git commit -m init && git remote add space https://huggingface.co/spaces/<user>/<name> && git push space HEAD:main` (log in with an access token that has write permission).
+4. **Space settings → Variables and secrets:** the same variables as the Railway table above (`APP_ENV=prod`, `DATABASE_URL`=Neon string, `FRONTEND_ORIGIN`, `GOOGLE_CLIENT_ID`, `ALLOWED_USERS`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `MCP_MODE`, ...). The API URL is `https://<user>-<name>.hf.space`.
+5. **Vercel:** as in step 4 above, with `NEXT_PUBLIC_API_URL` set to that URL.
+6. A free Space sleeps after 48 hours without traffic and wakes on the next visit (about a minute). Docs/Gmail over MCP need a reachable HTTPS MCP server (`MCP_URL`); until then run with `MCP_MODE=mock`.
+
+Smaller hosts (about 512 MB, e.g. Render free): `RERANK=off` and `RUN_WORKER_IN_API=true` cut the footprint to about 550 MB, still too much; they are kept as switches, not as a supported deployment. Quality on the shipped index (48 questions): hybrid + reranker 42/48, MRR 0.806; without reranker 42/48, MRR 0.772; BM25 only 40/48, MRR 0.730.
+
 ## LLM routing (probed with the real keys, 2026-12-08)
 
 | Agent | First choice | Fallback | Why |
