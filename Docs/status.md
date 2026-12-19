@@ -171,3 +171,9 @@ Full queue with approvals: `Docs/backlog.md`.
 **Final browser end-to-end (2026-12-19 13:32 IST, on PostgreSQL 16 + pgvector, live Gemini + Groq, MCP mocked): 58 passed, 0 failed, 0 warnings.** All 10 live questions drafted with the right routes; the weekly run reached `awaiting_approval` (3 themes, 207-word pulse, 3 verbatim quotes, 4 actions); 4 actions approved by clicking and executed by the worker; the explainer was published and a following question was answered by `CANONICAL_REUSE`; the five repeated exit-load questions surfaced in the pulse; no dead jobs, no PAN in any log, no browser console errors. Reproduce: `E2E_DATABASE_URL=postgresql+psycopg://... node e2e/run.mjs` (or without it for SQLite).
 
 **Still open:** deploy (your accounts), the five HDFC URLs, tier-1 approval for the Groww login help link, indexing Motilal/Axis/Mirae (needs Git LFS or a release asset first), and the free-tier LLM quotas, which will not carry real traffic.
+
+## Hosting research and small-host validation (2026-12-19, later)
+
+- Render needs a card (owner confirmed) and has 512 MB; Hugging Face free Docker Spaces are closed to new accounts; Railway is paid. See "Free hosting" in `Docs/deploy.md` for the sourced table.
+- Added opt-in switches `RERANK=off`, `RUN_WORKER_IN_API=true` and a float16 in-memory index; defaults unchanged. `E2E_LITE=1 node e2e/run.mjs` runs the whole browser suite in that configuration: 58 passed, 0 failed, 1 warning (the explainer-reuse question was answered `FALLBACK_NOT_COVERED` in that run; it passed in the full configuration, so it is LLM-wording-dependent), peak process memory 863 MB.
+- Not done: a free hosted backend. The only remaining no-card candidate is Streamlit Community Cloud (UI rebuild required); MCP has no free host (mock mode when hosted).

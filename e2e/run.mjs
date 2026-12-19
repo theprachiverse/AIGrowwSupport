@@ -46,6 +46,9 @@ const baseEnv = {
   FRONTEND_ORIGIN: WEB,
   PYTHONUNBUFFERED: '1',
 };
+// E2E_LITE=1: the small-host configuration (one process: API + worker thread, no reranker): what a 512 MB free host runs.
+const LITE = process.env.E2E_LITE === '1';
+if (LITE) Object.assign(baseEnv, { RERANK: 'off', RUN_WORKER_IN_API: 'true' });
 const uvRun = (args, opts = {}) => spawnSync('uv', ['run', ...args], { cwd: path.join(ROOT, 'backend'), env: baseEnv, encoding: 'utf8', ...opts });
 function start(name, cmd, args, { cwd, env }) {
   const log = fs.openSync(path.join(OUT, `${name}.log`), 'w');
@@ -108,7 +111,7 @@ if (!NO_BUILD) {
 }
 
 start('api', 'uv', ['run', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(API_PORT), '--no-access-log'], { cwd: path.join(ROOT, 'backend'), env: baseEnv });
-start('worker', 'uv', ['run', 'python', '-m', 'app.worker'], { cwd: path.join(ROOT, 'backend'), env: baseEnv });
+if (!LITE) start('worker', 'uv', ['run', 'python', '-m', 'app.worker'], { cwd: path.join(ROOT, 'backend'), env: baseEnv });
 start('web', 'npx', ['next', 'start', '-p', String(WEB_PORT)], { cwd: path.join(ROOT, 'frontend'), env: { ...process.env, PORT: String(WEB_PORT), NEXTAUTH_URL: WEB, NEXTAUTH_SECRET: 'e2e-only-secret-not-used-anywhere-else-0123456789' } });
 await waitFor(async () => { try { return (await api('/health')).status === 200; } catch { return false; } }, { timeout: 120000, what: 'API /health' });
 await waitFor(async () => { try { return (await fetch(WEB)).status < 500; } catch { return false; } }, { timeout: 120000, what: 'web server' });
@@ -293,6 +296,10 @@ const real = consoleErrors.filter((e) => !/favicon|Failed to load resource.*(401
 check('no browser console errors', real.length === 0, real.slice(0, 3).join(' | '), false);
 
 await browser.close();
+if (LITE && process.platform === 'win32') {  // the number that decides whether a small host can run this
+  const ps = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'app.main:app' } | ForEach-Object { (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).PeakWorkingSet64 } | Sort-Object -Descending | Select-Object -First 1"], { encoding: 'utf8' });
+  console.log(`API+worker process peak memory over the whole run: ${(Number(ps.stdout.trim()) / 1e6).toFixed(0)} MB`);
+}
 killAll();
 const hardFail = results.filter((x) => !x.ok && x.hard);
 const warn = results.filter((x) => !x.ok && !x.hard);

@@ -91,7 +91,20 @@ Full retrieval quality (reranker on), no card, no Railway. Needs a Hugging Face 
 5. **Vercel:** as in step 4 above, with `NEXT_PUBLIC_API_URL` set to that URL.
 6. A free Space sleeps after 48 hours without traffic and wakes on the next visit (about a minute). Docs/Gmail over MCP need a reachable HTTPS MCP server (`MCP_URL`); until then run with `MCP_MODE=mock`.
 
-Smaller hosts (about 512 MB, e.g. Render free): `RERANK=off` and `RUN_WORKER_IN_API=true` cut the footprint to about 550 MB, still too much; they are kept as switches, not as a supported deployment. Quality on the shipped index (48 questions): hybrid + reranker 42/48, MRR 0.806; without reranker 42/48, MRR 0.772; BM25 only 40/48, MRR 0.730.
+## Free hosting: what research and measurement found (2026-12-19)
+
+No host was found that is free, needs no card, stays always on and has the roughly 1 GB the backend needs. Sources are mostly third-party blogs: check each provider's own page.
+
+| Piece | Free route | Verdict |
+|---|---|---|
+| Frontend | Vercel Hobby (free, personal use, no card reported) | Fine. |
+| Database | Neon free (1 GB, 100 compute-hours a month, pauses after 5 idle minutes, no card); Supabase free also pauses after a week idle | Fine; pgvector on free plans not confirmed in sources. |
+| Backend | **Render free: asks for a card (confirmed by the owner) and has only 512 MB. Hugging Face: new free accounts cannot start a Docker Space (HTTP 402). Railway: paid. Oracle, Fly.io, Koyeb: card.** | Closed under "no card, no money". |
+| Backend | Streamlit Community Cloud (free, no card, up to about 2.7 GB, throttles past about 690 MB, sleeps after 12 h, public GitHub repo) | Only candidate; needs the UI rebuilt in Streamlit. |
+| Google Docs/Gmail (MCP) | The server is Node; no free no-card host found | Mock mode when hosted, or run it from a laptop. |
+| LLM keys | Groq free tier reportedly cut to 10 requests/minute and 100/day from 2026-12-14 (unconfirmed); Gemini Flash-Lite about 500/day; Gemini free content may be used by Google | Fine for a demo, not for sustained use. |
+
+**Measured here** (`E2E_LITE=1 node e2e/run.mjs`: one process, `RERANK=off`, `RUN_WORKER_IN_API=true`): the whole demo (10 questions, weekly run, approvals, explainer) passes, and the process peaks at **863 MB**. With the reranker and two processes it is above 1 GB. The embedding model cannot be dropped (question clustering, explainer reuse and the weekly loop use it), and the weekly pipeline loads scikit-learn and pandas (about 100 MB). So a 512 MB host cannot run the full product. Retrieval quality on the shipped index (48 questions): hybrid + reranker 42/48 (MRR 0.806), hybrid without reranker 42/48 (0.772), BM25 only 40/48 (0.730).
 
 ## LLM routing (probed with the real keys, 2026-12-08)
 
