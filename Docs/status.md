@@ -4,7 +4,7 @@
 
 ## Summary (2026-12-19)
 
-**Everything in the problem statement is built and checked locally; the only thing not done is the act of deploying** (it needs your Railway, Vercel and Google accounts: steps in `Docs/deploy.md`). Backend: 465 tests (2 documented xfails), `ruff` and `mypy` clean. Evals: 41 pass. Frontend: 29 tests, `tsc`, ESLint and `next build` clean. **Browser end-to-end** (`node e2e/run.mjs`: real API + worker + Next.js + Chrome, live Groq/Gemini, MCP mocked): see "Session 2026-12-19" below for the last result.
+**Everything in the problem statement is built and checked locally; the only thing not done is the act of deploying** (it needs your Railway, Vercel and Google accounts: steps in `Docs/deploy.md`). Backend: 469 tests (2 documented xfails; 3 live-model tests are deselected by default), `ruff` and `mypy` clean. Evals: 41 pass. Frontend: 29 tests, `tsc`, ESLint and `next build` clean. **Browser end-to-end** (`node e2e/run.mjs`: real API + worker + Next.js + Chrome, live Groq/Gemini, MCP mocked): see "Session 2026-12-19" below for the last result.
 
 **What has still never run:** the Docker image build and `docker compose` (no Docker on this machine; Railway builds the image in its cloud); CI on GitHub; Google sign-in from a deployed Vercel domain (the client id and secret are not set); the Railway pgvector template. Live Docs/Gmail writes were verified on 2026-12-18 over stdio; the new HTTP transport to the MCP server is tested against a real Streamable-HTTP server, not against the deployed one.
 
@@ -89,7 +89,7 @@ Full queue with approvals: `Docs/backlog.md`.
 - Checks: `cd backend; uv run pytest; uv run ruff check .; uv run mypy app`. Evals: `make eval` (writes `Docs/evals.md`). Never run `ruff --fix` from the repo root: it rewrites `scripts/ml`.
 - Retrieval eval: `uv run --python 3.12 python scripts/ml/eval_retrieval.py -k 5 --show-misses`.
 - Re-collect reviews: `cd backend; uv run python -m app.scripts.collect_reviews --weeks 12`.
-- Git: local repository only, no remote. `data/corpus`, `data/index`, `data/incoming` and `logs` are **not** in git; copy the project folder to back them up.
+- Git: remote `github.com/theprachiverse/AIGrowwSupport` (public), `main`. `data/corpus`, `data/index`, `data/incoming` and `logs` are **not** in git; copy the project folder to back them up.
 
 ## Session 2026-12-18: PII false positives fixed, live MCP verified
 
@@ -187,3 +187,19 @@ Full queue with approvals: `Docs/backlog.md`.
 - **Peak process memory over the whole run:** 1369 MB with the reranker, 919 MB with `RERANK=false`. Streamlit Community Cloud's limit is reported (third-party sources, not confirmed on its own pages) as about 2.7 GB with throttling from about 690 MB, so **whether it fits has not been verified on the real host.**
 - Not run on the real host: Streamlit Community Cloud itself (needs your GitHub-linked account and a public repo).
 - **Plan of record:** deploy the Next.js frontend on Vercel first (no code change; only `NEXT_PUBLIC_API_URL` and the auth variables), then decide the backend host. Steps: `Docs/deploy.md`, "Plan of record".
+
+## Full re-verification (2026-12-19, end of day)
+
+Run on a clean working tree at commit `5a23d37`, nothing deployed anywhere:
+
+| Check | Result |
+|---|---|
+| `ruff check`, `mypy app` | clean (86 source files) |
+| Backend tests | 469 passed, 2 documented xfails, 3 live-model tests deselected |
+| Assembled-system evals (`evals/`) | 41 passed |
+| Streamlit headless tests | 6 passed |
+| Frontend: ESLint, `tsc`, vitest, `next build` | clean, 29 tests passed, 9 routes build |
+| Browser e2e, Next.js (`node e2e/run.mjs`, live Groq/Gemini, MCP mocked, SQLite) | **59 passed, 0 failed, 0 warnings**: 10 questions routed and cited, weekly run to `awaiting_approval` (3 themes, 209-word pulse), five repeated questions surfaced, 4 approvals executed, **canonical reuse answered a question from the published explainer**, no dead jobs, no console errors, no PAN in any log |
+| Browser e2e, Streamlit (`node e2e/streamlit.mjs`) | **25 passed, 0 failed, 1 warning**: the explainer-reuse question was answered by normal retrieval (soft, wording-dependent check); peak memory 1362 MB with the reranker |
+
+Decision (owner): **Anthropic is not used.** The `ANTHROPIC_API_KEY` was removed from the local `.env`; the code still supports Claude (`LLM_PROVIDER=anthropic` or `LLM_ROUTES`), but the API has no free tier, so the deployment runs on the free Groq and Gemini keys only. The key was never committed.

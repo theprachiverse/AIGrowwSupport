@@ -6,7 +6,7 @@
 
 ## Verdict
 
-**Built and tested: every functional requirement in sections 4 to 7, and exercised in a real browser (`node e2e/run.mjs`).** Two things the checklist in section 8 asks for are **not done**: the **deployment** (the kit for Railway + Vercel is ready, it needs your accounts) and a **corpus built on the five HDFC scheme URLs** (HDFC blocks the crawler and the URL list was never supplied: your decision).
+**Built and tested: every functional requirement in sections 4 to 7, and exercised in a real browser (`node e2e/run.mjs`: 59 passed, 0 failed on 2026-12-19; Streamlit version 25 passed, 0 failed).** Two things the checklist in section 8 asks for are **not done**: the **deployment** (the kit for Railway + Vercel is ready, it needs your accounts) and a **corpus built on the five HDFC scheme URLs** (HDFC blocks the crawler and the URL list was never supplied: your decision).
 
 Gaps this review found and fixed (each now has a regression test):
 
@@ -95,9 +95,9 @@ Status: **Covered** = automated test passes · **Partial** = tested only in part
 |---|---|
 | **A deployed web app** | **Not done: ready to deploy.** Railway (API + worker + pgvector Postgres + the Google MCP service) and Vercel (frontend) are configured; steps and every variable are in `Docs/deploy.md`. A free, no-card Streamlit version (`streamlit_app/`) is built and browser-tested locally (25 checks). Docker, CI and every real host have still never run. |
 | Weekly loop output from a Play Store CSV | Done (live W48) |
-| Response loop with the three agents | Done; live quality last measured in the 2026-12-18 end-to-end run (55/56 checks), not re-run today |
+| Response loop with the three agents | Done; live quality re-measured on 2026-12-19: 10 of 10 live questions routed and cited correctly in the browser end-to-end run (59/59 checks) |
 | Questions asked ≥ 5 times surface in the pulse | Done in tests, and shown live in the e2e run (five exit-load questions → one cluster → listed in the W48 pulse with count 5) |
-| Canonical reuse visibly demonstrated | Done in tests and the explainers view; the e2e run publishes the explainer through the UI, and the follow-up reuse question is asked (the last full run hit the free-tier quota before it was answered: see `Docs/status.md`) |
+| Canonical reuse visibly demonstrated | Done in tests and the explainers view; the 2026-12-19 browser run publishes the explainer through the UI and the follow-up question is answered by `CANONICAL_REUSE` (the Streamlit run answered it by normal retrieval: wording-dependent) |
 | All five UI views exist | Done |
 | Per-action approval gate for every Docs/Gmail write | Done |
 | Facts-only and PII rules enforced in code | Done (see the regex limit above) |
@@ -107,6 +107,6 @@ Status: **Covered** = automated test passes · **Partial** = tested only in part
 
 1. **Deployment.** The only item in section 8 not done. Needs your Railway and Vercel accounts, a Google OAuth web client and the MCP service's token (`Docs/deploy.md`).
 2. **The five HDFC scheme URLs.** HDFC's site returns 403 to our crawler and the Milestone 1 URL list was never supplied, so the corpus is other AMCs (SBI, UTI, Kotak, Invesco, Motilal Oswal, Axis, Mirae), AMFI, SEBI and Groww. The Source-limits rule is met; "use the five HDFC URLs as the corpus" is not literally met. Needs the URLs or your decision to accept the current corpus.
-3. **Real-model answer quality** was not re-measured beyond the e2e run (10 questions, all routed and cited correctly) and the 2026-12-18 run (55/56 checks).
+3. **Real-model answer quality** is measured only by the browser e2e runs (10 questions, all routed and cited correctly, 2026-12-19); there is no larger graded set.
 4. **Free-tier quotas.** Gemini and Groq free daily quotas are small; a long test session exhausts them (this happened during the e2e runs). The app now survives a Gemini outage (Groq `tool_use_failed` is recovered), but real traffic needs paid keys or a rate budget.
 5. **Pending action in your local database:** W48's "Append explainer to Google Doc" is at `needs_verification` there (approved while no document was configured; nothing was written). Choose "Not Found, Retry Approval" and approve it again.
