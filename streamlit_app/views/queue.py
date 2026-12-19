@@ -231,9 +231,10 @@ counts = {"all": len(items)}
 for i in items:
     counts[item_status(i)] = counts.get(item_status(i), 0) + 1
 st.write("")
-f1, f2, f3 = st.columns([3, 1.4, 2])
+# The status tabs get a full-width row of their own: five labels with counts do not fit a third of the page
+# (the last one, "Rejected", used to be clipped).
 show = (
-    f1.segmented_control(
+    st.segmented_control(
         "Status",
         [t[0] for t in TABS],
         default="all",
@@ -242,6 +243,7 @@ show = (
     )
     or "all"
 )
+f2, f3 = st.columns([1.4, 3])
 route = f2.selectbox("Route", list(ROUTES), format_func=ROUTES.get, label_visibility="collapsed")
 query = f3.text_input("Search", placeholder="Search questions or CE codes...", label_visibility="collapsed")
 

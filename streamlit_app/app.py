@@ -58,7 +58,6 @@ pages = {
 theme.brand()
 nav = st.navigation(pages)
 with st.sidebar:
-    st.markdown("---")
     st.markdown(
         f'<div style="font-size:13px;font-weight:600">Hi, {theme.esc(me.name.split()[0] if me.name else "User")}</div>'
         f'<div class="gw-meta">{theme.chip("Approver" if me.role == "approver" else "Support", "primary" if me.role == "approver" else "neutral")}</div>',

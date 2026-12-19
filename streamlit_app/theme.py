@@ -32,6 +32,8 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 h1, h2, h3 {{ letter-spacing: -0.02em; }}
 section[data-testid="stSidebar"] {{ background: {P["container"]}; border-right: 1px solid {P["outline"]}; }}
 section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {{ border-radius: 8px; font-size: 13px; font-weight: 550; }}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ padding-top: 0; }}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] [data-testid="stMarkdownContainer"] {{ margin-top: 0; }}
 section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {{
   background: {P["primary_container"]}; color: {P["on_primary_container"]}; }}
 div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 12px; }}
