@@ -79,10 +79,18 @@ def label_theme(
 
 
 def find_confusion(
-    *, run_id: int, themes: dict[int, list[tuple[int, str]]], names: dict[int, str], session: Session
-) -> ConfusionOut:
-    """themes: theme_id -> [(review_id, text)]. Retries once with feedback when the checks fail."""
+    *, run_id: int, themes: dict[int, list[tuple[int, str]]], names: dict[int, str], session: Session,
+    exclude: list[str] | None = None,
+) -> ConfusionOut:  # fmt: skip
+    """themes: theme_id -> [(review_id, text)]. Retries once with feedback when the checks fail. `exclude` lists confusions
+    already tried whose official documents did not answer them: a different one is asked for."""
     blocks = "\n\n".join(f"Theme {tid} ({names[tid]}):\n{_reviews_block(rows)}" for tid, rows in themes.items())
+    if exclude:
+        blocks += (
+            "\n\nAlready tried (the official fund, KYC and fee documents do NOT answer these, pick a different confusion, "
+            "ideally one about mutual fund investing, SIPs, redemption, KYC or charges that public documents explain):\n"
+            + "\n".join(f"- {x}" for x in exclude)
+        )
     allowed = {tid: {rid for rid, _ in rows} for tid, rows in themes.items()}
     feedback = ""
     for _attempt in range(2):

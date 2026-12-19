@@ -56,8 +56,8 @@ STEPS = [
     "rank",
     "confusion",
     "repeated_questions",
+    "explainer",  # before the pulse: the pulse's confusion line must describe the confusion the explainer answers
     "pulse",
-    "explainer",
     "validate",
     "create_actions",
 ]
@@ -67,6 +67,9 @@ STATUS_FOR_STEP = {
     "validate": "validating", "create_actions": "validating",
 }  # fmt: skip
 MAX_WORDS, MAX_PULSE_ATTEMPTS = 250, 3
+MAX_CONFUSION_TRIES = (
+    3  # distinct confusions tried before the run stops for a human (the corpus may not cover the first)
+)
 CONFUSION_REVIEWS_PER_THEME, LABEL_REVIEWS = 25, 20
 
 
@@ -273,12 +276,16 @@ def _top3(s: Session, ctx: Ctx) -> list[Theme]:
     return list(s.scalars(select(Theme).where(Theme.weekly_run_id == ctx.run_id, Theme.is_top3).order_by(Theme.rank)))
 
 
-def step_confusion(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+def _find_confusion(s: Session, ctx: Ctx, exclude: list[str] | None = None) -> llm_steps.ConfusionOut:
     top = _top3(s, ctx)
-    out = llm_steps.find_confusion(
+    return llm_steps.find_confusion(
         run_id=ctx.run_id, themes={t.id: _theme_reviews(s, t.id, CONFUSION_REVIEWS_PER_THEME) for t in top},
-        names={t.id: str(t.label) for t in top}, session=s,
+        names={t.id: str(t.label) for t in top}, session=s, exclude=exclude or [],
     )  # fmt: skip
+
+
+def step_confusion(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    out = _find_confusion(s, ctx)
     s.add(Confusion(weekly_run_id=ctx.run_id, theme_id=out.theme_id, statement=assert_clean(out.statement, what="confusion"),
                     evidence_review_ids=sorted(set(out.evidence_review_ids))))  # fmt: skip
 
@@ -414,13 +421,30 @@ def step_pulse(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
 
 
 def step_explainer(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
+    """Build the explainer for the week's confusion. The official corpus does not cover every complaint (it is mostly
+    fund documents, so a gripe about the broker's own charges has no answer in it): when the documents do not answer the
+    confusion, a different one is asked for, up to MAX_CONFUSION_TRIES, and the Confusion row becomes the one that was
+    answered. Only when all of them fail does the run stop for a human."""
     conf = s.scalars(select(Confusion).where(Confusion.weekly_run_id == ctx.run_id)).one()
-    try:
-        draft, seen = explainer_agent.build_explainer(
-            run_id=ctx.run_id, confusion=str(conf.statement), store=ctx.store, allowlist=ctx.allowlist, session=s
-        )
-    except llm_steps.StepFailed as e:
-        raise NeedsAttention(str(e)) from e
+    tried: list[str] = []
+    while True:
+        try:
+            draft, seen = explainer_agent.build_explainer(
+                run_id=ctx.run_id, confusion=str(conf.statement), store=ctx.store, allowlist=ctx.allowlist, session=s
+            )
+            break
+        except llm_steps.StepFailed as e:
+            tried.append(str(conf.statement))
+            if len(tried) >= MAX_CONFUSION_TRIES:
+                raise NeedsAttention(f"{e} [{len(tried)} confusions tried]") from e
+            try:
+                alt = _find_confusion(s, ctx, exclude=tried)
+            except llm_steps.StepFailed:
+                raise NeedsAttention(f"{e} [{len(tried)} confusion tried]") from e
+            conf.statement = assert_clean(alt.statement, what="confusion")
+            conf.theme_id, conf.evidence_review_ids = alt.theme_id, sorted(set(alt.evidence_review_ids))
+    if tried:
+        run.stats = {**run.stats, "confusions_skipped": tried}
     bullets, links = [], []
     for b in draft.bullets:
         hit = seen[b.chunk_id]

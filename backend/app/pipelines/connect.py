@@ -70,6 +70,10 @@ def repeated_questions(
 
 def after_draft(session: Session, q: Question, outcome: object) -> None:
     """Response-loop hook: cluster factual questions so repeats can surface in the pulse."""
+    if getattr(getattr(outcome, "decision", None), "route", None) == "APP_TROUBLE":
+        # no classifier ran: one shared cluster, so five "can't log in" questions in a week still surface in the pulse
+        assign_question_cluster(session, q, "The app is not working or I cannot log in", "app_login", None)
+        return
     cls = getattr(getattr(outcome, "decision", None), "cls", None)
     if cls is not None and cls.intent == "factual":
         assign_question_cluster(session, q, cls.canonical_question, cls.topic, cls.scheme)

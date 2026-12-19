@@ -18,7 +18,7 @@ from app.db.models import (
     ThemeReview,
     WeeklyRun,
 )
-from app.pipelines import connect
+from app.pipelines import connect, weekly_loop
 from app.pipelines.questions import create_question
 from app.pipelines.weekly_loop import MAX_WORDS, Ctx, run_weekly, validate_run, word_count
 from app.settings import settings
@@ -239,7 +239,10 @@ def test_context_spreads_excerpts_over_documents_and_shows_only_what_it_register
     assert set(tb.seen) == {"c1", "c2"}
 
 
-def test_judge_flagged_off_topic_bullets_are_dropped_or_the_run_fails(factory, store, allowlist, script, csv_path):
+def test_judge_flagged_off_topic_bullets_are_dropped_or_the_run_fails(
+    factory, store, allowlist, script, csv_path, monkeypatch
+):
+    monkeypatch.setattr(weekly_loop, "MAX_CONFUSION_TRIES", 1)
     script.explainer_off_topic = [2]  # of two bullets, one remains -> only one document -> repaired once, then fails
     write_csv(csv_path, reviews(30))
     rid = go(factory, store, allowlist)
@@ -372,3 +375,38 @@ def test_week_lock_is_released_after_a_run(factory, store, allowlist, script, cs
     write_csv(csv_path, reviews(30))
     runs = [go(factory, store, allowlist, force=bool(i)) for i in range(4)]  # more runs than pooled connections
     assert -1 not in runs
+
+
+# ---- the corpus may not answer the first confusion: a different one is tried before a human is needed ----
+
+
+def test_a_second_confusion_is_tried_when_the_documents_do_not_answer_the_first(
+    factory, store, allowlist, script, csv_path
+):
+    script.relevance_sequence = [False]  # the judge rejects the first explainer, accepts the next
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "awaiting_approval", run.attention_reason
+        conf = s.scalars(select(Confusion).where(Confusion.weekly_run_id == rid)).one()
+        pulse = s.scalars(select(Pulse).where(Pulse.weekly_run_id == rid)).one()
+        assert (
+            conf.statement == "Why is the exit load charged on redemption?"
+        )  # the answered confusion replaced the first
+        assert run.stats["confusions_skipped"] == ["Why does the withdrawal take so long to arrive?"]
+        assert len(s.scalars(select(Explainer).where(Explainer.weekly_run_id == rid)).all()) == 1
+        assert pulse.body  # the pulse is written after the explainer, from the final confusion
+    assert script.calls.count("confusion") == 2 and script.calls.index("explainer") < script.calls.index("pulse")
+
+
+def test_the_run_stops_for_a_human_only_after_every_confusion_failed(factory, store, allowlist, script, csv_path):
+    script.explainer_relevant = False
+    write_csv(csv_path, reviews(30))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "3 confusions tried" in run.attention_reason
+        assert s.scalar(select(func.count()).select_from(PendingAction)) == 0
+    assert script.calls.count("confusion") == 3  # the first plus two alternatives
+    assert script.calls.count("relevance") == weekly_loop.MAX_CONFUSION_TRIES

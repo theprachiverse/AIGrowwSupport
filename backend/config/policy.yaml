@@ -49,6 +49,15 @@ input_guards:
     - '\b(check|show|tell)\s+(me\s+)?my\b'
     - '\bmera\s+(paisa|paise|order|account|withdrawal|refund)\b'
 
+# Not a refusal: the person cannot use the app (log in, open it, it crashes). Answered deterministically with
+# fixed troubleshooting steps and no LLM call (APP_TROUBLE route). Checked after advice / comparison / returns guards and
+# BEFORE the account guard, so "I can't log in to my account" is help, not an account refusal.
+app_trouble:
+  - '\b(can\s?not|can''t|cant|unable\s+to|not\s+able\s+to|couldn''t|could\s+not|won''t\s+let\s+me)\s+(to\s+)?(log\s?in|login|sign\s?in|open\s+(the\s+)?(groww\s+)?app|access\s+(the\s+)?(groww\s+)?app|use\s+(the\s+)?(groww\s+)?app)\b'
+  - '\b(log\s?in|login|sign\s?in)\b[^.?]{0,25}\b(problem|issue|error|fail(ed|s|ing)?|not\s+working|stuck)\b'
+  - '\b(groww\s+)?(app|application)\b[^.?]{0,30}\b(not\s+(working|opening|loading|responding)|isn''t\s+(working|opening|loading)|crash(es|ed|ing)?|keeps?\s+(crashing|closing|stopping|hanging|freezing)|hang(s|ing)?|freez(es|ing)|won''t\s+(open|load)|is\s+down|too\s+slow)\b'
+  - '\b(white|black|blank)\s+screen\b'
+
 # Output side: phrases that must never appear in a draft body (arch 10.3).
 output_banned:
   - '\bwe\s+recommend\b'
@@ -70,3 +79,5 @@ template_links:
   REFUSE_ACCOUNT: https://www.mutualfundssahihai.com/en/how-lodge-complaint-sebi
   OUT_OF_DOMAIN: https://www.mutualfundssahihai.com/en/mutual-funds-basics
   FALLBACK_NOT_COVERED: https://www.mutualfundssahihai.com/en/mutual-funds-basics
+  # Swap for the Groww help article "I am unable to login to Groww" once the owner approves it as a tier-1 link (Docs/status.md).
+  APP_TROUBLE: https://www.mutualfundssahihai.com/en/how-lodge-complaint-sebi

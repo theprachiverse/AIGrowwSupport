@@ -10,7 +10,7 @@ from app.llm import client as llm
 from app.llm.client import StrictModel
 from app.scope import guards
 
-Route = Literal["FACTUAL", "REFUSE_ADVICE", "REFUSE_ACCOUNT", "OUT_OF_DOMAIN"]
+Route = Literal["FACTUAL", "REFUSE_ADVICE", "REFUSE_ACCOUNT", "OUT_OF_DOMAIN", "APP_TROUBLE"]
 _ACCOUNT_NOUN = re.compile(r"\b(account|folio|order|sip|redemption|withdrawal|payment|portfolio|balance|kyc)\b", re.I)
 _REDACTED = re.compile(r"\[REDACTED_[A-Z]+\]")
 _WORD = re.compile(r"[A-Za-z]{3,}")
@@ -55,6 +55,10 @@ def _system() -> str:
 
 def decide(text: str, *, question_id: int, pii_redacted: bool = False, session: Session | None = None) -> RouteDecision:
     hit = guards.check(text)
+    if hit is None or hit.category == "account_specific":
+        trouble = guards.app_trouble(text)
+        if trouble:  # D5: "can't log in / app not working" is help, not an account lookup; no LLM call
+            return RouteDecision("APP_TROUBLE", None, f"deterministic app-trouble pattern {trouble}", trouble)
     if hit:
         route: Route = "REFUSE_ACCOUNT" if hit.category == "account_specific" else "REFUSE_ADVICE"
         return RouteDecision(route, None, f"deterministic guard {hit.pattern_id}", hit.pattern_id)

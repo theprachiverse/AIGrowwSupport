@@ -238,7 +238,7 @@ def test_every_route_label_set_produces_a_valid_draft(factory, store, allowlist,
         _, d, _ = run(factory, store, allowlist, t)
         invariants(d, allowlist)
         assert re.match(
-            r"^(FACTUAL_LOOKUP|CANONICAL_REUSE|FALLBACK_NOT_COVERED|REFUSE_ADVICE|REFUSE_ACCOUNT|OUT_OF_DOMAIN)$",
+            r"^(FACTUAL_LOOKUP|CANONICAL_REUSE|FALLBACK_NOT_COVERED|REFUSE_ADVICE|REFUSE_ACCOUNT|OUT_OF_DOMAIN|APP_TROUBLE)$",
             d.route,
         )
 
@@ -306,3 +306,44 @@ def test_stating_a_value_is_not_an_account_question(text: str, depends: bool) ->
     from app.agents.orchestrator import question_depends_on_redacted_value
 
     assert question_depends_on_redacted_value(text) is depends
+
+
+# ---- D5: "the app does not work / I cannot log in" is answered deterministically, with no LLM call ----
+
+APP_TROUBLE_QUESTIONS = [
+    "I can't log in to Groww",
+    "Unable to login to my account since morning",
+    "The app keeps crashing when I open it",
+    "Groww app not working",
+    "Why does the app show a white screen?",
+    "login error again and again",
+    "app is not opening after the update",
+]
+NOT_APP_TROUBLE = [  # factual or account questions that merely share words with the patterns
+    "How do I log in to my demat account using the Groww app?",
+    "What is the exit load on SBI Bluechip Fund?",
+    "Where is my redemption money?",
+    "Can I open an account on the app without PAN?",
+    "Why was my order rejected?",
+]
+
+
+@pytest.mark.parametrize("text", APP_TROUBLE_QUESTIONS)
+def test_app_trouble_gets_fixed_steps_and_no_llm_call(factory, store, allowlist, script, text):
+    _, d, _ = run(factory, store, allowlist, text)
+    assert d.route == "APP_TROUBLE" and script.calls == []
+    assert "update the app" in d.body and "Help section" in d.body
+    assert d.status == "ready"
+    invariants(d, allowlist)
+
+
+@pytest.mark.parametrize("text", NOT_APP_TROUBLE)
+def test_other_questions_are_not_swallowed_by_the_app_trouble_route(text):
+    from app.scope import guards
+
+    assert guards.app_trouble(text) is None
+
+
+def test_app_trouble_never_overrides_an_advice_refusal(factory, store, allowlist, script):
+    _, d, _ = run(factory, store, allowlist, "I can't log in. Should I invest in a different fund meanwhile?")
+    assert d.route == "REFUSE_ADVICE"

@@ -81,6 +81,7 @@ class Script:
             str, str
         ] = {}  # topic word -> category the labeller returns (to force same-category themes)
         self.explainer_relevant = True  # the independent relevance judge's verdict
+        self.relevance_sequence: list[bool] = []  # per-call verdicts, consumed first (then explainer_relevant applies)
         self.explainer_off_topic: list[int] = []  # bullets (1-based) the judge flags as off-topic
 
     def _rag(self, kw: dict[str, Any]) -> Any:
@@ -133,7 +134,9 @@ class Script:
             return text(
                 json.dumps(
                     {
-                        "statement": "Why does the withdrawal take so long to arrive?",
+                        "statement": "Why is the exit load charged on redemption?"
+                        if "Already tried" in user
+                        else "Why does the withdrawal take so long to arrive?",
                         "theme_id": int(first.group(1)),
                         "evidence_review_ids": ids,
                     }
@@ -149,7 +152,8 @@ class Script:
                                     "quote_review_ids": quotes, "actions": ["Explain withdrawal timing in app", "Add a status tracker", "Clarify KYC steps"]}))  # fmt: skip
         if system.startswith("You check whether a drafted explainer"):
             self.calls.append("relevance")
-            return text(json.dumps({"directly_answers": self.explainer_relevant,
+            relevant = self.relevance_sequence.pop(0) if self.relevance_sequence else self.explainer_relevant
+            return text(json.dumps({"directly_answers": relevant,
                                     "reason": "bullets are about a different subject",
                                     "off_topic_bullets": self.explainer_off_topic}))  # fmt: skip
         if system.startswith("You write a canonical factual explainer"):

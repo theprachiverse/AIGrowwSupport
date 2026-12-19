@@ -16,6 +16,7 @@ class Policy:
     version: int
     input_guards: dict[str, list[re.Pattern[str]]]
     output_banned: list[re.Pattern[str]]
+    app_trouble: list[re.Pattern[str]]
     template_links: dict[str, str]
 
 
@@ -26,6 +27,7 @@ def load_policy(path: Path | str | None = None) -> Policy:
         version=int(raw["version"]),
         input_guards=guards,
         output_banned=[re.compile(p, re.I) for p in raw.get("output_banned", [])],
+        app_trouble=[re.compile(p, re.I) for p in raw.get("app_trouble", [])],
         template_links=dict(raw.get("template_links", {})),
     )
 

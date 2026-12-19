@@ -55,9 +55,11 @@ class ProviderUnavailable(ProviderError):
 class ProviderBadRequest(ProviderError):
     """HTTP 400/404/422. `code` is the provider's error code when it gives one (never request or output text)."""
 
-    def __init__(self, message: str, code: str | None = None) -> None:
+    def __init__(self, message: str, code: str | None = None, generation: str | None = None) -> None:
         super().__init__(message)
         self.code = code
+        # Groq `tool_use_failed` only: what the model wrote. Never logged or put in the message; see _recovered_answer.
+        self.generation = generation
 
 
 # --------------------------------------------------------------------------------------------- limits and cooldown
@@ -408,7 +410,7 @@ def _retry_after(r: httpx.Response) -> float | None:
     return None
 
 
-def _error_info(r: httpx.Response) -> tuple[str, str | None]:
+def _error_info(r: httpx.Response) -> tuple[str, str | None, str | None]:
     try:
         err = r.json()
         err = err[0] if isinstance(err, list) and err else err
@@ -417,9 +419,10 @@ def _error_info(r: httpx.Response) -> tuple[str, str | None]:
         code = str(code) if code is not None else None
         # Groq's failed_generation errors quote the model's output: keep the code, drop the message
         message = "" if code == "tool_use_failed" else str(err.get("message", ""))[:300]
-        return message, code
+        gen = err.get("failed_generation") if code == "tool_use_failed" else None
+        return message, code, (gen[:30000] if isinstance(gen, str) else None)
     except (ValueError, AttributeError):
-        return "", None
+        return "", None, None
 
 
 def _post(provider: str, body: dict[str, Any]) -> httpx.Response:
@@ -454,10 +457,46 @@ def _post(provider: str, body: dict[str, Any]) -> httpx.Response:
         if status == 413:
             raise ProviderUnavailable(f"{provider} request too large for the free-tier token limit")
         if status in (400, 404, 422):
-            message, code = _error_info(r)
-            raise ProviderBadRequest(message or f"HTTP {status}", code)
+            message, code, generation = _error_info(r)
+            raise ProviderBadRequest(message or f"HTTP {status}", code, generation)
         raise ProviderUnavailable(f"{provider} HTTP {status}")
     raise ProviderUnavailable(f"{provider} failed after {ATTEMPTS} attempts (last: {last})")
+
+
+def _recovered_answer(
+    exc: ProviderBadRequest, schema: dict[str, Any] | None, tool_names: frozenset[str] = frozenset()
+) -> Any | None:
+    """Groq's gpt-oss models, asked for a final JSON answer while tools are declared, sometimes emit that JSON in a form
+    Groq tries to parse as a tool call and rejects (`tool_use_failed`); the rejected text IS the finished answer. Use it as
+    ordinary text when, and only when, it is a JSON object that has every field the answer schema requires. Two shapes
+    occur: the bare answer object, and the answer wrapped as a call to a pseudo-tool, `{"name": "json", "arguments": {...}}`
+    (unwrapped only when that name is not one of the tools actually declared). A genuinely malformed tool call
+    (`<function=...>`) never starts with a brace and is not used. The text takes the same validation path as any model
+    output (schema parse, PII scan, grounding checks); it is never logged."""
+    gen = (exc.generation or "").strip()
+    if exc.code != "tool_use_failed" or not gen or not schema:
+        return None
+    if m := _FENCE.match(gen):
+        gen = m.group(1).strip()
+    if not gen.startswith("{"):
+        return None
+    try:
+        obj = json.loads(gen)
+    except ValueError:
+        return None
+    if isinstance(obj, dict) and set(obj) == {"name", "arguments"} and obj["name"] not in tool_names:
+        inner = obj["arguments"]
+        if isinstance(inner, str):
+            try:
+                inner = json.loads(inner)
+            except ValueError:
+                return None
+        obj, gen = inner, json.dumps(inner, ensure_ascii=False)
+    required = set(schema.get("required") or [])
+    if not isinstance(obj, dict) or not required or not required <= set(obj):
+        return None
+    data = {"choices": [{"message": {"content": gen}, "finish_reason": "stop"}]}
+    return parse_response(data, wants_json=True, request_id=None)
 
 
 _FORMAT_WORDS = ("response_format", "json_schema", "json schema", "structured", "json mode", "schema")
@@ -483,6 +522,10 @@ def complete(provider: str, model: str, kw: dict[str, Any]) -> Any:
                 else:
                     del body["response_format"]
                 continue
+            names = frozenset(str(t.get("name")) for t in (kw.get("tools") or []))
+            if (recovered := _recovered_answer(exc, schema, names)) is not None:
+                log.warning("llm_tool_use_failed_recovered provider=%s model=%s", provider, model)
+                return recovered
             raise
     data = r.json()
     return parse_response(data, wants_json=schema is not None, request_id=r.headers.get("x-request-id"))

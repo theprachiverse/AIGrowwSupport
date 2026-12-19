@@ -24,13 +24,23 @@ OUT_OF_DOMAIN = (
     "I can help only with factual questions about mutual funds, KYC and using the platform. "
     "The link below has general investor information."
 )
+APP_TROUBLE = (
+    "I can't see your account or fix technical faults from here. "
+    "Please update the app to the latest version, close and reopen it, check your internet connection, and try again. "
+    "If it still fails, contact support from the Help section inside the app, or use the link below for help with complaints."
+)
 NOT_COVERED = (
     "I couldn't find this in the official documents I searched: {docs}. "
     "Please check the official material at the link below."
 )
 MODEL_REFUSED = "I'm not able to answer this one. Please see the official material at the link below."
 
-TEMPLATE_BY_ROUTE = {"REFUSE_ADVICE": REFUSE_ADVICE, "REFUSE_ACCOUNT": REFUSE_ACCOUNT, "OUT_OF_DOMAIN": OUT_OF_DOMAIN}
+TEMPLATE_BY_ROUTE = {
+    "REFUSE_ADVICE": REFUSE_ADVICE,
+    "REFUSE_ACCOUNT": REFUSE_ACCOUNT,
+    "OUT_OF_DOMAIN": OUT_OF_DOMAIN,
+    "APP_TROUBLE": APP_TROUBLE,
+}
 
 
 @dataclass(frozen=True)

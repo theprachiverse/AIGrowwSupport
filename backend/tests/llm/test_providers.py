@@ -330,3 +330,77 @@ def test_numeric_provider_tool_call_ids_are_replaced_so_the_pii_guard_stays_quie
                          handlers={"s": lambda a: "ok"}, effort="low")  # fmt: skip
     assert res.text == "done"
     assert "15110015416382250077" not in json.dumps(net.body(1))
+
+
+# ---- Groq rejects a finished JSON answer as a "failed tool call": the answer inside is used, a real bad call is not ----
+
+
+def _use_groq_only(monkeypatch):
+    monkeypatch.setattr(settings, "llm_routes", {"rag": ["groq:openai/gpt-oss-120b"]})
+
+
+def _tool_use_failed(generation):
+    return httpx.Response(400, json={"error": {"code": "tool_use_failed", "message": "Failed to call a function",
+                                                "failed_generation": generation}})  # fmt: skip
+
+
+def test_a_finished_json_answer_rejected_as_a_tool_call_is_recovered(monkeypatch):
+    _use_groq_only(monkeypatch)
+    net = serve(_tool_use_failed('{"intent":"factual","topic":"x"}'))
+    res = llm.agent_turn(
+        agent="rag", subject=("question", 31), system="S", user="q", tools=[{"name": "t", "input_schema": {}}],
+        handlers={}, effort="low", output_schema=Out,
+    )  # fmt: skip
+    assert json.loads(res.text) == {"intent": "factual", "topic": "x"}
+    assert len(net.requests) == 1  # no fallback call was needed
+
+
+def test_a_malformed_tool_call_is_not_mistaken_for_an_answer(monkeypatch):
+    _use_groq_only(monkeypatch)
+    serve(_tool_use_failed('<function=search_corpus>{"query":"exit load"}</function>'))
+    with pytest.raises(LLMUnavailable):
+        llm.agent_turn(
+            agent="rag", subject=("question", 32), system="S", user="q", tools=[{"name": "t", "input_schema": {}}],
+            handlers={}, effort="low", output_schema=Out,
+        )  # fmt: skip
+
+
+def test_tool_arguments_missing_the_required_fields_are_not_an_answer(monkeypatch):
+    _use_groq_only(monkeypatch)
+    serve(_tool_use_failed('{"query":"exit load"}'))  # JSON, but not the answer schema
+    with pytest.raises(LLMUnavailable):
+        llm.agent_turn(
+            agent="rag", subject=("question", 33), system="S", user="q", tools=[{"name": "t", "input_schema": {}}],
+            handlers={}, effort="low", output_schema=Out,
+        )  # fmt: skip
+
+
+def test_a_recovered_answer_still_goes_through_the_pii_scan(monkeypatch):
+    _use_groq_only(monkeypatch)
+    serve(_tool_use_failed('{"intent":"factual","topic":"call 9876543210 now"}'))
+    with pytest.raises(PIILeakError):
+        llm.agent_turn(
+            agent="rag", subject=("question", 34), system="S", user="q", tools=[{"name": "t", "input_schema": {}}],
+            handlers={}, effort="low", output_schema=Out,
+        )  # fmt: skip
+
+
+def test_an_answer_wrapped_as_a_call_to_a_json_pseudo_tool_is_unwrapped(monkeypatch):
+    _use_groq_only(monkeypatch)
+    wrapped = json.dumps({"name": "json", "arguments": {"intent": "factual", "topic": "x"}}, indent=2)
+    serve(_tool_use_failed(wrapped))
+    res = llm.agent_turn(
+        agent="rag", subject=("question", 35), system="S", user="q", tools=[{"name": "t", "input_schema": {}}],
+        handlers={}, effort="low", output_schema=Out,
+    )  # fmt: skip
+    assert json.loads(res.text) == {"intent": "factual", "topic": "x"}
+
+
+def test_a_wrapped_call_to_a_real_declared_tool_is_not_an_answer(monkeypatch):
+    _use_groq_only(monkeypatch)
+    serve(_tool_use_failed(json.dumps({"name": "t", "arguments": {"intent": "factual", "topic": "x"}})))
+    with pytest.raises(LLMUnavailable):
+        llm.agent_turn(
+            agent="rag", subject=("question", 36), system="S", user="q", tools=[{"name": "t", "input_schema": {}}],
+            handlers={}, effort="low", output_schema=Out,
+        )  # fmt: skip
