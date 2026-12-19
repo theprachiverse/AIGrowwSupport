@@ -31,6 +31,13 @@ if not approver:
     )
 
 data = {key: core.get("/actions", status=key) for key, _ in TABS}
+waiting = len(data["awaiting_approval"])
+if approver and waiting:
+    theme.notice(
+        "warn",
+        f"<b>{waiting} {'action is' if waiting == 1 else 'actions are'} waiting for your decision.</b> Each approval covers exactly one action and the exact payload shown below.",
+        "pending_actions",
+    )
 tab_objs = st.tabs([f"{label}  {len(data[key])}" for key, label in TABS])
 
 
@@ -41,12 +48,12 @@ def done(msg: str, kind: str = "success") -> None:
 
 def card(a: dict, key: str) -> None:
     d, w = a["destination"], a.get("weekly_run")
-    with st.container(key=f"card_{key}_{a['id']}"):
+    aid = a["id"]
+    with st.container(key=f"card_{key}_{aid}"):
         wk = f" · {w['iso_year']}-W{w['iso_week']:02d}" if w else ""
-        st.html(
-            f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div>'
-            f'<div class="gw-meta">Action #{a["id"]}{wk}</div><div class="gw-q" style="margin-bottom:0">{theme.esc(labels.action(a["type"]))}</div></div>'
-            f'<div style="flex:none">{theme.status_chip(a["status"], "Approved & executed" if a["status"] == "executed" else None)}</div></div>'
+        theme.card_head(
+            f'<div class="gw-eyebrow">Action #{aid}{wk}</div><div class="gw-q sm">{theme.esc(labels.action(a["type"]))}</div>',
+            theme.status_chip(a["status"], "Approved & executed" if a["status"] == "executed" else None),
         )
         rows = [("Where", labels.destination(d.get("kind")))]
         if d.get("kind") == "google_doc":
@@ -73,55 +80,62 @@ def card(a: dict, key: str) -> None:
         if a.get("validators"):
             theme.section("Checks")
             theme.checks(a["validators"])
-        st.html(
-            f'<div class="gw-meta">payload hash <span class="gw-hash">{theme.esc(a["payload_hash"][:16])}…</span>'
-            + (f" &nbsp;·&nbsp; approved by {theme.esc(a['approved_by'])}" if a.get("approved_by") else "")
-            + "</div>"
-        )
         if a.get("error"):
             theme.notice("err", theme.esc(a["error"]))
         if a.get("external_url"):
             st.html(f'<a href="{theme.esc(a["external_url"])}" target="_blank" rel="noopener noreferrer">{theme.icon("open_in_new", size=15)} Open result</a>')
+        hash_line = (
+            f'<div class="gw-meta">Bound to payload hash <span class="gw-hash">{theme.esc(a["payload_hash"][:16])}…</span>'
+            + (f" · approved by {theme.esc(a['approved_by'])}" if a.get("approved_by") else "")
+            + "</div>"
+        )
         s = a.get("send")
-        if a["status"] == "awaiting_approval" and approver:
-            _, c1, c2 = st.columns([3, 2.2, 1])
-            if c1.button("Approve & execute this action", key=f"ok_{key}_{a['id']}", type="primary", width="stretch"):
-                try:
-                    core.post(f"/actions/{a['id']}/approve", {"payload_hash": a["payload_hash"]})
-                    done(f"Action #{a['id']} approved: the worker is executing it.")
-                except ApiError as e:
-                    if e.status == 409:
-                        done("Content changed; review again. Reloaded latest payload from server.", "warning")
-                    st.error(f"Approval failed: {e}")
-            if c2.button("Reject", key=f"no_{key}_{a['id']}", width="stretch"):
-                try:
-                    core.post(f"/actions/{a['id']}/reject")
-                    done(f"Action #{a['id']} rejected.")
-                except ApiError as e:
-                    st.error(f"Rejection failed: {e}")
-        if a["status"] == "needs_verification" and approver:
-            st.caption("The write may or may not have happened. Check the destination, then record the outcome.")
-            c1, c2, _ = st.columns([1.4, 1.8, 3])
-            for col, outcome, label in (
-                (c1, "executed", "It was written"),
-                (c2, "not_executed", "Not found, retry approval"),
-            ):
-                if col.button(label, key=f"v_{outcome}_{key}_{a['id']}", width="stretch"):
+        decide = a["status"] == "awaiting_approval" and approver
+        verify = a["status"] == "needs_verification" and approver
+        send = a["status"] == "executed" and s and s.get("enabled") and approver
+        with st.container(key=f"foot_{key}_{aid}"):  # the decision sits in one bar at the foot of the card
+            if decide:
+                c0, c1, c2 = st.columns([3.2, 2.6, 1.2], vertical_alignment="center")
+                c0.html(hash_line)
+                if c1.button("Approve & execute this action", key=f"ok_{key}_{aid}", type="primary", width="stretch"):
                     try:
-                        core.post(f"/actions/{a['id']}/mark-verified", {"outcome": outcome})
-                        done("Outcome recorded.")
+                        core.post(f"/actions/{aid}/approve", {"payload_hash": a["payload_hash"]})
+                        done(f"Action #{aid} approved: the worker is executing it.")
                     except ApiError as e:
-                        st.error(f"Verification failed: {e}")
-        if a["status"] == "executed" and s and s.get("enabled") and approver:
-            if s.get("can_send"):
-                if st.button("Send Pulse Email to Growth Team", key=f"send_{key}_{a['id']}"):
+                        if e.status == 409:
+                            done("Content changed; review again. Reloaded latest payload from server.", "warning")
+                        st.error(f"Approval failed: {e}")
+                if c2.button("Reject", key=f"no_{key}_{aid}", width="stretch"):
                     try:
-                        core.post(f"/actions/{a['id']}/send", {"payload_hash": a["payload_hash"]})
-                        done("Send queued.")
+                        core.post(f"/actions/{aid}/reject")
+                        done(f"Action #{aid} rejected.")
                     except ApiError as e:
-                        st.error(f"Send failed: {e}")
-            elif s.get("status"):
-                st.caption(f"Send status: {labels.status(s['status']).lower()}")
+                        st.error(f"Rejection failed: {e}")
+            else:
+                st.html(hash_line)
+            if verify:
+                st.caption("The write may or may not have happened. Check the destination, then record the outcome.")
+                c1, c2, _ = st.columns([1.5, 2.2, 3])
+                for col, outcome, label in (
+                    (c1, "executed", "It was written"),
+                    (c2, "not_executed", "Not found, retry approval"),
+                ):
+                    if col.button(label, key=f"v_{outcome}_{key}_{aid}", width="stretch"):
+                        try:
+                            core.post(f"/actions/{aid}/mark-verified", {"outcome": outcome})
+                            done("Outcome recorded.")
+                        except ApiError as e:
+                            st.error(f"Verification failed: {e}")
+            if send:
+                if s.get("can_send"):
+                    if st.button("Send Pulse Email to Growth Team", key=f"send_{key}_{aid}"):
+                        try:
+                            core.post(f"/actions/{aid}/send", {"payload_hash": a["payload_hash"]})
+                            done("Send queued.")
+                        except ApiError as e:
+                            st.error(f"Send failed: {e}")
+                elif s.get("status"):
+                    st.caption(f"Send status: {labels.status(s['status']).lower()}")
 
 
 for (key, _label), tab in zip(TABS, tab_objs, strict=True):

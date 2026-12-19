@@ -1,17 +1,20 @@
-# Base theme = dark navy + cyan (the identity of the app). The Light/Dark switch in the sidebar is handled by
+# First-paint theme = the light palette (the product default). The Light/Dark switch in the sidebar is handled by
 # streamlit_app/assets/gw.css (tokens per theme) and gw.js, which override every colour below; these values only matter
 # for the first paint and for the few native pieces CSS cannot reach.
 [theme]
-base = "dark"
-primaryColor = "#22d3ee"
-backgroundColor = "#0a1020"
-secondaryBackgroundColor = "#0f172a"
-textColor = "#e8eef9"
-borderColor = "#1d2a45"
-baseRadius = "6px"
-buttonRadius = "6px"
+base = "light"
+primaryColor = "#0f6b5c"
+backgroundColor = "#f7f7f4"
+secondaryBackgroundColor = "#f1f0eb"
+textColor = "#191c1a"
+borderColor = "#e7e5dd"
+baseRadius = "8px"
+buttonRadius = "8px"
 font = "sans-serif"
 codeFont = "monospace"
+
+[theme.sidebar]
+backgroundColor = "#f1f0eb"
 
 [server]
 headless = true

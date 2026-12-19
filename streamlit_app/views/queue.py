@@ -59,12 +59,11 @@ def card(i: dict) -> None:
                 flag_chips += theme.flag_chip(f)
         if q.get("pii_redacted") and "pii_redacted" not in seen:
             flag_chips += theme.chip(labels.flag("pii_redacted"), "warn")
-        st.html(
-            f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">'
-            f'<div style="min-width:0">{chips}<span class="gw-meta">#{q["id"]} · {theme.esc(theme.ago(q.get("received_at")))}</span></div>'
-            f'<div style="flex:none">{theme.status_chip(item_status(i))}</div></div>'
-            f'<div class="gw-q">{theme.esc(labels.text(q["text"]))}</div>{flag_chips}'
+        theme.card_head(
+            f'{chips}<span class="gw-meta">#{q["id"]} · {theme.esc(theme.ago(q.get("received_at")))}</span>',
+            theme.status_chip(item_status(i)),
         )
+        st.html(f'<div class="gw-q" style="margin-top:-6px">{theme.esc(labels.text(q["text"]))}</div>' + (f'<div class="gw-flags">{flag_chips}</div>' if flag_chips else ""))
         if not d:
             theme.notice("info", "Drafting: the agents are retrieving and checking sources…", "autorenew")
             return
@@ -103,20 +102,22 @@ def card(i: dict) -> None:
                     )
         if d["status"] in ("ready", "flagged"):
             key = f"d{d['id']}"
-            st.html(
-                f'<div class="gw-meta" style="display:flex;align-items:center;gap:6px;padding-left:18px">{theme.icon("task_alt", size=15)}{sentences(d["body"])} of 3 sentences · {"1" if d.get("citation_url") else "0"} of 1 citation · PII clean</div>'
-            )
-            _, a, b, c = st.columns([5, 1.1, 1, 1.2])
-            if c.button("Approve draft", key=f"ap_{key}", type="primary", width="stretch"):
-                try:
-                    core.post(f"/drafts/{d['id']}/approve")
-                    done(f"Draft for question #{q['id']} approved.")
-                except ApiError as e:
-                    st.error(f"Approval failed: {e}")
-            if b.button("Edit draft", key=f"ed_{key}", width="stretch"):
-                st.session_state[f"edit_{key}"] = not st.session_state.get(f"edit_{key}", False)
-            if a.button("Reject", key=f"rj_{key}", type="tertiary", width="stretch"):
-                st.session_state[f"rej_{key}"] = not st.session_state.get(f"rej_{key}", False)
+            with st.container(key=f"foot_{key}"):  # one decision bar: what was checked on the left, the three actions on the right
+                m, a, b, c = st.columns([4.6, 1.05, 1.25, 1.6], vertical_alignment="center")
+                m.html(
+                    f'<div class="gw-meta" style="display:flex;align-items:center;gap:6px">{theme.icon("task_alt", size=16)}'
+                    f'{sentences(d["body"])} of 3 sentences · {"1" if d.get("citation_url") else "0"} of 1 citation · PII clean</div>'
+                )
+                if c.button("Approve draft", key=f"ap_{key}", type="primary", width="stretch"):
+                    try:
+                        core.post(f"/drafts/{d['id']}/approve")
+                        done(f"Draft for question #{q['id']} approved.")
+                    except ApiError as e:
+                        st.error(f"Approval failed: {e}")
+                if b.button("Edit draft", key=f"ed_{key}", width="stretch"):
+                    st.session_state[f"edit_{key}"] = not st.session_state.get(f"edit_{key}", False)
+                if a.button("Reject", key=f"rj_{key}", type="tertiary", width="stretch"):
+                    st.session_state[f"rej_{key}"] = not st.session_state.get(f"rej_{key}", False)
             if st.session_state.get(f"edit_{key}"):
                 with st.form(f"form_edit_{key}", border=False):
                     new = st.text_area("Edit reply (re-checked by the validators on save)", d["body"], height=120)
@@ -187,27 +188,29 @@ def render_list(show: str, route: str, query: str) -> None:
 theme.header("Support Queue", "Review AI-drafted responses grounded in official AMC, AMFI, SEBI & Groww sources")
 theme.toast_from_state()
 
-with st.form("ask", clear_on_submit=True, border=False):
-    c1, c2 = st.columns([8, 1.2], vertical_alignment="center")
-    text = c1.text_input(
-        "Ask / test investor question",
-        placeholder="Ask or test an investor question (e.g. exit load, SIP KYC)…",
-        label_visibility="collapsed",
-    )
-    if c2.form_submit_button("Submit", type="primary", width="stretch"):
-        if len(text.strip()) < 3:
-            st.error("Type at least 3 characters.")
-        else:
-            try:
-                r = core.post("/questions", {"text": text.strip()})
-                done(
-                    f"Question #{r['id']} submitted. The PII firewall masked sensitive identifiers before processing."
-                    if r["pii_redacted"]
-                    else f"Question #{r['id']} submitted to the agentic support pipeline.",
-                    "warning" if r["pii_redacted"] else "success",
-                )
-            except ApiError as e:
-                st.error(f"Submit failed: {e}")
+with st.container(key="bar_ask"):  # the composer: the one place a person adds a question
+    st.html('<div class="gw-eyebrow">Ask a question</div>')
+    with st.form("ask", clear_on_submit=True, border=False):
+        c1, c2 = st.columns([8, 1.3], vertical_alignment="center")
+        text = c1.text_input(
+            "Ask / test investor question",
+            placeholder="Ask or test an investor question, for example: exit load on a flexi cap fund, SIP and KYC…",
+            label_visibility="collapsed",
+        )
+        if c2.form_submit_button("Submit", type="primary", width="stretch"):
+            if len(text.strip()) < 3:
+                st.error("Type at least 3 characters.")
+            else:
+                try:
+                    r = core.post("/questions", {"text": text.strip()})
+                    done(
+                        f"Question #{r['id']} submitted. The PII firewall masked sensitive identifiers before processing."
+                        if r["pii_redacted"]
+                        else f"Question #{r['id']} submitted to the agentic support pipeline.",
+                        "warning" if r["pii_redacted"] else "success",
+                    )
+                except ApiError as e:
+                    st.error(f"Submit failed: {e}")
 items = load()
 n_drafted = [i for i in items if i["draft"]]
 reuse = round(100 * sum(1 for i in n_drafted if i["draft"]["route"] == "CANONICAL_REUSE") / len(n_drafted)) if n_drafted else 0
@@ -218,7 +221,7 @@ theme.stats(
         {"label": "Pending review", "value": pending, "hint": "Drafts waiting for a decision", "tone": "warn" if pending else ""},
         {"label": "Canonical reuse rate", "value": f"{reuse}%", "hint": "Answered from approved explainers"},
         {"label": "Flagged for compliance", "value": flagged, "hint": "Need a closer look", "tone": "err" if flagged else ""},
-        {"label": "PII redacted", "value": sum(1 for i in items if i["question"].get("pii_redacted")), "hint": "Masked before any model saw it", "tone": "accent"},
+        {"label": "PII redacted", "value": sum(1 for i in items if i["question"].get("pii_redacted")), "hint": "Masked before any model saw it"},
     ]
 )
 
@@ -233,7 +236,6 @@ show = (
         default="all",
         format_func=lambda k: f"{dict(TABS)[k]}  {counts.get(k, 0)}",
         label_visibility="collapsed",
-        width="stretch",
     )
     or "all"
 )

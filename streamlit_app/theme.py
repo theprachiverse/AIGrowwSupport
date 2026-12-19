@@ -1,5 +1,5 @@
-"""Design system helpers for the Streamlit app: the same product identity as the Next.js app (navy + cyan, hairline panels,
-tabular numerals, Light/Dark switch), built from our own markup instead of Streamlit's defaults.
+"""Design system helpers for the Streamlit app: warm paper neutrals, ink text and one deep pine accent, hairline cards,
+tabular numerals, a Light (default) and a Dark theme, built from our own markup instead of Streamlit's defaults.
 
 Colours, spacing and widget overrides live in `assets/gw.css` (tokens per theme); the theme switch is `assets/gw.js`.
 Python only emits markup with `gw-*` classes. Every dynamic string goes through `esc()` before it reaches the page.
@@ -169,7 +169,7 @@ def panel_head(title: str, desc: str = "", right: str = "") -> None:
 def stats(items: list[dict[str, Any]]) -> None:
     """One strip of figures (label, value, hint, tone), not four separate cards."""
     cells = "".join(
-        f'<div class="gw-stat {esc(i.get("tone", ""))}"><div class="l">{esc(i["label"])}</div>'
+        f'<div class="gw-stat {esc(i.get("tone", ""))}"><div class="l"><i></i>{esc(i["label"])}</div>'
         f'<div class="v">{esc(i["value"])}</div><div class="h">{esc(i.get("hint", ""))}</div></div>'
         for i in items
     )
@@ -179,7 +179,8 @@ def stats(items: list[dict[str, Any]]) -> None:
 def notice(kind: str, text_html: str, ico: str | None = None) -> None:
     """kind: info | ok | warn | err. `text_html` must already be escaped (use esc() on dynamic parts)."""
     ico = ico or {"info": "info", "ok": "check_circle", "warn": "warning", "err": "error"}.get(kind, "info")
-    st.html(f'<div class="gw-notice {kind}" role="status">{icon(ico, fill=True)}<div>{text_html}</div></div>')
+    lead = '<span class="gw-spin"></span>' if ico == "spin" else icon(ico, fill=True)
+    st.html(f'<div class="gw-notice {kind}" role="status">{lead}<div>{text_html}</div></div>')
 
 
 def empty(ico: str, title: str, msg: str = "") -> None:
@@ -193,13 +194,76 @@ def toast_from_state() -> None:
         notice({"success": "ok", "warning": "warn", "error": "err"}.get(kind, "info"), esc(msg))
 
 
-def rank_row(rank: int, label: str, value: int, maximum: int, top: bool, share: int | None = None, desc: str = "") -> str:
+def rank_row(rank: int, label: str, value: int, maximum: int, top: bool, share: int | None = None, desc: str = "", plain: bool = False, unit: str = "") -> str:
+    """One ranked line: rank, name, count and share on the first line, a thin bar, then the description (two lines at most)."""
     pct = 0 if maximum <= 0 else max(2, round(100 * value / maximum))
     shr = f"<i>{share}%</i>" if share is not None else ""
     d = f'<div class="d">{esc(desc)}</div>' if desc else ""
     return (
-        f'<div class="gw-row{" top" if top else ""}"><span class="n">{rank:02d}</span><span class="t">{esc(label)}</span>'
-        f'<span class="m">{value}{shr}</span><div class="b"><i style="width:{pct}%"></i></div>{d}</div>'
+        f'<div class="gw-row{" top" if top else ""}{" plain" if plain else ""}"><span class="n">{rank:02d}</span><span class="t">{esc(label)}</span>'
+        f'<span class="m"><b>{value}{esc(unit)}</b>{shr}</span><div class="b"><i style="width:{pct}%"></i></div>{d}</div>'
+    )
+
+
+def action_row(kind: str, title: str, where: str, status_html: str, first: bool = False) -> str:
+    """One approval action in a list: a small icon tile for the destination, what it does, where it goes and its status."""
+    ico = {"google_doc": "description", "gmail_draft": "mail", "gmail_send": "mail"}.get(kind, "publish")
+    return (
+        f'<div class="gw-act{" first" if first else ""}"><span class="ic">{icon(ico)}</span>'
+        f'<div><b>{esc(title)}</b><span class="w">{esc(where)}</span></div>{status_html}</div>'
+    )
+
+
+def bullets(items: list[tuple[str, str]]) -> str:
+    """(text, source label) pairs as a quiet bulleted list."""
+    return (
+        '<ul class="gw-bul">'
+        + "".join(f"<li>{esc(t)}" + (f'<span class="src">{esc(src)}</span>' if src else "") + "</li>" for t, src in items)
+        + "</ul>"
+    )
+
+
+def link_list(urls: list[str], label: Any = None) -> str:
+    """Outbound links, rendered as short host-style labels; the full URL stays in the href."""
+    label = label or (lambda u: u.removeprefix("https://").removeprefix("http://").removeprefix("www.").rstrip("/"))
+    return (
+        '<div class="gw-links">'
+        + "".join(
+            f'<a href="{esc(u)}" target="_blank" rel="noopener noreferrer">{icon("open_in_new", size=15)}{esc(label(u))}</a>' for u in urls
+        )
+        + "</div>"
+    )
+
+
+# the weekly loop, grouped into five phases a person can follow
+PHASES = ["Read reviews", "Find themes", "Spot confusion", "Draft the pulse", "Check and queue"]
+_ORDER = ["ingest", "cluster", "label", "rank", "confusion", "repeated_questions", "explainer", "pulse", "validate", "create_actions"]
+_PHASE_END = ["ingest", "rank", "repeated_questions", "pulse", "create_actions"]  # last backend step of each phase
+
+
+def stepper(last_done: str | None) -> None:
+    """Progress of a run in flight. `last_done` is the last finished backend step (None: nothing finished yet)."""
+    finished = _ORDER.index(last_done) + 1 if last_done in _ORDER else 0
+    done = [finished > _ORDER.index(end) for end in _PHASE_END]
+    current = next((i for i, d in enumerate(done) if not d), len(PHASES))
+    items = []
+    for i, name in enumerate(PHASES):
+        state = "done" if done[i] else "now" if i == current else ""
+        mark = icon("check", size=14) if state == "done" else ""
+        items.append(f'<li class="{state}"><span class="s">{mark}</span>{esc(name)}</li>')
+    st.html(f'<ol class="gw-steps" aria-label="Run progress">{"".join(items)}</ol>')
+
+
+def card_head(left_html: str, right_html: str = "") -> None:
+    """Top line of an item card: identity on the left (already escaped), status on the right."""
+    st.html(f'<div class="gw-chead"><div class="l">{left_html}</div><div class="r">{right_html}</div></div>')
+
+
+def run_bar(status_html: str, title: str, sub: str, summary: str = "") -> None:
+    """Which run is on screen: status, week, date range and, when there are actions, how far approval has got."""
+    tail = f'<span class="sum">{esc(summary)}</span>' if summary else ""
+    st.html(
+        f'<div class="gw-runbar"><div class="who">{status_html}<span class="ttl">{esc(title)}</span><span class="sub">{esc(sub)}</span></div>{tail}</div>'
     )
 
 
@@ -249,19 +313,18 @@ def nav_label(text: str) -> None:
 
 
 def theme_switch() -> None:
+    """Light / Dark. aria-pressed starts at light (the default); assets/gw.js keeps it in step with the saved choice."""
     st.html(
-        '<div class="gw-seg" role="group" aria-label="Theme">'
-        f'<button type="button" data-mode="light" aria-label="Light theme">{icon("light_mode", size=16)}Light</button>'
-        f'<button type="button" data-mode="dark" aria-label="Dark theme">{icon("dark_mode", size=16)}Dark</button></div>'
-        "<style>html:not([data-gw='light']) .gw-seg button[data-mode='dark'],html[data-gw='light'] .gw-seg button[data-mode='light']"
-        "{background:var(--gw-surface);color:var(--gw-text);box-shadow:0 0 0 1px var(--gw-border-strong)}</style>"
+        '<div><div class="gw-side-lab">Appearance</div><div class="gw-seg" role="group" aria-label="Theme">'
+        f'<button type="button" data-mode="light" aria-pressed="true" aria-label="Light theme">{icon("light_mode", size=16)}Light</button>'
+        f'<button type="button" data-mode="dark" aria-pressed="false" aria-label="Dark theme">{icon("dark_mode", size=16)}Dark</button></div></div>'
     )
 
 
 def firewall_status() -> None:
     st.html(
         '<div class="gw-fw" title="Every message is scrubbed of personal data (PAN, Aadhaar, phone, email) before it reaches an LLM">'
-        '<span class="gw-dot"></span><span>PII firewall: active</span></div>'
+        f'{icon("verified_user", fill=True)}<span>PII firewall active</span></div>'
     )
 
 

@@ -104,3 +104,15 @@ APP_ENV=dev STREAMLIT_LOCAL_DEV_USER=you@example.com GMAIL_SEND_ENABLED=false uv
 ```
 
 `GMAIL_SEND_ENABLED=` (empty) in a local `.env` makes the backend settings fail to parse; set it to `false` or remove the line.
+
+## 6. Third pass: new visual identity (light by default)
+
+Why: the navy and cyan look read as a generic dashboard, was blue-heavy and cramped. This pass replaced the palette, the shell and every page's layout; the backend, API calls, widget keys and approval flow are untouched (`git diff backend/` is empty).
+
+- **Palette** (`assets/gw.css`): warm paper canvas `#f7f7f4`, white cards, ink text, one deep pine accent `#0f6b5c` for the primary action, active item, progress and focus. Success is a different green, pending is amber, errors are brick red, info is slate. **Light is the default** (`:root`); `html[data-gw="dark"]` is a separate palette (near-black green-grey surfaces, softer teal accent `#36a698`), not an inversion. Token parity, WCAG AA contrast of every text pair and the "no angle bracket in the CSS" rule are tests.
+- **Theme switch** (`assets/gw.js`): saved in `localStorage` (`growwai-theme`), applied on `<html data-gw>`, no rerun; a MutationObserver re-syncs the switch after Streamlit re-renders the sidebar; the `storage` event syncs other tabs. Known limit: a user who saved Dark sees a brief light first paint (Streamlit has no pre-paint hook).
+- **Shell**: 272 px sidebar with a pulse-line brand mark, groups "Product" and "Support", the active item as a raised white row, count badges, and a bottom section (PII firewall status, Appearance switch, user, Sign out).
+- **Weekly Pulse**: controls in one card (Reporting period | ISO year, ISO week, Upload CSV, Run weekly loop), a run bar (status, week, dates), a five-phase progress tracker while a run works, one four-cell metric card, then themes and explainer on the left, approvals (accent top edge when something awaits), repeated questions on the right, and the pulse as a document.
+- **Approvals / Queue / Explainers / Sources**: item cards with a head (identity, status), body, and one decision bar at the foot; quiet disclosure rows; a bordered table; a pending-actions banner; icon tiles for empty states.
+- **Fixed on the way**: the "Reviews analysed" figure and the "too short to theme" hint read keys the backend never writes (`reviews_analysed`, `short_reviews_excluded`); they now read `clustered`, `reviews` and `short_excluded`. Icon glyphs inside popovers rendered as the word "upload"; Streamlit's own `dl` padding indented key-value lists.
+- **Checked**: `pytest ../streamlit_app/tests` 54 passed; `node e2e/streamlit-ui.mjs` 31 passed on an empty database and 32 against a seeded one; a scripted browser run of submit, approve draft, approve action, reject action and retire explainer; both themes on all pages at 1440, 1024, 820 and 390 px.

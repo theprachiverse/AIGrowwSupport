@@ -21,7 +21,7 @@ def age_days(iso: str | None) -> int | None:
 stale = [r for r in rows if (age_days(r.get("last_checked_at")) or 0) > 35 or not r.get("last_checked_at")]
 theme.stats(
     [
-        {"label": "Citable sources", "value": len(rows), "hint": "Pages a reply may cite", "tone": "accent"},
+        {"label": "Citable sources", "value": len(rows), "hint": "Pages a reply may cite"},
         {"label": "Publishers", "value": len({r["publisher"] for r in rows}), "hint": "AMCs, AMFI, SEBI, Groww"},
         {"label": "Not checked in 35 days", "value": len(stale), "hint": "Candidates for a re-crawl", "tone": "warn" if stale else ""},
     ]

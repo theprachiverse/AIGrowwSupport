@@ -1,4 +1,9 @@
-"""Weekly Product Pulse: reviews -> themes -> pulse + canonical explainer -> approval gate."""
+"""Weekly Product Pulse: reviews -> themes -> pulse + canonical explainer -> approval gate.
+
+Layout, top to bottom: page title, run controls (one card), the run being viewed (status, week, progress while it works),
+four headline figures, then two columns: what the reviews say (themes) on the left, what needs a person (approvals), what is
+asked again and again, and the explainer on the right, and finally the generated pulse as a document.
+"""
 
 import re
 import time
@@ -10,6 +15,8 @@ from streamlit_app import core, labels, theme
 from streamlit_app.core import ApiError
 
 TERMINAL = {"awaiting_approval", "completed", "needs_attention", "failed"}
+SHORT_STATUS = {"awaiting_approval": "Awaiting", "executed": "Executed", "needs_verification": "Verify", "rejected": "Rejected"}  # list rows are narrow
+
 
 def week_code(y: int, w: int) -> str:
     return f"{y}-W{w:02d}"
@@ -70,6 +77,26 @@ def host(url: str) -> str:
         return url
 
 
+def action_destination(a_type: str) -> tuple[str, str]:
+    """(icon kind, where it goes) for a pending-action type, in words a person uses."""
+    if a_type.startswith("GDOC"):
+        return "google_doc", "Google Doc"
+    if a_type.startswith("GMAIL"):
+        return "gmail_draft", "Gmail"
+    return "canonical", "Canonical explainers"
+
+
+def run_numbers(detail: dict) -> dict:
+    """The headline figures. The backend stores `reviews` (all reviews of the week), `clustered` (long enough to theme) and
+    `short_excluded`; older rows may carry `reviews_analysed`, so it is read first."""
+    stats = detail.get("stats") or {}
+    themes = detail["themes"]
+    total = int(stats.get("reviews") or 0)
+    analysed = int(stats.get("reviews_analysed") or stats.get("clustered") or 0) or sum(t["review_count"] for t in themes)
+    excluded = int(stats.get("short_reviews_excluded") or stats.get("short_excluded") or 0)
+    return {"analysed": analysed, "total": total, "excluded": excluded}
+
+
 def wait_for_first_run() -> None:
     """A fragment: after the very first run is queued there is nothing to show until the worker creates it."""
     if core.get("/weekly-runs"):
@@ -100,14 +127,14 @@ def render_themes(detail: dict, analysed: int) -> None:
     with st.container(key="panel_themes"):
         theme.panel_head(
             "Review themes",
-            f"{analysed:,} Play Store reviews analysed · trace a theme to read the reviews behind it" if analysed else "",
+            f"{analysed:,} reviews grouped by what they are about. The three highlighted themes feed the pulse." if analysed else "",
         )
         if not themes:
             st.caption("No themes were identified for this run.")
         top = max((t["review_count"] for t in themes), default=1)
         for t in themes:
             with st.container(key=f"trow_{t['id']}"):  # the hairline belongs to the whole row, button included
-                c1, c2 = st.columns([10, 2.6], vertical_alignment="center")
+                c1, c2 = st.columns([8, 2], vertical_alignment="top")
                 share = round(100 * t["review_count"] / analysed) if analysed else None
                 c1.html(theme.rank_row(t["rank"], t["label"], t["review_count"], top, t["is_top3"], share, t.get("description") or ""))
                 if c2.button("Trace", key=f"trace_{t['id']}", type="tertiary", icon=":material/manage_search:", help="Read the reviews behind this theme"):
@@ -121,7 +148,7 @@ def render_pulse(detail: dict) -> None:
         right = ""
         if pulse:
             right = theme.status_chip(pulse["status"], "Validated" if pulse["status"] == "validated" else None)
-        theme.panel_head(f"Generated pulse · revision {detail['revision']}", "", right)
+        theme.panel_head(f"Generated pulse · revision {detail['revision']}", "The one-page summary that goes to the growth team", right)
         if not pulse:
             theme.empty("hourglass_empty", "Not generated yet", "The pulse appears here when the run reaches that step.")
             return
@@ -142,13 +169,13 @@ def render_pulse(detail: dict) -> None:
                 "".join(
                     f'<div class="gw-li"><span class="n">{t["rank"]:02d}</span><div><b>{theme.esc(t["label"])}</b>'
                     + (f'<span class="x">{theme.esc(t["description"])}</span>' if t.get("description") else "")
-                    + f'</div><span class="c">{t["review_count"]}</span></div>'
+                    + f'</div><span class="c">{t["review_count"]} reviews</span></div>'
                     for t in themes
                 )
             )
         if conf:
             theme.section("Recurring confusion")
-            st.html(f'<p style="font-size:15px;line-height:24px;margin:0 0 8px">{theme.esc(conf["statement"])}</p>')
+            st.html(f'<p style="font-size:15px;line-height:24px;margin:0 0 10px;max-width:46rem">{theme.esc(conf["statement"])}</p>')
             ids = (conf.get("evidence_review_ids") or [])[:12]
             if ids:
                 st.html('<span class="gw-meta">Evidence&nbsp;</span>' + "".join(theme.chip(f"#RV-{i}", "neutral", mono=True) for i in ids))
@@ -170,78 +197,72 @@ def render_pulse(detail: dict) -> None:
             )
 
 
-def render_side(detail: dict, repeated: list[dict]) -> None:
+def render_approvals_panel(detail: dict) -> None:
     actions = detail.get("actions") or []
     label, tone = approval_summary(actions)
     awaiting = sum(1 for a in actions if a["status"] == "awaiting_approval")
-    expl = detail.get("explainer")
-    resolution, rtone = explainer_resolution(detail)
-
-    with st.container(key="panel_repeated"):
-        theme.panel_head("Repeated support questions", "Asked 5 or more times this week in the support queue")
-        if not repeated:
-            st.caption(f"No single factual question reached 5 occurrences in week {detail['iso_week']}.")
-        top = max((r["count"] for r in repeated), default=1)
-        st.html(
-            '<div class="gw-rank">'
-            + "".join(
-                f'<div class="gw-row top{" first" if i == 0 else ""}"><span class="n">{i + 1:02d}</span><span class="t">{theme.esc(r["canonical_text"])}</span>'
-                f'<span class="m">{r["count"]}×</span><div class="b"><i style="width:{max(4, round(100 * r["count"] / top))}%"></i></div></div>'
-                for i, r in enumerate(sorted(repeated, key=lambda r: -r["count"]))
-            )
-            + "</div>"
-        )
-        if expl:
-            st.html(
-                f'<div class="gw-meta" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px">{theme.icon("auto_stories", size=16)}'
-                f'<span class="gw-mono">{theme.esc(expl.get("code") or "CE-" + str(expl["id"]))}</span>{theme.chip(resolution, rtone)}</div>'
-            )
-
-    with st.container(key="panel_approval"):
-        theme.panel_head("Approval", "Nothing leaves GrowwAI without a person approving that exact action", theme.chip(label, tone, dot=True))
+    with st.container(key="panel_approval_attn" if awaiting else "panel_approval"):
+        theme.panel_head("Approvals", "Nothing leaves GrowwAI until a person approves that exact action", theme.chip(label, tone, dot=True) if actions else "")
         if not actions:
             st.caption("Actions are created once the pulse and explainer pass validation.")
         else:
             st.html(
-                '<div class="gw-rank">'
+                '<div class="gw-list">'
                 + "".join(
-                    f'<div class="gw-row{" first" if i == 0 else ""}" style="grid-template-columns:minmax(0,1fr) auto"><span class="t" style="font-weight:450">{theme.esc(labels.action(a["type"]))}</span>'
-                    f'<span>{theme.status_chip(a["status"], "Approved & executed" if a["status"] == "executed" else None)}</span></div>'
+                    theme.action_row(
+                        action_destination(a["type"])[0],
+                        labels.action(a["type"]),
+                        action_destination(a["type"])[1],
+                        theme.status_chip(a["status"], SHORT_STATUS.get(a["status"])),
+                        first=i == 0,
+                    )
                     for i, a in enumerate(actions)
                 )
                 + "</div>"
             )
         st.page_link(
             "views/approvals.py",
-            label="Review & decide" if awaiting else "Open approvals",
+            label="Review and decide" if awaiting else "Open approvals",
             icon=":material/arrow_forward:",
             width="stretch",
         )
 
+
+def render_repeated_panel(detail: dict, repeated: list[dict]) -> None:
+    expl = detail.get("explainer")
+    resolution, rtone = explainer_resolution(detail)
+    with st.container(key="panel_repeated"):
+        theme.panel_head("Repeated support questions", "Factual questions asked 5 or more times this week")
+        if not repeated:
+            st.caption(f"No single factual question reached 5 occurrences in week {detail['iso_week']}.")
+        top = max((r["count"] for r in repeated), default=1)
+        rows = sorted(repeated, key=lambda r: -r["count"])
+        st.html(
+            '<div class="gw-rank">'
+            + "".join(theme.rank_row(i + 1, r["canonical_text"], r["count"], top, i == 0, plain=True, unit="×") for i, r in enumerate(rows))
+            + "</div>"
+        )
+        if expl:
+            st.html(
+                f'<div class="gw-link"><span class="lab">{theme.icon("auto_stories", size=17)}Answered by '
+                f'<span class="gw-mono" style="font-size:12px">{theme.esc(expl.get("code") or "CE-" + str(expl["id"]))}</span></span>{theme.chip(resolution, rtone, dot=True)}</div>'
+            )
+
+
+def render_explainer_panel(detail: dict) -> None:
+    expl = detail.get("explainer")
     with st.container(key="panel_explainer"):
-        theme.panel_head("Canonical explainer", expl["title"] if expl else "", theme.chip(expl.get("code") or f"CE-{expl['id']}", "neutral", mono=True) if expl else "")
+        theme.panel_head(
+            "Canonical explainer",
+            expl["title"] if expl else "",
+            theme.chip(expl.get("code") or f"CE-{expl['id']}", "neutral", mono=True) if expl else "",
+        )
         if not expl:
             st.caption("No explainer was drafted for this run.")
-        else:
-            st.html(
-                '<ul style="margin:0;padding-left:1.1rem">'
-                + "".join(
-                    f'<li style="margin-bottom:6px">{theme.esc(b["text"])}'
-                    + (f'<div class="gw-meta">Source: {theme.esc(b["source_label"])}</div>' if b.get("source_label") else "")
-                    + "</li>"
-                    for b in expl["bullets"]
-                )
-                + "</ul>"
-            )
-            if expl["links"]:
-                st.html(
-                    '<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;border-top:1px solid var(--gw-border);padding-top:8px">'
-                    + "".join(
-                        f'<a href="{theme.esc(u)}" target="_blank" rel="noopener noreferrer" class="gw-mono" style="font-size:12px">{theme.icon("open_in_new", size=14)} {theme.esc(host(u))}</a>'
-                        for u in expl["links"]
-                    )
-                    + "</div>"
-                )
+            return
+        st.html(theme.bullets([(b["text"], b.get("source_label") or "") for b in expl["bullets"]]))
+        if expl["links"]:
+            st.html(theme.link_list(expl["links"], host))
 
 
 def render_detail(run_id: int, polling: bool) -> None:
@@ -251,43 +272,50 @@ def render_detail(run_id: int, polling: bool) -> None:
         st.session_state.pop("poll_week", None)
         st.rerun()  # finished: leave polling mode and refresh the sidebar counts
     actions = detail.get("actions") or []
-    label, tone = approval_summary(actions)
-    st.html(
-        f'<div style="display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap">{theme.status_chip(display_status(detail, actions))}'
-        f'<span class="gw-muted" style="font-size:13px">Week {detail["iso_week"]}, {detail["iso_year"]} · {theme.esc(theme.week_period(detail["iso_year"], detail["iso_week"]))}'
-        f'{" · revision " + str(detail["revision"]) if detail["revision"] > 1 else ""}</span>'
-        f'<span class="gw-faint" style="font-size:13px">{theme.esc(label)}</span></div>'
+    rev = f" · revision {detail['revision']}" if detail["revision"] > 1 else ""
+    theme.run_bar(
+        theme.status_chip(display_status(detail, actions)),
+        f"Week {detail['iso_week']}, {detail['iso_year']}",
+        theme.week_period(detail["iso_year"], detail["iso_week"]) + rev,
     )
     if detail["attention_reason"]:
-        theme.notice("err", f"<b>Needs attention:</b> {theme.esc(detail['attention_reason'])}")
+        theme.notice("err", f"<b>Needs attention.</b> {theme.esc(detail['attention_reason'])}")
     if detail["status"] not in TERMINAL:
-        theme.notice("info", f"<b>Running</b>: last step done: {theme.esc(labels.step(detail.get('step')).lower())}. This section refreshes by itself.")
+        theme.stepper(detail.get("step"))
+        done = labels.step(detail.get("step")).lower() if detail.get("step") else "none yet"
+        theme.notice("info", f"<b>Running.</b> Last step finished: {theme.esc(done)}. This section refreshes by itself.", "spin")
 
     themes = detail["themes"]
     repeated = detail.get("repeated_questions") or []
     awaiting = sum(1 for a in actions if a["status"] == "awaiting_approval")
-    analysed = int(detail["stats"].get("reviews_analysed") or 0) or sum(t["review_count"] for t in themes)
-    excluded = int(detail["stats"].get("short_reviews_excluded") or 0)
+    n = run_numbers(detail)
+    analysed = n["analysed"]
     top3 = sum(t["review_count"] for t in themes if t["is_top3"])
+    reviews_hint = (
+        f"{n['excluded']:,} of {n['total']:,} too short to theme" if n["excluded"] and n["total"] else "Play Store, this week"
+    )
 
     theme.stats(
         [
-            {"label": "Reviews analysed", "value": f"{analysed:,}", "hint": f"{excluded:,} short reviews excluded" if excluded else "Play Store, this week"},
+            {"label": "Reviews analysed", "value": f"{analysed:,}", "hint": reviews_hint},
             {"label": "Themes identified", "value": len(themes), "hint": f"Top 3 cover {round(100 * top3 / analysed)}% of reviews" if analysed and top3 else "Ranked by review volume"},
             {"label": "Recurring questions", "value": len(repeated), "hint": "Asked 5+ times in support"},
             {"label": "Pending approvals", "value": awaiting, "tone": "warn" if awaiting else "", "hint": f"of {len(actions)} actions this week" if actions else "No actions yet"},
         ]
     )
 
-    left, right = st.columns([7, 5], gap="medium")
-    with left:
-        render_themes(detail, analysed)
-    with right:
-        render_side(detail, repeated)
+    with st.container(key="split"):
+        left, right = st.columns([7, 5], gap="large")
+        with left:
+            render_themes(detail, analysed)
+            render_explainer_panel(detail)
+        with right:
+            render_approvals_panel(detail)
+            render_repeated_panel(detail, repeated)
     render_pulse(detail)
 
 
-theme.header("Weekly Product Pulse", "Play Store reviews → themes → a one-page pulse and a canonical explainer, behind a human gate")
+theme.header("Weekly Product Pulse", "What Play Store reviews and support questions say this week, as a one-page pulse and an explainer that a person approves")
 theme.toast_from_state()
 
 runs = core.get("/weekly-runs")
@@ -299,7 +327,7 @@ if queued_week:
         st.session_state.pop("poll_week")
         queued_week = None
 
-# ---------------------------------------------------------------- controls
+# ---------------------------------------------------------------- controls: which run to view, and which week to run
 try:
     data_weeks = core.get("/weekly-runs/review-weeks")
 except ApiError:
@@ -308,7 +336,7 @@ with_data = {(w["iso_year"], w["iso_week"]): w["reviews"] for w in data_weeks}
 default_week = previous_week()  # the last full ISO week
 
 with st.container(key="bar_run"):
-    c_pick, c_y, c_w, c_up, c_run = st.columns([3.2, 1.1, 1.1, 1.5, 1.7], vertical_alignment="bottom")
+    c_pick, c_y, c_w, c_up, c_run = st.columns([3.2, 1.05, 1.05, 1.5, 1.8], vertical_alignment="bottom")
     run_names = {i: run_label(r) for i, r in enumerate(runs)}
     pick = (
         c_pick.selectbox("Reporting period", list(run_names), format_func=run_names.get)
@@ -348,7 +376,7 @@ with st.container(key="bar_run"):
             st.error(f"Failed to queue weekly run: {e}")
     stored = with_data.get((int(year), int(week)), 0)
     st.caption(
-        f"{stored:,} reviews already stored for {week_code(int(year), int(week))}."
+        f"The loop for {week_code(int(year), int(week))} will reuse the {stored:,} reviews already stored for that week."
         if stored
         else f"No reviews stored for {week_code(int(year), int(week))} yet. The loop reads them from the Play Store (about 30 seconds) unless you upload a CSV."
     )
@@ -360,7 +388,7 @@ if not runs:
         "Pick a week and press Run weekly loop: it reads the Play Store reviews and builds the first pulse.",
     )
     if queued_week:
-        st.caption("Queued: waiting for the worker to start the run…")
+        theme.notice("info", "Queued. Waiting for the worker to start the run.", "spin")
         st.fragment(run_every=4)(wait_for_first_run)()
     st.stop()
 

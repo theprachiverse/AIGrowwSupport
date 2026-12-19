@@ -173,15 +173,22 @@ def _contrast(fg: str, bg: str, behind: str | None = None) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-THEMES = {"dark": ":root", "light": 'html[data-gw="light"]'}
+THEMES = {"light": ":root", "dark": 'html[data-gw="dark"]'}  # light is the default, dark overrides it
+
+
+SHARED = {"sans", "mono", "r", "r-sm", "r-xs", "h"}  # fonts, radii and sizes live in :root only
 
 
 def test_both_themes_define_the_same_tokens():
-    assert set(_tokens(THEMES["dark"])) - {"sans", "mono", "r", "r-sm"} == set(_tokens(THEMES["light"])) - {
-        "sans", "mono", "r", "r-sm"
-    } or set(_tokens(THEMES["light"])) <= set(_tokens(THEMES["dark"]))
-    missing = set(_tokens(THEMES["dark"])) - set(_tokens(THEMES["light"])) - {"sans", "mono", "r", "r-sm"}
-    assert not missing, f"light theme lacks: {sorted(missing)}"
+    light, dark = set(_tokens(THEMES["light"])) - SHARED, set(_tokens(THEMES["dark"])) - SHARED
+    assert light == dark, f"light only: {sorted(light - dark)}; dark only: {sorted(dark - light)}"
+
+
+def test_light_is_the_default_theme():
+    css = _css()
+    assert "color-scheme: light" in re.search(r":root\s*\{(.*?)\n\}", css, re.S).group(1)
+    js = (ASSETS / "gw.js").read_text(encoding="utf-8")
+    assert 'read() || root.getAttribute("data-gw") || "light"' in js
 
 
 @pytest.mark.parametrize("theme_name", list(THEMES))

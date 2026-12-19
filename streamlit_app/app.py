@@ -48,17 +48,17 @@ with st.sidebar:
     theme.brand()
     if badge_css := theme.nav_badges({"approvals": (awaiting, True), "": (pending_queue, False)}):  # st.html("") raises
         st.html(badge_css)
-    theme.nav_label("Product Pulse")
+    theme.nav_label("Product")
     st.page_link(pulse)
     st.page_link(approvals)
     theme.nav_label("Support")
     st.page_link(queue)
     st.page_link(explainers)
     st.page_link(sources)
-    with st.container(key="side_foot"):
+    with st.container(key="side_foot"):  # secondary controls live together at the bottom of the sidebar
         theme.firewall_status()
         theme.theme_switch()
         theme.user_chip(me.name, me.role)
-        st.button("Sign out", on_click=core.sign_out, width="stretch", icon=":material/logout:")
+        st.button("Sign out", on_click=core.sign_out, width="stretch", icon=":material/logout:", type="tertiary")
 
 nav.run()

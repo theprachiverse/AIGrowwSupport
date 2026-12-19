@@ -61,7 +61,7 @@ console.log('== queue');
 await goto('');
 let t = await body();
 check('app opens straight into the Support Queue (dev identity, no sign-in wall)', /Support Queue/.test(t) && !/Sign in to GrowwAI/.test(t));
-check('sidebar shows the grouped navigation', /Product Pulse/i.test(t) && /Weekly Pulse/.test(t) && /Canonical Explainers/.test(t) && /Sources/.test(t));
+check('sidebar shows the grouped navigation', /Product/.test(t) && /Weekly Pulse/.test(t) && /Canonical Explainers/.test(t) && /Sources/.test(t));
 
 const PAN = 'ABCDE1234F';
 const REPEAT = ['What is exit load in a mutual fund?', 'Can you explain what exit load means?', 'What does exit load mean for mutual funds?', 'Explain exit load in mutual funds', 'exit load meaning in mutual funds'];

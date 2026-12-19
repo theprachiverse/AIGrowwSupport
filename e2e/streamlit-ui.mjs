@@ -59,7 +59,7 @@ const attr = () => page.evaluate(() => document.documentElement.getAttribute('da
 const lumOf = (css) => { const m = css.match(/[\d.]+/g).map(Number); const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
 const contrastOf = (a, b) => { const [hi, lo] = [lumOf(a), lumOf(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 await goto(''); await sleep(1500);
-check('theme defaults to dark (the product identity)', (await attr()) === 'dark', await attr());
+check('theme defaults to light', (await attr()) === 'light', await attr());
 check('Material icons and Inter are loaded; the mono font is served (no emoji or fallback fonts)', await page.evaluate(async () => { await document.fonts.ready; const mono = await fetch('app/static/fonts/jetbrains-mono-latin.woff2'); return ['16px "Material Symbols Rounded"', '16px "Inter"'].every((f) => document.fonts.check(f)) && [...document.fonts].some((f) => f.family.includes('Inter') && f.status === 'loaded') && mono.ok; }));
 for (const mode of ['dark', 'light']) {
   if ((await attr()) !== mode) { await toggle(mode); await sleep(400); }
@@ -79,6 +79,8 @@ for (const mode of ['dark', 'light']) {
 await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]'); await idle();
 check('the chosen theme survives a reload', (await attr()) === 'light', await attr());
 await toggle('dark');
+await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]'); await idle();
+check('a dark choice also survives a reload', (await attr()) === 'dark', await attr());
 await goto('pulse'); await sleep(800);
 check('CSV upload is still available as an optional pulse input', await page.getByRole('button', { name: /Upload CSV/ }).count() > 0);
 await page.getByRole('button', { name: /Upload CSV/ }).click(); await sleep(700);
