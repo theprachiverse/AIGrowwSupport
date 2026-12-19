@@ -108,3 +108,23 @@ def test_every_page_renders(monkeypatch: pytest.MonkeyPatch):
 
 def test_process_env_is_not_polluted_with_the_dev_user():
     assert os.environ.get("STREAMLIT_LOCAL_DEV_USER") is None
+
+
+def test_pulse_defaults_to_a_week_that_has_reviews(monkeypatch: pytest.MonkeyPatch):
+    """An empty week used to be the default and ended in 'needs attention: no reviews'. It must follow the data."""
+    monkeypatch.setenv("STREAMLIT_LOCAL_DEV_USER", "dev@example.com")
+    from app.db.base import session_scope
+    from app.pipelines.weekly import ingest
+
+    csv = ROOT / "data" / "incoming" / "reviews-2026-W37_to_2026-W48.csv"
+    if not csv.exists():
+        pytest.skip("real reviews CSV is not in this checkout (it is gitignored)")
+    with session_scope() as s:
+        ingest.import_csv(s, csv, "test")
+        s.commit()
+    at = _app().run()
+    at.switch_page("views/pulse.py").run()
+    assert not at.exception, [e.value for e in at.exception]
+    years = [n for n in at.number_input if n.key == "wk_year"]
+    weeks = [n for n in at.number_input if n.key == "wk_week"]
+    assert (years[0].value, weeks[0].value) == (2026, 48)

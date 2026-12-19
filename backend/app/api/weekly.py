@@ -100,6 +100,16 @@ def _run_row(r: WeeklyRun) -> dict[str, object]:
     }
 
 
+@router.get("/weekly-runs/review-weeks")
+def review_weeks(s: DB, _u: User = Depends(require("support"))) -> list[dict[str, int]]:
+    """ISO weeks that have at least one stored review, newest first, so the UI can default to a week with data."""
+    per_week: dict[tuple[int, int], int] = {}
+    for d, n in s.execute(select(Review.review_date, func.count()).group_by(Review.review_date)):
+        iso = d.isocalendar()
+        per_week[(iso[0], iso[1])] = per_week.get((iso[0], iso[1]), 0) + int(n)
+    return [{"iso_year": y, "iso_week": w, "reviews": n} for (y, w), n in sorted(per_week.items(), reverse=True)]
+
+
 @router.get("/weekly-runs")
 def list_runs(s: DB, _u: User = Depends(require("support"))) -> list[dict[str, object]]:
     return [_run_row(r) for r in s.scalars(select(WeeklyRun).order_by(WeeklyRun.id.desc()).limit(50))]

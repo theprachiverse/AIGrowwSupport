@@ -202,6 +202,9 @@ with st.container(border=True):
         if up is not None and st.button("Upload Play Store CSV", key="upload"):
             try:
                 r = core.post("/weekly-runs/upload", files={"file": (up.name, up.getvalue(), "text/csv")})
+                newest = core.get("/weekly-runs/review-weeks")
+                if newest:  # point the week pickers at data that exists
+                    st.session_state["wk_year"], st.session_state["wk_week"] = newest[0]["iso_year"], newest[0]["iso_week"]
                 st.session_state["toast"] = (
                     "success",
                     f"Uploaded CSV ({r['rows_total']} rows): {r['rows_kept']} kept, {r['rows_dropped_pii']} dropped for PII, {r['rows_duplicate']} duplicates skipped.",
@@ -209,10 +212,28 @@ with st.container(border=True):
                 st.rerun()
             except ApiError as e:
                 st.error(f"Upload failed: {e}")
-    default_week = (runs[0]["iso_year"], runs[0]["iso_week"]) if runs else previous_week()
+    try:
+        data_weeks = core.get("/weekly-runs/review-weeks")
+    except ApiError:
+        data_weeks = []
+    with_data = {(w["iso_year"], w["iso_week"]): w["reviews"] for w in data_weeks}
+    if data_weeks:  # newest week that really has reviews, never an empty one
+        default_week = (data_weeks[0]["iso_year"], data_weeks[0]["iso_week"])
+    else:
+        default_week = (runs[0]["iso_year"], runs[0]["iso_week"]) if runs else previous_week()
     with c2:
         year = st.number_input("ISO year", 2020, 2100, default_week[0], key="wk_year")
         week = st.number_input("ISO week", 1, 53, default_week[1], key="wk_week")
+        if not data_weeks:
+            st.caption("No reviews stored yet. Upload the Play Store CSV first.")
+        elif (int(year), int(week)) in with_data:
+            st.caption(f"{with_data[(int(year), int(week))]} reviews stored for this week.")
+        else:
+            lo, hi = data_weeks[-1], data_weeks[0]
+            st.warning(
+                f"No reviews for {week_code(int(year), int(week))}. Stored reviews cover "
+                f"{week_code(lo['iso_year'], lo['iso_week'])} to {week_code(hi['iso_year'], hi['iso_week'])}."
+            )
     with c3:
         st.write("")
         st.write("")
