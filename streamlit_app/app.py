@@ -17,6 +17,10 @@ import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="GrowwAI Support & Feedback Hub", page_icon=":material/hub:", layout="wide")
 
+from streamlit_app import hotreload  # noqa: E402
+
+hotreload.refresh()  # a redeploy can leave an old `theme` in memory under new pages
+
 from streamlit_app import core, theme  # noqa: E402
 
 core.boot()

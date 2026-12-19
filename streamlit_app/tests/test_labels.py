@@ -145,3 +145,15 @@ def test_privacy_placeholders_read_as_words():
     assert labels.text("My PAN is [REDACTED_PAN], how do I complete KYC?") == "My PAN is [PAN removed], how do I complete KYC?"
     assert labels.text("call [REDACTED_PHONE] or [REDACTED_AADHAAR]") == "call [phone number removed] or [Aadhaar removed]"
     assert labels.text(None) == "" and labels.text("plain question") == "plain question"
+
+
+def test_a_stale_theme_module_is_reloaded_after_a_redeploy():
+    """Community Cloud swaps the files but may keep the process: the old `theme` module then lacks the new functions and the
+    page crashes with AttributeError. hotreload.refresh() must notice and reload it."""
+    from streamlit_app import hotreload, theme
+
+    assert hotreload.refresh() == []  # nothing changed: nothing reloaded
+    del theme.agent_trace  # the symptom: a module object from before the deploy
+    theme.SOURCE_HASH = "stale"
+    assert hotreload.refresh() == ["theme"]
+    assert callable(theme.agent_trace) and theme.SOURCE_HASH == hotreload.source_hash(theme.__file__)

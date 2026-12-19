@@ -7,6 +7,7 @@ Python only emits markup with `gw-*` classes. Every dynamic string goes through 
 
 from __future__ import annotations
 
+import hashlib
 import html
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ import streamlit as st
 from streamlit_app import labels
 
 ASSETS = Path(__file__).with_name("assets")
+SOURCE_HASH = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()  # noqa: S324 - lets hotreload.refresh() see a stale import
 
 # ---------------------------------------------------------------- escaping, icons, small pieces
 

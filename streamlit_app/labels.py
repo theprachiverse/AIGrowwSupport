@@ -15,8 +15,12 @@ Rules
 
 from __future__ import annotations
 
+import hashlib
 import re
+from pathlib import Path
 from typing import Literal
+
+SOURCE_HASH = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()  # noqa: S324 - lets hotreload.refresh() see a stale import
 
 ACRONYMS = {
     "ai", "amc", "amfi", "api", "csv", "ce", "faq", "html", "id", "iso", "kyc", "llm", "mcp", "nav", "pan", "pdf", "pii",
