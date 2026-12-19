@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     # "yaml": only config/sources.yaml entries are citable. "corpus": DEV ONLY, tier-1 (official) corpus URLs are citable
     # until the owner supplies the M1 list. With "yaml" and an empty sources.yaml the loop falls back to "corpus".
     sources_mode: Literal["yaml", "corpus"] = "yaml"
+    run_worker_in_api: bool = False  # RUN_WORKER_IN_API=true: one process (API + worker thread) for small free hosts
+    rerank: bool = True  # RERANK=off: skip the cross-encoder reranker (about 380 MB less RAM; for small free hosts)
     index_dir: str = ""  # retrieval index directory; empty = data/prod_index if built, else data/index
 
     # --- auth ---

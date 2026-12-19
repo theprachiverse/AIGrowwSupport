@@ -62,11 +62,14 @@ def drain(factory: sessionmaker[Session], worker_id: str = "drain", limit: int =
     return n
 
 
-def main() -> None:
-    configure_logging()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    signal.signal(signal.SIGINT, _request_stop)
-    signal.signal(signal.SIGTERM, _request_stop)
+def main(*, standalone: bool = True) -> None:
+    """standalone=False: running as a thread inside the API process (RUN_WORKER_IN_API): the host process already
+    configured logging and owns the signals."""
+    if standalone:
+        configure_logging()
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+        signal.signal(signal.SIGINT, _request_stop)
+        signal.signal(signal.SIGTERM, _request_stop)
     load_all()  # register every job handler before the first claim
     log.info("worker started (env=%s)", settings.app_env)
     from app.llm.routing import configured_providers
@@ -98,6 +101,19 @@ def main() -> None:
             scheduler[0].shutdown(wait=False)
             scheduler[1].close()
     log.info("worker stopped")
+
+
+def start_in_thread() -> threading.Thread:
+    """Run the worker loop beside the API (one process: half the memory of two, for small hosts)."""
+    _stop.clear()
+    t = threading.Thread(target=main, kwargs={"standalone": False}, name="worker", daemon=True)
+    t.start()
+    return t
+
+
+def stop_thread(t: threading.Thread, timeout: float = 10.0) -> None:
+    _stop.set()
+    t.join(timeout)
 
 
 if __name__ == "__main__":

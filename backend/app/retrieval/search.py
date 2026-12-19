@@ -22,6 +22,7 @@ import numpy as np
 
 from app.privacy.detectors import find_pii
 from app.privacy.normalize import normalize
+from app.settings import settings
 
 from . import embed
 from .bm25 import SparseBM25
@@ -107,13 +108,23 @@ class LocalIndex:
                 for i, m in enumerate(rows)
                 if m["tier"] <= max_tier and not (m["source"] in ("sebi", "amfi") and OFFTOPIC.search(m["title"]))
             ]
-            vecs.append(v[keep].astype(np.float32, copy=False))  # bundles store float16 to halve the download
+            vecs.append(v[keep])  # kept as stored (float16 in bundles): half the RAM of float32, see _dense()
             self.meta += [rows[i] for i in keep]
             del rows, v
         if not self.meta:
             raise FileNotFoundError(f"no index found in {d}; build it with scripts/ml/build_index.py")
-        self.vecs = np.vstack(vecs)
+        self.vecs = vecs[0] if len(vecs) == 1 else np.vstack(vecs)
         self.bm25 = SparseBM25(_tok(m["title"] + " " + m["text"]) for m in self.meta)
+
+    def _dense(self, qv: np.ndarray) -> np.ndarray:
+        """Cosine scores against every chunk. Vectors may be float16 (half the memory); multiply in float32 blocks so the
+        sums keep full precision and the temporary copy stays small."""
+        if self.vecs.dtype == np.float32:
+            return self.vecs @ qv
+        out = np.empty(len(self.vecs), dtype=np.float32)
+        for a in range(0, len(self.vecs), 8192):
+            out[a : a + 8192] = self.vecs[a : a + 8192].astype(np.float32) @ qv
+        return out
 
     def _hit(self, i: int, **scores: float) -> Hit:
         m = self.meta[i]
@@ -155,9 +166,11 @@ class LocalIndex:
         rrf_k: int = 60,
         cand: int = RERANK_CANDIDATES,
         rerank_chars: int = RERANK_CHARS,
-        do_rerank: bool = True,
+        do_rerank: bool | None = None,
     ) -> list[Hit]:
-        """Hybrid search. Results are cached per query (the agent repeats searches during repair turns)."""
+        """Hybrid search. Results are cached per query (the agent repeats searches during repair turns).
+        do_rerank=None follows settings.rerank (RERANK=off drops the cross-encoder: about 380 MB less RAM)."""
+        do_rerank = settings.rerank if do_rerank is None else do_rerank
         key = (q, k, scheme, pool, rrf_k, cand, rerank_chars, do_rerank)
         cache = self.__dict__.setdefault("_cache", OrderedDict())
         if key in cache:
@@ -173,7 +186,7 @@ class LocalIndex:
         self, q: str, k: int, *, pool: int, rrf_k: int, cand: int, rerank_chars: int, do_rerank: bool
     ) -> list[Hit]:
         qv = np.asarray(embed.embed_query(q), dtype=np.float32)
-        dense = self.vecs @ qv  # both L2-normalised -> cosine
+        dense = self._dense(qv)  # both L2-normalised -> cosine
         lex = self.bm25.get_scores(_tok(q))
         fused: dict[int, float] = {}
         for ranking in (np.argsort(-dense)[:pool], np.argsort(-lex)[:pool]):
