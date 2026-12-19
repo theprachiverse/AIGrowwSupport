@@ -176,7 +176,7 @@ Full queue with approvals: `Docs/backlog.md`.
 
 - Render needs a card (owner confirmed) and has 512 MB; Hugging Face free Docker Spaces are closed to new accounts; Railway is paid. See "Free hosting" in `Docs/deploy.md` for the sourced table.
 - Added opt-in switches `RERANK=off`, `RUN_WORKER_IN_API=true` and a float16 in-memory index; defaults unchanged. `E2E_LITE=1 node e2e/run.mjs` runs the whole browser suite in that configuration: 58 passed, 0 failed, 1 warning (the explainer-reuse question was answered `FALLBACK_NOT_COVERED` in that run; it passed in the full configuration, so it is LLM-wording-dependent), peak process memory 863 MB.
-- Not done: a free hosted backend. MCP has no free host (mock mode when hosted).
+- Not done: a free hosted backend for the Next.js frontend. (MCP: see the Vercel entry below.)
 
 ## Streamlit version (2026-12-19, later)
 
@@ -203,3 +203,7 @@ Run on a clean working tree at commit `5a23d37`, nothing deployed anywhere:
 | Browser e2e, Streamlit (`node e2e/streamlit.mjs`) | **25 passed, 0 failed, 1 warning**: the explainer-reuse question was answered by normal retrieval (soft, wording-dependent check); peak memory 1362 MB with the reranker |
 
 Decision (owner): **Anthropic is not used.** The `ANTHROPIC_API_KEY` was removed from the local `.env`; the code still supports Claude (`LLM_PROVIDER=anthropic` or `LLM_ROUTES`), but the API has no free tier, so the deployment runs on the free Groq and Gemini keys only. The key was never committed.
+
+## MCP server on Vercel (2026-12-19, evening)
+
+The Google Docs/Gmail MCP server (`theprachiverse/mcp_server`, commit `677c115`) now has a Vercel entry (`app.js`, `src/vercel.ts`, `docs/vercel.md`; 282 unit tests) and is **deployed at https://mcp-server-roan-theta.vercel.app** on the free Hobby plan. Checked: `/healthz` 200, `/mcp` 401 without the bearer token, 405 on GET. **Live write verified through the app's own MCP client** (`app.mcp_clients` with `MCP_MODE=live`, `MCP_URL`, `MCP_AUTH_TOKEN` in the local `.env`): a Google Doc was created, text appended with a heading, and a Gmail draft created to the owner's own address (never sent). This replaces the earlier statements that MCP has no free host and can only run in mock mode. Still open: the hosted app (Streamlit Community Cloud) that will call it; a Google consent screen in Testing mode expires the login every 7 days.

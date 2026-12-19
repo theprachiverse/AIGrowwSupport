@@ -93,7 +93,7 @@ Status: **Covered** = automated test passes · **Partial** = tested only in part
 
 | Criterion | Status |
 |---|---|
-| **A deployed web app** | **Not done: ready to deploy.** Railway (API + worker + pgvector Postgres + the Google MCP service) and Vercel (frontend) are configured; steps and every variable are in `Docs/deploy.md`. A free, no-card Streamlit version (`streamlit_app/`) is built and browser-tested locally (25 checks). Docker, CI and every real host have still never run. |
+| **A deployed web app** | **Not done: ready to deploy.** The Google Docs/Gmail MCP server is deployed on Vercel and a live Doc + Gmail draft write was verified through the app's own client (2026-12-19). Railway (API + worker + pgvector Postgres + the Google MCP service) and Vercel (frontend) are configured; steps and every variable are in `Docs/deploy.md`. A free, no-card Streamlit version (`streamlit_app/`) is built and browser-tested locally (25 checks). Docker, CI and every real host have still never run. |
 | Weekly loop output from a Play Store CSV | Done (live W48) |
 | Response loop with the three agents | Done; live quality re-measured on 2026-12-19: 10 of 10 live questions routed and cited correctly in the browser end-to-end run (59/59 checks) |
 | Questions asked ≥ 5 times surface in the pulse | Done in tests, and shown live in the e2e run (five exit-load questions → one cluster → listed in the W48 pulse with count 5) |
