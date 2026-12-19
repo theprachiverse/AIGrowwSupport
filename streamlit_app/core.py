@@ -202,13 +202,11 @@ def gate() -> Identity:
     theme.inject()
     google, codes = _google_configured(), _codes()
     _, mid, _ = st.columns([1, 1.4, 1])
-    with mid:
-        st.markdown(
-            f'<div class="gw-gate"><span class="gw-brand">{theme.BRAND_SVG}</span>'
-            f'<h2 style="font-size:16px;margin:14px 0 4px">Sign in to GrowwAI</h2>'
-            f'<p class="gw-sub">Use an allow-listed Google account, or the access code you were given, to open the support '
-            f"queue, weekly pulse and approval gate.</p></div>",
-            unsafe_allow_html=True,
+    with mid, st.container(key="panel_gate"):
+        st.html(
+            '<div class="gw-gate"><span class="gw-mark"></span><h2>Sign in to GrowwAI</h2>'
+            "<p>Use an allow-listed Google account, or the access code you were given, to open the support queue, "
+            "weekly pulse and approval gate.</p></div>"
         )
         if not google and not codes:
             st.error(

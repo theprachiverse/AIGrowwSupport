@@ -283,4 +283,4 @@ websockets==17.4
     # via uvicorn
 win32-setctime==1.2.1 ; sys_platform == 'win32'
     # via loguru
-streamlit>=1.68
+streamlit>=1.68,<2

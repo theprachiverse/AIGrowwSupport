@@ -207,3 +207,13 @@ Decision (owner): **Anthropic is not used.** The `ANTHROPIC_API_KEY` was removed
 ## MCP server on Vercel (2026-12-19, evening)
 
 The Google Docs/Gmail MCP server (`theprachiverse/mcp_server`, commit `677c115`) now has a Vercel entry (`app.js`, `src/vercel.ts`, `docs/vercel.md`; 282 unit tests) and is **deployed at https://mcp-server-roan-theta.vercel.app** on the free Hobby plan. Checked: `/healthz` 200, `/mcp` 401 without the bearer token, 405 on GET. **Live write verified through the app's own MCP client** (`app.mcp_clients` with `MCP_MODE=live`, `MCP_URL`, `MCP_AUTH_TOKEN` in the local `.env`): a Google Doc was created, text appended with a heading, and a Gmail draft created to the owner's own address (never sent). This replaces the earlier statements that MCP has no free host and can only run in mock mode. Still open: the hosted app (Streamlit Community Cloud) that will call it; a Google consent screen in Testing mode expires the login every 7 days.
+
+## Streamlit UI redesign (2026-12-19, night)
+
+Full write-up: `Docs/ui-redesign.md` (audit of old vs current, architecture decision, design system, limits).
+
+- The reference UI is Next.js 14 + Tailwind (not Vite); no commit ever had a navy/cyan palette. The brief's navy + cyan was built as new tokens; the Stitch dark mode is the nearest ancestor.
+- Streamlit app rebuilt as an owned design system: custom sidebar with count badges, firewall status and a Light/Dark switch (instant, remembered), stat strips, ranked theme bars with trace dialog, repeated questions, formatted pulse document, HTML tables, restyled queue/approvals/explainers/sources, sign-in card, mobile layout. Backend untouched; CSV upload restored as an optional popover.
+- Found by the new tests and fixed: `st.html("")` crashed the app when no badge was due (fresh install); the sign-in form sat outside its card; one angle bracket in a CSS comment dropped the whole stylesheet; the toolbar hid the mobile sidebar button.
+- Verified 2026-12-19: `pytest ../streamlit_app/tests` 14 passed; `node e2e/streamlit-ui.mjs` 25 passed on an empty database and 26 on a real week (both themes on all five pages, WCAG AA text contrast, persistence, mobile); `node e2e/streamlit.mjs` (live LLM, mock MCP) 25 passed, 0 failed, peak memory 914 MB with `RERANK=false`.
+- Not verified: the redesign on Community Cloud (static font path, first deploy). Nothing is committed or pushed yet.

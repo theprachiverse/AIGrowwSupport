@@ -1,0 +1,103 @@
+// UI check of the Streamlit app: both themes on every page, the theme switch, fonts, the CSV popover, the theme-trace dialog and
+// the mobile layout. No LLM and no network: it starts its own server on an empty SQLite database (MCP mock), or, with
+// E2E_URL=http://localhost:8601, drives a server you already run (use that to check a database that has real data).
+//
+//   node e2e/streamlit-ui.mjs
+//
+// Needs: uv, node, Chrome (or Edge), streamlit installed in backend/.venv. Screenshots land in logs/e2e-st-ui/ (git-ignored).
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const OUT = path.join(ROOT, 'logs', 'e2e-st-ui');
+const PORT = 8602;
+const URL = process.env.E2E_URL || `http://localhost:${PORT}`;
+fs.mkdirSync(OUT, { recursive: true });
+const DB = path.join(OUT, 'ui.db');
+for (const f of fs.readdirSync(OUT)) if (/^ui\.db/.test(f)) fs.rmSync(path.join(OUT, f), { force: true });
+
+const results = [];
+const check = (name, ok, detail = '', hard = true) => {
+  results.push({ name, ok: !!ok, hard });
+  console.log(`${ok ? 'PASS' : hard ? 'FAIL' : 'WARN'}  ${name}${detail ? '  :: ' + String(detail).slice(0, 200) : ''}`);
+  return !!ok;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, { timeout = 120000, every = 1000, what = 'condition' } = {}) {
+  const t0 = Date.now();
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > timeout) throw new Error(`timed out waiting for ${what}`); await sleep(every); }
+}
+
+let server = null;
+const killAll = () => { if (server) try { execFileSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} };
+if (!process.env.E2E_URL) {
+  const env = { ...process.env, APP_ENV: 'dev', STREAMLIT_LOCAL_DEV_USER: 'ui@example.com', MCP_MODE: 'mock', GMAIL_PULSE_TO: '["ui@example.com"]', GMAIL_SEND_ENABLED: 'false', GDOC_PULSE_DOC_ID: '', PLAY_STORE_FETCH: 'false', RERANK: 'false', DATABASE_URL: `sqlite:///${DB.replace(/\\/g, '/')}`, PYTHONUNBUFFERED: '1' };
+  const log = fs.openSync(path.join(OUT, 'streamlit.log'), 'w');
+  server = spawn('uv', ['run', '--project', 'backend', 'streamlit', 'run', path.join(ROOT, 'streamlit_app', 'app.py'), '--server.port', String(PORT), '--server.headless', 'true', '--browser.gatherUsageStats', 'false'], { cwd: ROOT, env, stdio: ['ignore', log, log] });
+  process.on('exit', killAll); process.on('SIGINT', () => { killAll(); process.exit(130); });
+}
+console.log('== start');
+await waitFor(async () => { try { return (await fetch(`${URL}/_stcore/health`)).ok; } catch { return false; } }, { timeout: 120000, what: 'streamlit health' });
+check('streamlit server is up', true);
+
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const browser = await chromium.launch({ channel: 'chrome', headless: true }).catch(() => chromium.launch({ executablePath: EDGE, headless: true }));
+const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(String(e)));
+const body = () => page.innerText('body');
+const shot = (n) => page.screenshot({ path: path.join(OUT, `${n}.png`) });
+const idle = (timeout = 120000) => page.waitForFunction(() => !document.querySelector('[data-stale="true"]') && !document.querySelector('[data-testid="stStatusWidget"]'), null, { timeout }).then(() => sleep(400)).catch(() => {});
+const goto = async (p) => { await page.goto(`${URL}/${p}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]', { timeout: 180000 }); await idle(); };
+
+// ---------------------------------------------------------------- design system: both themes on every page, switch, fonts, mobile
+console.log('== themes and layout');
+const toggle = (mode) => page.getByRole('button', { name: mode === 'light' ? 'Light theme' : 'Dark theme' }).click();
+const attr = () => page.evaluate(() => document.documentElement.getAttribute('data-gw'));
+const lumOf = (css) => { const m = css.match(/[\d.]+/g).map(Number); const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+const contrastOf = (a, b) => { const [hi, lo] = [lumOf(a), lumOf(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+await goto(''); await sleep(1500);
+check('theme defaults to dark (the product identity)', (await attr()) === 'dark', await attr());
+check('Material icons and Inter are loaded; the mono font is served (no emoji or fallback fonts)', await page.evaluate(async () => { await document.fonts.ready; const mono = await fetch('app/static/fonts/jetbrains-mono-latin.woff2'); return ['16px "Material Symbols Rounded"', '16px "Inter"'].every((f) => document.fonts.check(f)) && [...document.fonts].some((f) => f.family.includes('Inter') && f.status === 'loaded') && mono.ok; }));
+for (const mode of ['dark', 'light']) {
+  if ((await attr()) !== mode) { await toggle(mode); await sleep(400); }
+  check(`theme switch applies "${mode}" instantly`, (await attr()) === mode);
+  const colours = await page.evaluate(() => ({ bg: getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor, side: getComputedStyle(document.querySelector('[data-testid="stSidebar"]')).backgroundColor, h1: getComputedStyle(document.querySelector('.gw-head h1')).color, stat: getComputedStyle(document.querySelector('.gw-stat .v')).color }));
+  check(`${mode}: page title and figures are readable on the canvas (WCAG AA)`, contrastOf(colours.h1, colours.bg) >= 4.5 && contrastOf(colours.stat, colours.bg) >= 4.5, JSON.stringify(colours));
+  check(`${mode}: the sidebar follows the theme`, mode === 'dark' ? lumOf(colours.side) < 0.1 : lumOf(colours.side) > 0.8, colours.side);
+  for (const p of ['', 'pulse', 'approvals', 'explainers', 'sources']) {
+    await goto(p); await sleep(1200);
+    const bad = await page.evaluate(() => { const bg = getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor; const out = []; for (const sel of ['.gw-head h1', '.gw-head p', '[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"]']) { const e = document.querySelector(sel); if (e) out.push([sel, getComputedStyle(e).color, bg]); } return out; });
+    const lows = bad.filter(([, fg, bg]) => contrastOf(fg, bg) < 3).map(([s]) => s);
+    check(`${mode} / ${p || 'queue'}: text stays legible`, lows.length === 0, lows.join(', '));
+    await shot(`theme-${mode}-${p || 'queue'}`);
+  }
+  await goto(''); await sleep(800);
+}
+await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]'); await idle();
+check('the chosen theme survives a reload', (await attr()) === 'light', await attr());
+await toggle('dark');
+await goto('pulse'); await sleep(800);
+check('CSV upload is still available as an optional pulse input', await page.getByRole('button', { name: /Upload CSV/ }).count() > 0);
+await page.getByRole('button', { name: /Upload CSV/ }).click(); await sleep(700);
+check('the CSV popover holds a file input', await page.locator('input[type="file"]').count() > 0);
+await page.keyboard.press('Escape');
+const themeTrace = page.getByRole('button', { name: /Trace/ }).first();
+if (await themeTrace.count()) { await idle(); await themeTrace.click(); await idle(); await sleep(1000); check('tracing a theme opens the reviews behind it', /Reviews behind this theme/.test(await body()) && /RV-\d+/.test(await body())); await shot('theme-trace-dialog'); await page.keyboard.press('Escape'); }
+const mobile = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true });
+const mp = await mobile.newPage();
+await mp.goto(`${URL}/pulse`, { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('[data-testid="stMain"]', { timeout: 180000 }); await sleep(4500);
+check('mobile: no horizontal scroll on the pulse page', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+check('mobile: the sidebar can still be opened', await mp.locator('[data-testid="stExpandSidebarButton"]').isVisible().catch(() => false));
+await mp.screenshot({ path: path.join(OUT, 'mobile-pulse.png') });
+await mobile.close();
+
+
+check('no uncaught page errors in the browser', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
+await browser.close();
+killAll();
+const hardFail = results.filter((x) => !x.ok && x.hard);
+console.log(`\n${results.filter((x) => x.ok).length} passed, ${hardFail.length} failed. Screenshots: ${OUT}`);
+process.exit(hardFail.length ? 1 : 0);

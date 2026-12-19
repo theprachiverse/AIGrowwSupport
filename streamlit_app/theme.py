@@ -1,160 +1,66 @@
-"""Look and feel: the same palette, type scale and components as the Next.js app (frontend/tailwind.config.ts).
+"""Design system helpers for the Streamlit app: the same product identity as the Next.js app (navy + cyan, hairline panels,
+tabular numerals, Light/Dark switch), built from our own markup instead of Streamlit's defaults.
 
-Streamlit cannot wrap widgets in arbitrary HTML, so cards are `st.container(border=True)` restyled below, and
-badges/chips/stat tiles are small HTML snippets. Every dynamic string goes through `esc()` first.
+Colours, spacing and widget overrides live in `assets/gw.css` (tokens per theme); the theme switch is `assets/gw.js`.
+Python only emits markup with `gw-*` classes. Every dynamic string goes through `esc()` before it reaches the page.
 """
 
 from __future__ import annotations
 
 import html
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import streamlit as st
 
-P = {  # light polarity from tailwind.config.ts
-    "primary": "#047857", "on_primary": "#FFFFFF", "primary_container": "#E7F4EE", "on_primary_container": "#065F46",
-    "secondary": "#57534E", "secondary_container": "#EFEDE8", "on_secondary_container": "#36332F",
-    "surface": "#F7F6F2", "container": "#FFFFFF", "container_low": "#F3F1EC",
-    "on_surface": "#1C1B19", "variant": "#5C5953", "outline": "#E6E3DC",
-    "warning": "#B45309", "warning_container": "#FBF0D9", "on_warning_container": "#6B3A07",
-    "error": "#B91C1C", "error_container": "#FCEBE8", "on_error_container": "#8E1B16",
-}  # fmt: skip
+ASSETS = Path(__file__).with_name("assets")
 
-CSS = f"""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650&family=JetBrains+Mono:wght@500&display=swap');
-.stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp button, .stApp h1, .stApp h2, .stApp h3 {{ font-family: 'Inter', system-ui, sans-serif; }}
-[data-testid="stIconMaterial"], .material-icons, .material-symbols-rounded {{ font-family: 'Material Symbols Rounded' !important; }}
-.stApp {{ background: {P["surface"]}; color: {P["on_surface"]}; }}
-header[data-testid="stHeader"] {{ background: transparent; }}
-.block-container {{ padding-top: 2.2rem; max-width: 1180px; }}
-h1, h2, h3 {{ letter-spacing: -0.02em; }}
-section[data-testid="stSidebar"] {{ background: {P["container"]}; border-right: 1px solid {P["outline"]}; }}
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {{ border-radius: 8px; font-size: 13px; font-weight: 550; }}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ padding-top: 0; }}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] [data-testid="stMarkdownContainer"] {{ margin-top: 0; }}
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {{
-  background: {P["primary_container"]}; color: {P["on_primary_container"]}; }}
-div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 12px; }}
-div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > div[data-testid="stVerticalBlock"]) {{ border-color: {P["outline"]}; }}
-div[data-testid="stContainer"] {{ border-radius: 12px; }}
-.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {{
-  border-radius: 10px; font-weight: 550; font-size: 13px; border: 1px solid {P["outline"]}; background: {P["container"]}; }}
-.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primaryFormSubmit"] {{
-  background: {P["primary"]}; color: {P["on_primary"]}; border-color: {P["primary"]}; }}
-.stTextInput input, .stTextArea textarea, .stSelectbox div[data-baseweb="select"] > div {{
-  border-radius: 10px; border-color: {P["outline"]}; background: {P["container"]}; font-size: 13px; }}
-.gw-title {{ font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -0.022em; margin: 0; }}
-.gw-sub {{ font-size: 13px; color: {P["variant"]}; margin: 2px 0 14px 0; }}
-.gw-label {{ font-size: 11px; letter-spacing: .02em; font-weight: 550; color: {P["variant"]}; text-transform: uppercase; }}
-.gw-kpi {{ min-height: 96px; border: 1px solid {P["outline"]}; border-radius: 12px; background: {P["surface"]}; padding: 14px 16px;
-  display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 2px rgb(28 25 23 / .04); }}
-.gw-kpi .v {{ font-size: 26px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }}
-.gw-kpi .h {{ font-size: 12px; color: {P["variant"]}; }}
-.gw-ico {{ width: 34px; height: 34px; border-radius: 9px; display:flex; align-items:center; justify-content:center; font-size: 16px; }}
-.gw-chip {{ display:inline-flex; align-items:center; gap:5px; padding: 3px 10px; border-radius: 999px; font-family:'JetBrains Mono',monospace;
-  font-size: 11px; font-weight: 500; margin: 0 6px 4px 0; border: 1px solid transparent; }}
-.gw-primary {{ background: {P["primary_container"]}; color: {P["on_primary_container"]}; }}
-.gw-secondary {{ background: {P["secondary_container"]}; color: {P["on_secondary_container"]}; }}
-.gw-neutral {{ background: {P["container_low"]}; color: {P["variant"]}; border-color: {P["outline"]}; }}
-.gw-warning {{ background: {P["warning_container"]}; color: {P["on_warning_container"]}; }}
-.gw-error {{ background: {P["error_container"]}; color: {P["on_error_container"]}; }}
-.gw-q {{ font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 2px 0 6px 0; }}
-.gw-meta {{ font-size: 12px; color: {P["variant"]}; }}
-.gw-draft {{ border-left: 3px solid {P["primary"]}; background: {P["container_low"]}; border-radius: 8px; padding: 10px 14px;
-  font-size: 14px; line-height: 22px; margin: 8px 0; }}
-.gw-foot {{ font-size: 12px; color: {P["variant"]}; }}
-.gw-mono {{ font-family: 'JetBrains Mono', monospace; font-size: 12px; }}
-.gw-bar {{ height: 10px; border-radius: 6px; background: {P["container_low"]}; overflow: hidden; }}
-.gw-bar > div {{ height: 100%; background: {P["primary"]}; border-radius: 6px; }}
-.gw-bar.low > div {{ background: #A8A29E; }}
-.gw-quote {{ border-left: 3px solid {P["outline"]}; padding: 2px 12px; margin: 6px 0; font-size: 14px; color: {P["on_surface"]}; }}
-.gw-sec {{ font-size: 11px; letter-spacing: .06em; font-weight: 650; text-transform: uppercase; color: {P["variant"]}; margin: 16px 0 6px; }}
-.gw-pass {{ color: {P["primary"]}; }} .gw-fail {{ color: {P["error"]}; }}
-.gw-gate {{ max-width: 440px; margin: 8vh auto 0; border: 1px solid {P["outline"]}; border-radius: 12px; background: {P["container"]};
-  padding: 36px; text-align:center; box-shadow: 0 1px 2px rgb(28 25 23 / .04); }}
-.gw-brand {{ width: 28px; height: 28px; border-radius: 8px; background: {P["primary"]}; display:inline-flex; align-items:center; justify-content:center; }}
-a {{ color: {P["primary"]}; }}
-</style>
-"""
-
-BRAND_SVG = (
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" '
-    'stroke-linejoin="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>'
-)
+# ---------------------------------------------------------------- escaping, icons, small pieces
 
 
 def esc(v: Any) -> str:
     return html.escape("" if v is None else str(v), quote=True)
 
 
-def inject() -> None:
-    st.markdown(CSS, unsafe_allow_html=True)
+def icon(name: str, fill: bool = False, size: int | None = None) -> str:
+    style = f' style="font-size:{size}px"' if size else ""
+    return f'<span class="gw-i{" fill" if fill else ""}" aria-hidden="true"{style}>{esc(name)}</span>'
 
 
-LOGO_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="230" height="40" viewBox="0 0 230 40">'
-    '<rect x="2" y="6" width="28" height="28" rx="8" fill="#047857"/>'
-    '<g transform="translate(9 13) scale(0.58)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">'
-    '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g>'
-    '<text x="40" y="18" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="600" fill="#1C1B19">GrowwAI</text>'
-    '<text x="40" y="33" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#5C5953">Support &amp; Feedback Hub</text></svg>'
-)
 
 
-def brand() -> None:
-    """The brand block at the top of the sidebar (above the navigation)."""
-    st.logo(LOGO_SVG, size="large")
-
-
-def header(title: str, subtitle: str = "") -> None:
-    st.markdown(f'<h1 class="gw-title">{esc(title)}</h1><p class="gw-sub">{esc(subtitle)}</p>', unsafe_allow_html=True)
-
-
-def chip(text: str, tone: str = "neutral") -> str:
-    return f'<span class="gw-chip gw-{tone}">{esc(text)}</span>'
-
-
-def section(text: str) -> None:
-    st.markdown(f'<div class="gw-sec">{esc(text)}</div>', unsafe_allow_html=True)
-
-
-def kpi(col: Any, label: str, value: Any, icon: str, tone: str = "secondary", hint: str = "") -> None:
-    bg = {"secondary": P["secondary_container"], "error": P["error_container"], "primary": P["primary_container"],
-          "warning": P["warning_container"]}.get(tone, P["secondary_container"])  # fmt: skip
-    col.markdown(
-        f'<div class="gw-kpi"><div><div class="gw-label">{esc(label)}</div><div class="v">{esc(value)}</div>'
-        f'<div class="h">{esc(hint)}</div></div><div class="gw-ico" style="background:{bg}">{icon}</div></div>',
-        unsafe_allow_html=True,
-    )
+def chip(text: str, tone: str = "neutral", mono: bool = False, dot: bool = False) -> str:
+    """tone: accent | ok | warn | err | info | neutral"""
+    d = '<span class="d"></span>' if dot else ""
+    return f'<span class="gw-chip {tone}{" mono" if mono else ""}">{d}{esc(text)}</span>'
 
 
 ROUTE_LABEL = {
-    "FACTUAL_LOOKUP": ("Factual Lookup", "primary"), "CANONICAL_REUSE": ("Canonical Reuse", "secondary"),
+    "FACTUAL_LOOKUP": ("Factual Lookup", "accent"), "CANONICAL_REUSE": ("Canonical Reuse", "info"),
     "REFUSE_ADVICE": ("Refuse Advice", "neutral"), "REFUSE_ACCOUNT": ("Refuse Account", "neutral"),
     "OUT_OF_DOMAIN": ("Out Of Domain", "neutral"), "APP_TROUBLE": ("App Trouble", "neutral"),
     "FALLBACK_NOT_COVERED": ("Fallback Not Covered", "neutral"),
 }  # fmt: skip
 
 STATUS_TONE = {
-    "ready": "primary",
-    "flagged": "error",
-    "approved": "primary",
-    "rejected": "neutral",
-    "queued": "warning",
-}
+    "ready": "ok", "approved": "ok", "executed": "ok", "published": "ok", "completed": "ok", "validated": "ok",
+    "flagged": "err", "failed": "err", "needs_attention": "err",
+    "queued": "warn", "awaiting_approval": "warn", "needs_verification": "warn", "pending_approval": "warn",
+    "running": "accent", "rejected": "neutral", "retired": "neutral", "draft": "neutral",
+}  # fmt: skip
 
 
 def route_chip(route: str, code: str | None = None) -> str:
     label, tone = ROUTE_LABEL.get(route, (str(route).replace("_", " ").title(), "neutral"))
+    out = chip(label, tone)
     if route == "CANONICAL_REUSE" and code:
-        label += f" · {code}"
-    return chip(label, tone)
+        out += chip(code, "neutral", mono=True)
+    return out
 
 
-def status_chip(status: str) -> str:
-    return chip(status.replace("_", " ").title(), STATUS_TONE.get(status, "neutral"))
+def status_chip(status: str, label: str | None = None) -> str:
+    return chip(label or status.replace("_", " ").title(), STATUS_TONE.get(status, "neutral"), dot=True)
 
 
 def fmt_dt(iso: str | None) -> str:
@@ -169,10 +75,180 @@ def fmt_dt(iso: str | None) -> str:
         return iso
 
 
-def bar(label: str, value: int, maximum: int, top: bool, note: str = "") -> None:
-    pct = 0 if maximum <= 0 else max(2, round(100 * value / maximum))
-    st.markdown(
-        f'<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:8px"><span><b>{esc(label)}</b> {esc(note)}</span>'
-        f'<span class="gw-mono">{value}</span></div><div class="gw-bar {"" if top else "low"}"><div style="width:{pct}%"></div></div>',
-        unsafe_allow_html=True,
+def ago(iso: str | None) -> str:
+    """'10 mins ago' style, as the Next.js queue shows it."""
+    if not iso:
+        return ""
+    try:
+        d = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=UTC)
+    except ValueError:
+        return iso
+    s = max(0, int((datetime.now(UTC) - d).total_seconds()))
+    if s < 60:
+        return "just now"
+    if s < 3600:
+        return f"{s // 60} min{'s' if s // 60 != 1 else ''} ago"
+    if s < 86400:
+        return f"{s // 3600} hr{'s' if s // 3600 != 1 else ''} ago"
+    if s < 7 * 86400:
+        return f"{s // 86400} day{'s' if s // 86400 != 1 else ''} ago"
+    return fmt_dt(iso)
+
+
+def week_period(year: int, week: int) -> str:
+    """'30 Nov - 06 Dec 2026' for an ISO week (Monday to Sunday)."""
+    try:
+        a = date.fromisocalendar(year, week, 1)
+        b = date.fromisocalendar(year, week, 7)
+    except ValueError:
+        return f"{year}-W{week:02d}"
+    return f"{a.strftime('%d %b')} – {b.strftime('%d %b %Y')}"
+
+
+# ---------------------------------------------------------------- page-level blocks
+
+
+def _read(name: str) -> str:
+    return (ASSETS / name).read_text(encoding="utf-8")
+
+
+def inject() -> None:
+    """Stylesheet + theme switch. Safe to call on every run; the markup is identical so Streamlit does not re-mount it."""
+    st.html(f'<style>{_read("gw.css")}</style>')  # style-only html is sent to the event container: it takes no space
+    st.html(f"<script>{_read('gw.js')}</script>", unsafe_allow_javascript=True)
+
+
+def header(title: str, subtitle: str = "", chips: str = "") -> None:
+    st.html(
+        f'<div class="gw-head"><h1>{esc(title)}{chips}</h1>' + (f"<p>{esc(subtitle)}</p>" if subtitle else "") + "</div>"
     )
+
+
+def section(text: str) -> None:
+    st.html(f'<div class="gw-sec">{esc(text)}</div>')
+
+
+def panel_head(title: str, desc: str = "", right: str = "") -> None:
+    st.html(
+        f'<div class="gw-ph"><div><h3>{esc(title)}</h3>' + (f"<p>{esc(desc)}</p>" if desc else "") + f"</div>{right}</div>"
+    )
+
+
+def stats(items: list[dict[str, Any]]) -> None:
+    """One strip of figures (label, value, hint, tone), not four separate cards."""
+    cells = "".join(
+        f'<div class="gw-stat {esc(i.get("tone", ""))}"><div class="l">{esc(i["label"])}</div>'
+        f'<div class="v">{esc(i["value"])}</div><div class="h">{esc(i.get("hint", ""))}</div></div>'
+        for i in items
+    )
+    st.html(f'<div class="gw-stats" style="--n:{len(items)}">{cells}</div>')
+
+
+def notice(kind: str, text_html: str, ico: str | None = None) -> None:
+    """kind: info | ok | warn | err. `text_html` must already be escaped (use esc() on dynamic parts)."""
+    ico = ico or {"info": "info", "ok": "check_circle", "warn": "warning", "err": "error"}.get(kind, "info")
+    st.html(f'<div class="gw-notice {kind}" role="status">{icon(ico, fill=True)}<div>{text_html}</div></div>')
+
+
+def empty(ico: str, title: str, msg: str = "") -> None:
+    st.html(f'<div class="gw-empty">{icon(ico)}<b>{esc(title)}</b>' + (f"<span>{esc(msg)}</span>" if msg else "") + "</div>")
+
+
+def toast_from_state() -> None:
+    """Messages left by an action just before st.rerun()."""
+    if "toast" in st.session_state:
+        kind, msg = st.session_state.pop("toast")
+        notice({"success": "ok", "warning": "warn", "error": "err"}.get(kind, "info"), esc(msg))
+
+
+def rank_row(rank: int, label: str, value: int, maximum: int, top: bool, share: int | None = None, desc: str = "") -> str:
+    pct = 0 if maximum <= 0 else max(2, round(100 * value / maximum))
+    shr = f"<i>{share}%</i>" if share is not None else ""
+    d = f'<div class="d">{esc(desc)}</div>' if desc else ""
+    return (
+        f'<div class="gw-row{" top" if top else ""}"><span class="n">{rank:02d}</span><span class="t">{esc(label)}</span>'
+        f'<span class="m">{value}{shr}</span><div class="b"><i style="width:{pct}%"></i></div>{d}</div>'
+    )
+
+
+def quote(text: str, source: str) -> str:
+    return f'<div class="gw-quote"><p class="q">{esc(text)}</p><div class="s">{esc(source)}</div></div>'
+
+
+def table(headers: list[str], rows: list[list[str]], url_col: int | None = None) -> None:
+    """Rows are already-escaped HTML cells."""
+    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    body = "".join(
+        "<tr>" + "".join(f'<td{" class=u" if i == url_col else ""}>{c}</td>' for i, c in enumerate(r)) + "</tr>" for r in rows
+    )
+    st.html(f'<div class="gw-tablewrap"><table class="gw-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+
+
+# ---------------------------------------------------------------- sidebar
+
+
+def nav_badges(badges: dict[str, tuple[int, bool]]) -> str:
+    """CSS that writes a count after a navigation link. `badges` maps url_path -> (count, warn); "" is the default page,
+    whose link has no path. Numbers only, so nothing here needs escaping."""
+    out = []
+    for path, (n, warn) in badges.items():
+        if not isinstance(n, int) or n <= 0:
+            continue
+        link = 'a[data-testid="stPageLink-NavLink"]'
+        pick = [f'[data-testid="stSidebar"] {link}[href$="{path}"]'] if path else [f'[data-testid="stSidebar"] {link}:not([href])', f'[data-testid="stSidebar"] {link}[href=""]', f'[data-testid="stSidebar"] {link}[href="/"]']
+        colour = "var(--gw-warn-text)" if warn else "var(--gw-text-3)"
+        bg = "var(--gw-warn-soft)" if warn else "transparent"
+        body = (
+            f'{{content:"{n}";margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:600;'
+            f"line-height:18px;text-align:center;font-variant-numeric:tabular-nums;color:{colour};background:{bg}}}"
+        )
+        out.append(",".join(s + "::after" for s in pick) + body)
+    return "<style>" + "".join(out) + "</style>" if out else ""
+
+
+def brand() -> None:
+    st.html(
+        f'<div class="gw-brand"><span class="gw-mark"></span><div><b>GrowwAI</b><span>Support &amp; Feedback Hub</span></div></div>'
+    )
+
+
+def nav_label(text: str) -> None:
+    st.html(f'<div class="gw-navlabel">{esc(text)}</div>')
+
+
+def theme_switch() -> None:
+    st.html(
+        '<div class="gw-seg" role="group" aria-label="Theme">'
+        f'<button type="button" data-mode="light" aria-label="Light theme">{icon("light_mode", size=16)}Light</button>'
+        f'<button type="button" data-mode="dark" aria-label="Dark theme">{icon("dark_mode", size=16)}Dark</button></div>'
+        "<style>html:not([data-gw='light']) .gw-seg button[data-mode='dark'],html[data-gw='light'] .gw-seg button[data-mode='light']"
+        "{background:var(--gw-surface);color:var(--gw-text);box-shadow:0 0 0 1px var(--gw-border-strong)}</style>"
+    )
+
+
+def firewall_status() -> None:
+    st.html(
+        '<div class="gw-fw" title="Every message is scrubbed of personal data (PAN, Aadhaar, phone, email) before it reaches an LLM">'
+        '<span class="gw-dot"></span><span>PII firewall: active</span></div>'
+    )
+
+
+def user_chip(name: str, role: str) -> None:
+    first = (name or "User").split()[0]
+    st.html(
+        f'<div class="gw-me"><div class="gw-av">{esc(first[:1].upper())}</div>'
+        f'<div><b>Hi, {esc(first)}</b><span class="r">{"Approver" if role == "approver" else "Support"}</span></div></div>'
+    )
+
+
+def email_frame(doc: str, height: int = 420) -> None:
+    """The email exactly as the recipient will see it. It is our own generated markup (LLM text is escaped when it is built),
+    shown in an iframe so its styles cannot leak into the app. `components.html` is deprecated in newer Streamlit, so fall back to `st.iframe`."""
+    try:
+        import streamlit.components.v1 as components
+
+        components.html(doc, height=height, scrolling=True)
+    except Exception:  # noqa: BLE001 - removed in a newer Streamlit
+        st.iframe(doc, height=height)

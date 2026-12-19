@@ -1,6 +1,8 @@
 """GrowwAI Support & Feedback Hub: Streamlit entry point.  Run:  streamlit run streamlit_app/app.py
 
 Community Cloud: main file `streamlit_app/app.py`, Python 3.12, secrets as in streamlit_app/secrets.example.toml.
+The navigation is registered with Streamlit (so client-side page switches keep the session) but drawn by us (`position="hidden"`
+plus `st.page_link`), which is what lets the sidebar carry the brand, count badges, the Light/Dark switch and the user chip.
 """
 
 import sys
@@ -31,37 +33,28 @@ except Exception:  # noqa: BLE001 - counts are decoration; a failure must not bl
     pending_queue = awaiting = 0
 
 V = "views/"
-pages = {
-    "Product Pulse": [
-        st.Page(V + "pulse.py", title="Weekly Pulse", icon=":material/monitoring:", url_path="pulse"),
-        st.Page(
-            V + "approvals.py",
-            title=f"Approvals ({awaiting})" if awaiting else "Approvals",
-            icon=":material/task_alt:",
-            url_path="approvals",
-        ),
-    ],
-    "Support": [
-        st.Page(
-            V + "queue.py",
-            title=f"Support Queue ({pending_queue})" if pending_queue else "Support Queue",
-            icon=":material/inbox:",
-            url_path="queue",
-            default=True,
-        ),
-        st.Page(
-            V + "explainers.py", title="Canonical Explainers", icon=":material/auto_stories:", url_path="explainers"
-        ),
-        st.Page(V + "sources.py", title="Sources", icon=":material/folder_check:", url_path="sources"),
-    ],
-}
-theme.brand()
-nav = st.navigation(pages)
+pulse = st.Page(V + "pulse.py", title="Weekly Pulse", icon=":material/monitoring:", url_path="pulse")
+approvals = st.Page(V + "approvals.py", title="Approvals", icon=":material/task_alt:", url_path="approvals")
+queue = st.Page(V + "queue.py", title="Support Queue", icon=":material/inbox:", url_path="queue", default=True)
+explainers = st.Page(V + "explainers.py", title="Canonical Explainers", icon=":material/auto_stories:", url_path="explainers")
+sources = st.Page(V + "sources.py", title="Sources", icon=":material/folder_check:", url_path="sources")
+nav = st.navigation([pulse, approvals, queue, explainers, sources], position="hidden")
+
 with st.sidebar:
-    st.markdown(
-        f'<div style="font-size:13px;font-weight:600">Hi, {theme.esc(me.name.split()[0] if me.name else "User")}</div>'
-        f'<div class="gw-meta">{theme.chip("Approver" if me.role == "approver" else "Support", "primary" if me.role == "approver" else "neutral")}</div>',
-        unsafe_allow_html=True,
-    )
-    st.button("Sign out", on_click=core.sign_out, width="stretch")
+    theme.brand()
+    if badge_css := theme.nav_badges({"approvals": (awaiting, True), "": (pending_queue, False)}):  # st.html("") raises
+        st.html(badge_css)
+    theme.nav_label("Product Pulse")
+    st.page_link(pulse)
+    st.page_link(approvals)
+    theme.nav_label("Support")
+    st.page_link(queue)
+    st.page_link(explainers)
+    st.page_link(sources)
+    with st.container(key="side_foot"):
+        theme.firewall_status()
+        theme.theme_switch()
+        theme.user_chip(me.name, me.role)
+        st.button("Sign out", on_click=core.sign_out, width="stretch", icon=":material/logout:")
+
 nav.run()

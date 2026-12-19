@@ -46,6 +46,11 @@ def _page_text(at: AppTest) -> str:
     return " ".join(m.value for m in at.markdown) + " " + " ".join(e.value for e in at.error)
 
 
+def _side_text(at: AppTest) -> str:
+    """Everything the sidebar says: the brand, navigation labels and the user chip are st.html, not st.markdown."""
+    return " ".join(e.value for e in at.sidebar.get("html")) + " " + " ".join(m.value for m in at.sidebar.markdown)
+
+
 def test_nothing_is_shown_when_no_sign_in_is_configured():
     at = _app().run()
     assert not at.exception
@@ -70,12 +75,12 @@ def test_access_code_login(monkeypatch: pytest.MonkeyPatch):
     at.text_input[0].input("wrong")  # a form commits its fields on submit, so no run() here
     at.button[0].click().run()
     assert any("not valid" in e.value for e in at.error)
-    assert "Hi," not in " ".join(m.value for m in at.sidebar.markdown)  # still signed out
+    assert "Hi," not in _side_text(at)  # still signed out
 
     at.text_input[0].input("support-code-123456")  # a form commits its fields on submit, so no run() here
     at.button[0].click().run()
     assert not at.exception
-    side = " ".join(m.value for m in at.sidebar.markdown)
+    side = _side_text(at)
     assert "Hi, Support" in side  # signed in as the support role, not the approver
     assert "Approver" not in side
 
@@ -93,7 +98,7 @@ def test_codes_lock_out_after_repeated_failures(monkeypatch: pytest.MonkeyPatch)
     )  # a form commits its fields on submit, so no run() here  # even the right code is refused while locked
     at.button[0].click().run()
     assert any("Too many" in e.value for e in at.error)
-    assert "Hi," not in " ".join(m.value for m in at.sidebar.markdown)  # still signed out
+    assert "Hi," not in _side_text(at)  # still signed out
 
 
 def test_every_page_renders(monkeypatch: pytest.MonkeyPatch):
@@ -111,7 +116,7 @@ def test_process_env_is_not_polluted_with_the_dev_user():
 
 
 def test_pulse_needs_no_csv_and_defaults_to_the_last_full_week(monkeypatch: pytest.MonkeyPatch):
-    """Run Weekly Loop is the whole flow (reviews come from the Play Store); the CSV upload is an optional extra."""
+    """Run weekly loop is the whole flow (reviews come from the Play Store); the CSV upload is an optional extra."""
     monkeypatch.setenv("STREAMLIT_LOCAL_DEV_USER", "dev@example.com")
     from datetime import date, timedelta
 
@@ -121,5 +126,115 @@ def test_pulse_needs_no_csv_and_defaults_to_the_last_full_week(monkeypatch: pyte
     iso = (date.today() - timedelta(days=7)).isocalendar()
     assert [n.value for n in at.number_input if n.key == "wk_year"] == [iso[0]]
     assert [n.value for n in at.number_input if n.key == "wk_week"] == [iso[1]]
-    assert any(b.label == "Run Weekly Loop" for b in at.button)
-    assert "Upload Play Store CSV" not in [b.label for b in at.button]  # no second "Upload" button step
+    assert any(b.label == "Run weekly loop" for b in at.button)
+    assert not any("Upload" in b.label for b in at.button)  # the CSV is optional: it lives in a popover, never a required step
+    assert at.get("file_uploader")  # ...and it is still there (the Next.js app had it; the backend endpoint is unchanged)
+
+
+# ---------------------------------------------------------------- design system (assets/gw.css, assets/gw.js)
+import re  # noqa: E402
+
+ASSETS = ROOT / "streamlit_app" / "assets"
+
+
+def _css() -> str:
+    return (ASSETS / "gw.css").read_text(encoding="utf-8")
+
+
+def _tokens(selector: str) -> dict[str, str]:
+    block = re.search(re.escape(selector) + r"\s*\{(.*?)\n\}", _css(), re.S)
+    assert block, selector
+    return dict(re.findall(r"--gw-([a-z0-9-]+):\s*([^;]+);", block.group(1)))
+
+
+def _rgba(v: str) -> tuple[float, float, float, float]:
+    v = v.strip()
+    if v.startswith("#"):
+        h = v[1:]
+        h = "".join(c * 2 for c in h) if len(h) == 3 else h
+        return (*(float(int(h[i : i + 2], 16)) for i in (0, 2, 4)), 1.0)
+    p = [float(x) for x in re.match(r"rgba?\(([^)]+)\)", v).group(1).split(",")]  # type: ignore[union-attr]
+    return (p[0], p[1], p[2], p[3] if len(p) > 3 else 1.0)
+
+
+def _over(fg: tuple, bg: tuple) -> tuple:
+    return (*(fg[i] * fg[3] + bg[i] * (1 - fg[3]) for i in range(3)), 1.0)
+
+
+def _lum(c: tuple) -> float:
+    f = lambda x: x / 255 / 12.92 if x / 255 <= 0.03928 else ((x / 255 + 0.055) / 1.055) ** 2.4  # noqa: E731
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+
+
+def _contrast(fg: str, bg: str, behind: str | None = None) -> float:
+    b = _rgba(bg) if behind is None else _over(_rgba(bg), _rgba(behind))
+    a = _over(_rgba(fg), b)
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+THEMES = {"dark": ":root", "light": 'html[data-gw="light"]'}
+
+
+def test_both_themes_define_the_same_tokens():
+    assert set(_tokens(THEMES["dark"])) - {"sans", "mono", "r", "r-sm"} == set(_tokens(THEMES["light"])) - {
+        "sans", "mono", "r", "r-sm"
+    } or set(_tokens(THEMES["light"])) <= set(_tokens(THEMES["dark"]))
+    missing = set(_tokens(THEMES["dark"])) - set(_tokens(THEMES["light"])) - {"sans", "mono", "r", "r-sm"}
+    assert not missing, f"light theme lacks: {sorted(missing)}"
+
+
+@pytest.mark.parametrize("theme_name", list(THEMES))
+def test_text_colours_meet_wcag_aa_in_both_themes(theme_name: str):
+    t = _tokens(THEMES[theme_name])
+    for fg, bg in [("text", "bg"), ("text", "surface"), ("text-2", "surface"), ("text-2", "bg"), ("text-3", "surface"),
+                   ("text-3", "bg"), ("text-3", "surface-2"), ("accent-text", "surface"), ("accent-text", "bg"),
+                   ("on-accent", "accent")]:  # fmt: skip
+        assert _contrast(t[fg], t[bg]) >= 4.5, (theme_name, fg, bg, _contrast(t[fg], t[bg]))
+    for tone in ("ok", "warn", "err", "info"):  # chip text on its tinted background, over a panel
+        assert _contrast(t[f"{tone}-text"], t[f"{tone}-soft"], t["surface"]) >= 4.5, (theme_name, tone)
+    assert _contrast(t["accent-text"], t["accent-soft"], t["surface"]) >= 4.5
+
+
+def test_stylesheet_is_safe_to_send_through_st_html():
+    """st.html sanitises its input: an angle bracket anywhere in the CSS (even inside a comment) makes it drop the whole
+    stylesheet, which once turned every screen into unstyled text. Keep the files bracket-free."""
+    for name in ("gw.css", "gw.js"):
+        text = (ASSETS / name).read_text(encoding="utf-8")
+        assert "<" not in text, f"{name} contains '<'"
+    css = _css()
+    assert css.count("{") == css.count("}")
+    assert css.count("/*") == css.count("*/")
+
+
+def test_theme_switch_and_fonts_are_shipped():
+    assert 'data-mode="light"' in _theme_switch_html() and 'data-mode="dark"' in _theme_switch_html()
+    js = (ASSETS / "gw.js").read_text(encoding="utf-8")
+    assert "growwai-theme" in js and "data-gw" in js
+    for f in ("inter-latin.woff2", "jetbrains-mono-latin.woff2"):
+        assert (ROOT / "streamlit_app" / "static" / "fonts" / f).stat().st_size > 10_000
+
+
+def _theme_switch_html() -> str:
+    import inspect
+
+    from streamlit_app import theme
+
+    return inspect.getsource(theme.theme_switch)
+
+
+def test_nav_badges_write_only_numbers():
+    from streamlit_app import theme
+
+    out = theme.nav_badges({"approvals": (4, True), "": (10, False), "pulse": (0, False)})
+    assert 'content:"4"' in out and 'content:"10"' in out and 'content:"0"' not in out
+    assert "<script" not in out and theme.nav_badges({"x": (0, False)}) == ""
+
+
+def test_markup_helpers_escape_everything():
+    from streamlit_app import theme
+
+    evil = '<img src=x onerror=alert(1)>"'
+    for out in (theme.chip(evil), theme.quote(evil, evil), theme.rank_row(1, evil, 3, 5, True, 10, evil), theme.route_chip(evil)):
+        assert "<img" not in out.lower() and "<script" not in out.lower()  # angle brackets arrive escaped
+    assert theme.week_period(2026, 49) == "30 Nov – 06 Dec 2026"

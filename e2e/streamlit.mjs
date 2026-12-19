@@ -84,14 +84,14 @@ try {
 check('every question got a draft', drafted >= 10, `${drafted}/10`);
 await goto(''); await sleep(2500);
 t = await body();
-check('queue cards show routing trace and sources inspector', /Agent Routing Trace/.test(t) && /Inspect Sources/.test(t));
+check('queue cards show routing trace and sources inspector', /Agent routing trace/i.test(t) && /Inspect sources/i.test(t));
 check('queue never shows the PAN', !t.includes(PAN));
 check('PII banner is shown for the PAN question', /PII removed from question/i.test(t));
 check('app-trouble question got the fixed steps', /update the app/i.test(t), '', false);
 const routes = sqlite('select route, count(*) from drafts group by route').stdout;
 check('advice and account questions were refused by route', /REFUSE_ADVICE/.test(routes) && /REFUSE_ACCOUNT/.test(routes), routes.trim());
 await shot('queue');
-await page.getByRole('button', { name: 'Approve', exact: true }).first().click().catch(() => {});
+await page.getByRole('button', { name: 'Approve draft', exact: true }).first().click().catch(() => {});
 await waitFor(async () => /approved\./i.test(await body()), { timeout: 30000, what: 'approve toast' }).catch(() => {});
 check('approving a draft in the UI is recorded', /\[\((\d+),\)\]/.test(sqlite("select count(*) from drafts where status='approved'").stdout) && !/\[\(0,\)\]/.test(sqlite("select count(*) from drafts where status='approved'").stdout), sqlite("select count(*) from drafts where status='approved'").stdout.trim());
 
@@ -102,7 +102,7 @@ await goto('pulse');
 await idle();
 const yr = page.getByLabel('ISO year'), wk = page.getByLabel('ISO week');
 await idle(); await yr.fill('2026'); await yr.press('Enter'); await idle(); await wk.fill('48'); await wk.press('Enter'); await idle();
-await page.getByRole('button', { name: 'Run Weekly Loop' }).click();
+await page.getByRole('button', { name: 'Run weekly loop' }).click();
 await waitFor(async () => /Started the weekly loop for 2026-W48/.test(await body()), { timeout: 30000, what: 'queued toast' }).catch(() => {});
 check('weekly run queued from the UI', /Started the weekly loop for 2026-W48/.test(await body()));
 let status = '';
@@ -112,8 +112,8 @@ try {
 check('weekly run reached awaiting_approval', /awaiting_approval/.test(status), status.trim(), false);
 await goto('pulse'); await sleep(2000);
 t = await body();
-check('pulse view shows themes, the pulse, quotes and actions', /Review themes/i.test(t) && /Generated Weekly Pulse/i.test(t) && /What users said/i.test(t) && /Recommended actions/i.test(t));
-check('repeated questions panel shows the exit-load question (loop connection)', /asked 5×|asked [5-9]×/.test(t) && /exit load/i.test(t), '', false);
+check('pulse view shows themes, the pulse, quotes and actions', /Review themes/i.test(t) && /Generated pulse/i.test(t) && /What users said/i.test(t) && /Recommended actions/i.test(t));
+check('repeated questions panel shows the exit-load question (loop connection)', /[5-9]×/.test(t) && /exit load/i.test(t), '', false);
 await shot('pulse');
 
 // ---------------------------------------------------------------- approvals
@@ -123,7 +123,7 @@ check('approvals show exact payload and hash before anything is sent', /Exact pa
 await shot('approvals');
 let clicks = 0;
 for (let i = 0; i < 8; i++) {
-  const btn = page.getByRole('button', { name: 'Approve & Execute This Action' }).first();
+  const btn = page.getByRole('button', { name: 'Approve & execute this action' }).first();
   if (!(await btn.count())) break;
   await idle(); await btn.click(); clicks++;
   await idle(); await sleep(1500);
@@ -139,13 +139,13 @@ check('MCP calls were recorded in MOCK mode (nothing reached Google)', /gmail_cr
 console.log('== explainers, sources, reuse');
 await goto('explainers'); await sleep(2000);
 t = await body();
-const pub = t.match(/Published \((\d+)\)/);
+const pub = t.match(/Published\s+(\d+)/);
 check('an explainer is published after approval', pub && Number(pub[1]) >= 1, pub?.[0]);
 const title = (sqlite("select title from explainers where status='published'").stdout.match(/\('([^']+)'/) || [])[1];
 await shot('explainers');
 await goto('sources'); await sleep(2500);
 t = await body();
-check('sources page lists citable sources (table rendered)', /Citable sources/i.test(t) && (await page.locator('[data-testid="stDataFrame"]').count()) > 0);
+check('sources page lists citable sources (table rendered)', /Citable sources/i.test(t) && (await page.locator('.gw-table tbody tr').count()) > 0);
 await shot('sources');
 if (title) {
   await goto('');
