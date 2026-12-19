@@ -1,5 +1,7 @@
 # Backlog: next steps, queued for later
 
+> **Update 2026-12-19:** B1 (product, mf-collection1, nfo, indices, ipo hubs) and B2 (Motilal Oswal, Axis, Mirae; LIC and Canara block AI crawlers in robots.txt, HDFC and Nippon refuse access, all left alone) are **done**: corpus about 145 MB, 11,419 documents. D1-D5 are **done** (D5 is the `APP_TROUBLE` route). Phases 10, 12 (kit) and 13 (README, demo script) are done. **Not indexed yet:** the Motilal, Axis and Mirae documents are in `data/corpus/` (tier 1) but not in the retrieval index: about 55 MB of text is roughly 60,000 chunks, about 2 hours of embedding on this laptop, and the committed bundle would grow from 47 MB to about 95 MB (GitHub warns above 50 MB per file and blocks above 100 MB: use Git LFS or a release asset first). B3 (more SEBI/AMFI), B4 (Franklin/ICICI headless), B5 (synthetic Q&A) and C1 (App Store reviews) were not done.
+>
 > **Written:** 2026-12-07 · **Companion to:** `Docs/status.md` (what is done) · Nothing below has been started unless it says so.
 > **Rule for every item:** respect `robots.txt`, never use `/v1/api/*`, never evade a 403/530, tag every document with a tier, redact PII, and never let tier 3 or synthetic text be cited.
 > **Approval column:** `go` = already approved or inside an approved task. `approved 2026-12-07` = the owner approved it in a later message. `n/a` = the plan is to skip it, so no approval is needed.

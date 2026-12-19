@@ -1,12 +1,12 @@
 # Implementation Status
 
-> **As of:** 2026-12-07 · **Source of truth for:** what is built, what is verified, what is open. Phases follow `implementation.md` §3.
+> **As of:** 2026-12-19 · **Source of truth for:** what is built, what is verified, what is open. Phases follow `implementation.md` §3. The sections below the summary are dated session notes; where an older note disagrees with the summary, the summary wins.
 
-## Summary
+## Summary (2026-12-19)
 
-**Phases 0-9 and 11 are implemented in `backend/` with tests; 10 (frontend), 12 (deployment) and 13 (demo) are not started.** Backend: 399 tests pass (2 documented xfails), `ruff` and `mypy` clean. Evals: 18 checks pass (`Docs/evals.md`).
+**Everything in the problem statement is built and checked locally; the only thing not done is the act of deploying** (it needs your Railway, Vercel and Google accounts: steps in `Docs/deploy.md`). Backend: 465 tests (2 documented xfails), `ruff` and `mypy` clean. Evals: 41 pass. Frontend: 29 tests, `tsc`, ESLint and `next build` clean. **Browser end-to-end** (`node e2e/run.mjs`: real API + worker + Next.js + Chrome, live Groq/Gemini, MCP mocked): see "Session 2026-12-19" below for the last result.
 
-**What "implemented" means here, honestly:** everything runs end to end against a **scripted fake model** and SQLite. Four things have **never** run: (1) any live Claude call (no API key in this environment); (2) any PostgreSQL path (migration, `SKIP LOCKED`, advisory lock, pgvector SQL): Docker is not installed; (3) a live Google Docs / Gmail MCP call (tool names and arguments in `app/mcp_clients/` are placeholders until the M2 schemas arrive); (4) CI on GitHub (no remote). Treat those as the real remaining risk, not the test count.
+**What has still never run:** the Docker image build and `docker compose` (no Docker on this machine; Railway builds the image in its cloud); CI on GitHub; Google sign-in from a deployed Vercel domain (the client id and secret are not set); the Railway pgvector template. Live Docs/Gmail writes were verified on 2026-12-18 over stdio; the new HTTP transport to the MCP server is tested against a real Streamable-HTTP server, not against the deployed one.
 
 ## Phase table
 
@@ -22,9 +22,10 @@
 | 7 | Approval gate + MCP executor | Done in **mock mode** | Hash-bound single-action approval, claim + re-hash before any write, unknown outcomes go to `needs_verification` and are never retried. Live path unrun. |
 | 8 | Loop connection | Done | Question clusters (topic + scheme, cosine 0.85); 5 or more per ISO week surface in the pulse; published explainers are searched first by the response loop. |
 | 9 | API and auth | Done | Google ID-token auth, support / approver roles, every endpoint tested; 409 on stale hash; CORS, request id, 422 never echoes input. |
-| 10 | Frontend | Not started | `frontend/` is empty. |
+| 10 | Frontend | Done | Five views, light/dark, 29 unit tests, production build, driven by a real browser in `e2e/run.mjs`. |
 | 11 | Evaluations | Done for the local assembled system | `make eval`; live-model and deployed runs are listed as "not run" in `Docs/evals.md`. |
-| 12-13 | Deployment, demo, submission | Not started | |
+| 12 | Deployment | Kit done for Railway + Vercel, **not deployed** | `railway.json`, `deploy/railway/`, `frontend/vercel.json`, `Docs/deploy.md`. Needs your accounts. |
+| 13 | Demo, submission | `README.md` and `Docs/demo.md` written | The demo itself is for you to run. |
 
 ## Data state (local only: `data/corpus`, `data/index`, `data/incoming`, `logs` are git-ignored)
 
@@ -148,3 +149,25 @@ Full queue with approvals: `Docs/backlog.md`.
 - Backend tests: 430 pass (2 documented xfails); the approvals and API suites also pass on the embedded PostgreSQL (52); evals 41; frontend 25 (tsc and ESLint clean). Not run: `next build` (a dev server was using `.next`).
 - **Index rebuilt and production bundle rebuilt (2026-12-18, night).** Tier-1 sources and the curated Groww pricing source were re-indexed with the fixed chunker. Retrieval eval (tier 1, 48 questions): **43/48 strict (unchanged, same 5 misses), MRR 0.799 (was 0.827), 48/48 lenient**. Four questions changed rank: one 5 to 3, three 1 to 2 (the SBI scheme PDF now outranks the expense-ratio explainer for "maximum total expense ratio"). Accepted: no answer was lost, and the agent reads several chunks per question. Bundle: 48,266 chunks, all tier 1, none over 1,400 characters, 3.2% of chunks end on a heading (was 15.0%). Freshness dates were kept at the real fetch dates (6 and 18 Dec), not the rebuild date. The old index and bundle are in `growwai-local/index_backup` (outside the repo).
 - Rebuilding is slow on a 4-core laptop (about 5 to 8 chunks per second, about 1.5 hours for tier 1). The old tier 2 and 3 index files were not rebuilt.
+
+## Session 2026-12-19: Railway + Vercel kit, browser end-to-end, robustness fixes
+
+**Deployment (not deployed, kit ready):** see `Docs/deploy.md`. Backend on Railway (one container for API + worker, Postgres with pgvector, the Google MCP service as its own service reached over Streamable HTTP with a bearer token); frontend on Vercel. `data/prod_index/` is committed so Railway can build from git. Tested: the HTTP MCP transport against a stand-in server and against the real Node `mcp_server` (valid token reaches the tool and a tool error maps cleanly; wrong or no token is reported as an unknown outcome, never retried); migrations 0001-0003 on PostgreSQL 16 + pgvector and 162 pipeline/API/job/db tests on it. Not tested: the Docker build itself, Railway's pgvector template, Google sign-in on a Vercel domain.
+
+**Bugs found by testing and fixed (all with tests):**
+- MCP: the SDK result field is `structured_content` (the old name silently returned no data; the live Docs/Gmail flow only worked through the text-parsing fallback), and a definite tool failure was reported as an unknown outcome because it was raised inside the SDK's task group.
+- **Groq fallback never worked for the answer agent**: gpt-oss returns its finished JSON answer as a failed tool call (`tool_use_failed`, sometimes wrapped as `{"name":"json","arguments":...}`), so every question died whenever Gemini was unavailable. The answer is now recovered when it carries every required field; it still goes through the PII scan and the grounding checks.
+- **Explainer instability (the open issue from 2026-12-18):** the official corpus mostly holds fund documents, so a complaint about the broker's own charges has no answer in it and the run stopped at `needs_attention`. The explainer step now tries up to 3 different confusions before stopping, and runs before the pulse so the pulse describes the confusion that was answered.
+- Frontend: `/pulse` redirected to a hard-coded week (2026-W49); it now opens the newest run, else last week.
+- Sources page: seeded sources had no last-checked date; they now get the index's real fetch date.
+- Your `.env` had a stray line splitting `GEMINI_MODEL=gemini-3.5-flash` / `-lite`, which selected the stalling model (every answer waited out four Gemini timeouts). Fixed; backup in `logs/env.backup.before-fix`.
+
+**Product:** D5 done: `APP_TROUBLE` route (login / crash / app not opening) gives fixed troubleshooting steps with no LLM call, is checked after the advice/comparison/returns guards and before the account guard, and repeats cluster into the weekly pulse. Its link is the SEBI complaint page until you approve a Groww help article ("I am unable to login to Groww") as a tier-1 link (`data/promote.json`, then rebuild the index).
+
+**Data (checked again):** corpus about 145 MB, 11,419 documents, 24 sources, after adding Motilal Oswal, Axis and Mirae (robots.txt read first; LIC and Canara block AI crawlers, HDFC and Nippon refuse access: skipped; Mirae stopped itself after repeated blocks, not evaded). D3 dedupe removed 74 duplicate documents; the strict PAN/Aadhaar/phone/email scan over the shipped index (48,266 chunks), the corpus and the 8,828 reviews found nothing. Retrieval eval on the full local index: 45/48 strict (94%), 47/48 lenient, MRR 0.889. **The three new AMCs are in `data/corpus/` but not in the retrieval index** (about 2 hours of embedding, and the bundle would pass 90 MB: use Git LFS or a release asset first).
+
+**Browser end-to-end (`node e2e/run.mjs`):** real API + worker + Next.js build + Chrome, live Groq/Gemini, MCP mocked. Result of the best full pass (run 3): response loop 10/10 questions with the right route, one citation, at most 3 sentences, PAN redacted and absent from every log; queue renders and an approval click is recorded; weekly run reaches `awaiting_approval` (3 themes, 3 verbatim quotes, pulse 248 words, 4 actions); all 4 actions approved by clicking in the UI and executed by the worker (calls recorded in mock mode: Docs create, 2 appends, Gmail draft); an explainer is published; Sources lists 22 sources with dates. See the final-run note below for the last result.
+
+**Final browser end-to-end (2026-12-19 13:32 IST, on PostgreSQL 16 + pgvector, live Gemini + Groq, MCP mocked): 58 passed, 0 failed, 0 warnings.** All 10 live questions drafted with the right routes; the weekly run reached `awaiting_approval` (3 themes, 207-word pulse, 3 verbatim quotes, 4 actions); 4 actions approved by clicking and executed by the worker; the explainer was published and a following question was answered by `CANONICAL_REUSE`; the five repeated exit-load questions surfaced in the pulse; no dead jobs, no PAN in any log, no browser console errors. Reproduce: `E2E_DATABASE_URL=postgresql+psycopg://... node e2e/run.mjs` (or without it for SQLite).
+
+**Still open:** deploy (your accounts), the five HDFC URLs, tier-1 approval for the Groww login help link, indexing Motilal/Axis/Mirae (needs Git LFS or a release asset first), and the free-tier LLM quotas, which will not carry real traffic.

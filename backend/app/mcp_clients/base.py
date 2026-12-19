@@ -79,6 +79,13 @@ async def _call(server: ServerCfg, tool: str, args: dict[str, Any]) -> Any:
         return await session.call_tool(tool, arguments=args)
 
 
+def _leaf_name(exc: BaseException) -> str:
+    """The SDK wraps transport errors in nested ExceptionGroups: name the real error (e.g. MCPError for a rejected token)."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return type(exc).__name__
+
+
 def record_mock_call(
     factory: sessionmaker[Session], action_id: int, server: str, tool: str, args: dict[str, Any]
 ) -> None:
@@ -114,7 +121,7 @@ def call_tool_data(
     try:
         result = asyncio.run(asyncio.wait_for(_call(server, tool, args), CALL_TIMEOUT_SECONDS))
     except Exception as exc:
-        raise MCPUnknownOutcome(type(exc).__name__) from exc
+        raise MCPUnknownOutcome(_leaf_name(exc)) from exc
     if getattr(result, "is_error", False) or getattr(result, "isError", False):
         # Checked here, not inside the transport: raised inside the SDK's task group it arrives wrapped in an
         # ExceptionGroup and would be mistaken for an unknown outcome.

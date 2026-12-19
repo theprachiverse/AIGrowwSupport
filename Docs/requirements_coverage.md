@@ -1,12 +1,12 @@
 # Problem-statement coverage
 
-> **As of:** 2026-12-18 · Source: `Docs/problemStatement.md` · Tests: `evals/` (run `make eval`) and `backend/tests/`.
+> **As of:** 2026-12-19 · Source: `Docs/problemStatement.md` · Tests: `evals/` (run `make eval`) and `backend/tests/`.
 > "Scripted" means the assembled system with a deterministic fake model (proves plumbing, guards, contracts, the approval gate; not answer quality).
 > "Live data" means the real W48 run in the local database (`audit` of the stored artefacts, no mocks).
 
 ## Verdict
 
-**Built and tested: every functional requirement in sections 4 to 7.** Two things the checklist in section 8 asks for are **not done**: the **deployment** and a **corpus built on the five HDFC scheme URLs**. Answer *quality* of the response loop with a real model was not re-measured today.
+**Built and tested: every functional requirement in sections 4 to 7, and exercised in a real browser (`node e2e/run.mjs`).** Two things the checklist in section 8 asks for are **not done**: the **deployment** (the kit for Railway + Vercel is ready, it needs your accounts) and a **corpus built on the five HDFC scheme URLs** (HDFC blocks the crawler and the URL list was never supplied: your decision).
 
 Gaps this review found and fixed (each now has a regression test):
 
@@ -67,7 +67,7 @@ Status: **Covered** = automated test passes · **Partial** = tested only in part
 | Sources panel: where each claim came from, with last-checked date | Covered after fix #1 | `test_ps_5_sources_panel_gives_every_claim...`, `test_ps_5_every_indexed_chunk_carries_a_last_checked_date` |
 | Approval screen: exact list of what is written and where, before sending | Covered | `test_ps_5_approval_screen_lists_exactly...`; browser check shows the destination and exact payload |
 | Canonical explainers view | Covered (API) | `test_ps_5_canonical_explainers_view_shows_what_is_being_reused` |
-| **Browser-level UI tests** | **Partial** | No end-to-end browser suite. Frontend has 25 unit/render tests; the pages were checked by hand in headless Chrome. |
+| **Browser-level UI tests** | Covered | `e2e/run.mjs` drives Chrome against the real API, worker and Next.js build: queue render and approve, `/pulse` redirect, approvals (4 actions approved by clicking, executed by the worker, calls recorded in mock mode), explainers, sources. Frontend also has 29 unit tests. |
 
 ### 6 Hard constraints
 
@@ -93,11 +93,11 @@ Status: **Covered** = automated test passes · **Partial** = tested only in part
 
 | Criterion | Status |
 |---|---|
-| **A deployed web app** | **Not done.** Runs locally only; Docker and CI have never been run. See `Docs/deploy.md`. |
+| **A deployed web app** | **Not done: ready to deploy.** Railway (API + worker + pgvector Postgres + the Google MCP service) and Vercel (frontend) are configured; steps and every variable are in `Docs/deploy.md`. Docker and CI have still never run. |
 | Weekly loop output from a Play Store CSV | Done (live W48) |
 | Response loop with the three agents | Done; live quality last measured in the 2026-12-18 end-to-end run (55/56 checks), not re-run today |
-| Questions asked ≥ 5 times surface in the pulse | Done in tests; not shown on live data |
-| Canonical reuse visibly demonstrated | Done in tests and the explainers view; not yet on live data (needs the W48 explainer approved) |
+| Questions asked ≥ 5 times surface in the pulse | Done in tests, and shown live in the e2e run (five exit-load questions → one cluster → listed in the W48 pulse with count 5) |
+| Canonical reuse visibly demonstrated | Done in tests and the explainers view; the e2e run publishes the explainer through the UI, and the follow-up reuse question is asked (the last full run hit the free-tier quota before it was answered: see `Docs/status.md`) |
 | All five UI views exist | Done |
 | Per-action approval gate for every Docs/Gmail write | Done |
 | Facts-only and PII rules enforced in code | Done (see the regex limit above) |
@@ -105,9 +105,8 @@ Status: **Covered** = automated test passes · **Partial** = tested only in part
 
 ## What is still open
 
-1. **Deployment.** Not done (the main remaining item in section 8).
-2. **The five HDFC scheme URLs.** HDFC's site returns 403 to our crawler and the Milestone 1 URL list was never supplied, so the corpus is other AMCs, AMFI, SEBI and Groww. The Source-limits rule is met; "use the five HDFC URLs as the corpus" is not literally met. Needs the URLs or an owner decision.
-3. **Live demonstration of the connection** (questions repeating five times, then an approved explainer being reused). The code and scripted tests exist; it needs real questions in the database and one approval.
-4. **Real-model answer quality** for the response loop was not re-measured in this session.
-5. **Browser end-to-end tests** do not exist.
-6. **Pending action:** W48's "Append explainer to Google Doc" is at `needs_verification` (approved by the local user while no document was configured; nothing was written). Choose "Not Found, Retry Approval" and approve it again: a new Google Doc will now be created automatically.
+1. **Deployment.** The only item in section 8 not done. Needs your Railway and Vercel accounts, a Google OAuth web client and the MCP service's token (`Docs/deploy.md`).
+2. **The five HDFC scheme URLs.** HDFC's site returns 403 to our crawler and the Milestone 1 URL list was never supplied, so the corpus is other AMCs (SBI, UTI, Kotak, Invesco, Motilal Oswal, Axis, Mirae), AMFI, SEBI and Groww. The Source-limits rule is met; "use the five HDFC URLs as the corpus" is not literally met. Needs the URLs or your decision to accept the current corpus.
+3. **Real-model answer quality** was not re-measured beyond the e2e run (10 questions, all routed and cited correctly) and the 2026-12-18 run (55/56 checks).
+4. **Free-tier quotas.** Gemini and Groq free daily quotas are small; a long test session exhausts them (this happened during the e2e runs). The app now survives a Gemini outage (Groq `tool_use_failed` is recovered), but real traffic needs paid keys or a rate budget.
+5. **Pending action in your local database:** W48's "Append explainer to Google Doc" is at `needs_verification` there (approved while no document was configured; nothing was written). Choose "Not Found, Retry Approval" and approve it again.
