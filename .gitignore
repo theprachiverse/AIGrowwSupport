@@ -45,3 +45,6 @@ dist/
 
 # --- Build artefacts ---
 *.tsbuildinfo
+
+# Streamlit secrets
+.streamlit/secrets.toml

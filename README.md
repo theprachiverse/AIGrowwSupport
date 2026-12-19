@@ -20,6 +20,7 @@ Design documents are in `Docs/`: `problemStatement.md` (the brief), `architectur
 | `evals/` | assembled-system evaluations (`make eval`) |
 | `e2e/` | real-browser, full-stack end-to-end run (`node e2e/run.mjs`) |
 | `deploy/railway/`, `railway.json` | Railway image and start script (API + worker) |
+| `streamlit_app/` | A Streamlit version of the whole app (same backend code in-process, worker thread, screens mirroring the Next.js UI) for free hosting on Streamlit Community Cloud |
 
 ## Run it locally
 

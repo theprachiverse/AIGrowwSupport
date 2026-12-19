@@ -80,6 +80,33 @@ Import the repo, **root directory `frontend`**. Environment variables (Productio
 3. Ask a few questions (Queue, or `POST /questions`), upload a reviews CSV on the Pulse page and run the week.
 4. `python -m app.scripts.llm_check` (Railway shell) confirms the model names and keys.
 
+## Plan of record (2026-12-19): frontend on Vercel first, backend decided afterwards
+
+The Next.js frontend needs **no code change** for any backend choice: it only needs `NEXT_PUBLIC_API_URL` (the backend's base URL, baked in at build time). So it can go live first.
+
+**Step 1: Vercel (frontend), now**
+1. vercel.com, sign in with GitHub, **Add New, Project**, import `theprachiverse/AIGrowwSupport`, **Root Directory = `frontend`** (Framework: Next.js, detected).
+2. Environment variables (Production): `NEXT_PUBLIC_API_URL` = a placeholder such as `https://example.invalid` for now, `NEXT_PUBLIC_DEMO_MODE=false`, `NEXT_PUBLIC_LOCAL_DEV_AUTH=false`, `NEXTAUTH_SECRET` (`openssl rand -base64 32`), `NEXTAUTH_URL` = the Vercel URL it gives you (set after the first deploy, then redeploy), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google Cloud OAuth web client; redirect URI `https://<vercel-url>/api/auth/callback/google`).
+3. Deploy. Until a backend exists the pages load but show a connection error: that is expected.
+4. When the backend URL is known: change `NEXT_PUBLIC_API_URL`, **redeploy** (it is read at build time).
+
+**Step 2: backend, still open.** Candidates, all verified locally by the browser suites:
+- `streamlit_app/` (Streamlit Community Cloud, free, no card): the same backend code runs in-process with a worker thread and a Streamlit UI that mirrors the Next.js screens. It is a *replacement UI*, not a host for the Next.js frontend. See "Streamlit app" below.
+- A host that gives about 1 GB and an always-on process: Railway (paid), Oracle Always Free VM (card), a laptop with a tunnel. The ready kit for Railway is `railway.json` + `deploy/railway/`.
+- Streamlit's ASGI mode (`st.App(..., routes=[Mount("/api", fastapi_app)])`, present in Streamlit 1.68) could let one Streamlit Community Cloud app also serve this FastAPI backend to the Vercel frontend. Not built or verified: Community Cloud serves apps behind its own proxy (`/~/+/` inside an iframe), so whether `/api/...` is reachable has to be tested on the real host; the app also sleeps after 12 hours without a visit.
+
+## Streamlit app (`streamlit_app/`)
+
+One process: the FastAPI app is called in-process (same rules, same privacy firewall, same approval hashes), the job worker is a thread, the five screens are Streamlit pages with the same labels, palette and layout as the Next.js app.
+
+- Run locally: `cd backend && uv pip install streamlit` then, from the repo root, `APP_ENV=dev STREAMLIT_LOCAL_DEV_USER=you@example.com uv run --project backend streamlit run streamlit_app/app.py`.
+- Community Cloud: main file `streamlit_app/app.py`, Python 3.12, dependencies from `streamlit_app/requirements.txt` (generated from `backend/uv.lock`), secrets as in `streamlit_app/secrets.example.toml`. `.streamlit/config.toml` carries the theme.
+- Sign-in is fail-closed: set `ACCESS_CODE_APPROVER` / `ACCESS_CODE_SUPPORT` (a reviewer types the code) and/or a Google `[auth]` table plus `ALLOWED_USERS`. With neither, nothing is shown.
+- Storage: SQLite in the temp directory by default (resets when the host restarts the app) or `DATABASE_URL` for a Neon/Supabase Postgres with pgvector.
+- Memory: Community Cloud allows about 2.7 GB and throttles past about 690 MB. Measured here over a whole browser run (questions, a weekly run, approvals), the Streamlit process peaked at **1369 MB with the reranker and 919 MB with `RERANK=false`**; neither figure has been checked against the real host. Set `RERANK=false` first if the host complains (retrieval quality on the shipped index: 42/48 either way, MRR 0.806 vs 0.772).
+- Google Docs/Gmail: `MCP_MODE=mock` records the approved action and writes nothing. The real MCP server is a separate Node (22.9+) project, so on Community Cloud it would have to be installed at start (not done, not verified there). Run it from a laptop for a live demonstration of the real write.
+- Checks: `node e2e/streamlit.mjs` drives the Streamlit app in Chrome end to end (live LLM, MCP mocked); `cd backend && uv run pytest ../streamlit_app/tests` runs the sign-in and page tests headlessly.
+
 ## Free option: Hugging Face Space (backend) + Vercel (frontend) + Neon (database)
 
 Full retrieval quality (reranker on), no card, no Railway. Needs a Hugging Face account that can start a **free CPU Basic Docker Space** (2 vCPU / 16 GB). **Research on 2026-12-19: new free accounts have a cpu-basic quota of 0 and creating a Docker Space fails with HTTP 402 unless the account has a paid plan (PRO, about $9 a month); only some older accounts still work.** Create a blank Docker Space first; if it reports 402 or a quota error, this route is closed for you.

@@ -176,4 +176,14 @@ Full queue with approvals: `Docs/backlog.md`.
 
 - Render needs a card (owner confirmed) and has 512 MB; Hugging Face free Docker Spaces are closed to new accounts; Railway is paid. See "Free hosting" in `Docs/deploy.md` for the sourced table.
 - Added opt-in switches `RERANK=off`, `RUN_WORKER_IN_API=true` and a float16 in-memory index; defaults unchanged. `E2E_LITE=1 node e2e/run.mjs` runs the whole browser suite in that configuration: 58 passed, 0 failed, 1 warning (the explainer-reuse question was answered `FALLBACK_NOT_COVERED` in that run; it passed in the full configuration, so it is LLM-wording-dependent), peak process memory 863 MB.
-- Not done: a free hosted backend. The only remaining no-card candidate is Streamlit Community Cloud (UI rebuild required); MCP has no free host (mock mode when hosted).
+- Not done: a free hosted backend. MCP has no free host (mock mode when hosted).
+
+## Streamlit version (2026-12-19, later)
+
+`streamlit_app/` runs the whole system in one Streamlit process: the FastAPI app is called in-process (same privacy firewall, same approval hashes, same roles), the worker is a thread, and the five screens mirror the Next.js UI (same labels, palette, grouped sidebar, KPI tiles, cards, routing trace, payload preview). Sign-in is fail-closed (Google `st.login` with an allow-list and/or access codes with a process-wide lock-out after 8 wrong codes; the dev identity works only when `APP_ENV=dev`).
+
+- **Browser end-to-end** (`node e2e/streamlit.mjs`: Chrome drives the Streamlit app, live Groq/Gemini, MCP mocked, SQLite): **25 passed, 0 failed, 1 warning**, with the reranker on and again with `RERANK=false` (the warning is the same soft one as before: the explainer-reuse question was answered by normal retrieval). It covers 10 questions through the form (including a PAN, advice, account and out-of-domain), CSV upload, a weekly run reaching `awaiting_approval`, 4 approvals executed by the worker thread, MCP calls recorded in mock mode, a published explainer, and no PAN anywhere in the page or log.
+- **Headless tests** (`uv run pytest ../streamlit_app/tests` from `backend/`, 6 passed): nothing shown with no sign-in configured, dev identity ignored outside dev, access-code login with the support role, lock-out after repeated wrong codes, every page renders.
+- **Peak process memory over the whole run:** 1369 MB with the reranker, 919 MB with `RERANK=false`. Streamlit Community Cloud's limit is reported (third-party sources, not confirmed on its own pages) as about 2.7 GB with throttling from about 690 MB, so **whether it fits has not been verified on the real host.**
+- Not run on the real host: Streamlit Community Cloud itself (needs your GitHub-linked account and a public repo).
+- **Plan of record:** deploy the Next.js frontend on Vercel first (no code change; only `NEXT_PUBLIC_API_URL` and the auth variables), then decide the backend host. Steps: `Docs/deploy.md`, "Plan of record".
