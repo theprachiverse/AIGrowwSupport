@@ -82,7 +82,7 @@ Import the repo, **root directory `frontend`**. Environment variables (Productio
 
 ## Free option: Hugging Face Space (backend) + Vercel (frontend) + Neon (database)
 
-Full retrieval quality (reranker on), no card, no Railway. Needs a Hugging Face account that can start a **free CPU Basic Docker Space** (2 vCPU / 16 GB; some free accounts were blocked in mid-2026, so create a blank Docker Space first and check that it starts; if it reports a quota error, this route is closed).
+Full retrieval quality (reranker on), no card, no Railway. Needs a Hugging Face account that can start a **free CPU Basic Docker Space** (2 vCPU / 16 GB). **Research on 2026-12-19: new free accounts have a cpu-basic quota of 0 and creating a Docker Space fails with HTTP 402 unless the account has a paid plan (PRO, about $9 a month); only some older accounts still work.** Create a blank Docker Space first; if it reports 402 or a quota error, this route is closed for you.
 
 1. **Neon** (neon.tech, free): create a project, copy the connection string (`postgresql://...`). The first migration runs `CREATE EXTENSION vector`, which Neon supports.
 2. **Assemble the Space repo:** `cd backend && uv run python ../deploy/assemble_space.py` (writes `dist/space`, about 50 MB; it is the Railway image listening on port 7860).
