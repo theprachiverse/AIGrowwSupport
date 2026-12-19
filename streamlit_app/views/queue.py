@@ -4,13 +4,16 @@ import re
 from urllib.parse import urlparse
 
 import streamlit as st
-from streamlit_app import core, theme
+from streamlit_app import core, labels, theme
 from streamlit_app.core import ApiError
 
 STATUSES = ["queued", "ready", "flagged", "approved", "rejected"]
 TABS = [("all", "All"), ("ready", "Ready"), ("flagged", "Flagged"), ("approved", "Approved"), ("rejected", "Rejected")]
-ROUTES = {"all": "All routes", "FACTUAL_LOOKUP": "Factual lookup", "CANONICAL_REUSE": "Canonical reuse",
-          "REFUSE_ADVICE": "Refuse advice", "FALLBACK": "Fallback"}  # fmt: skip
+ROUTE_FILTERS = ["all", "FACTUAL_LOOKUP", "CANONICAL_REUSE", "REFUSE_ADVICE", "REFUSE_ACCOUNT", "OUT_OF_DOMAIN", "APP_TROUBLE", "FALLBACK"]
+
+
+def route_filter_label(key: str) -> str:
+    return "All routes" if key == "all" else "Fallback" if key == "FALLBACK" else labels.route(key)
 PAGE = 20
 
 me = core.identity()
@@ -48,41 +51,41 @@ def card(i: dict) -> None:
     q, d, flags = i["question"], i["draft"], i["flags"]
     with st.container(key=f"card_{q['id']}"):
         chips = theme.route_chip(d["route"], d.get("explainer_code")) if d else ""
-        seen: set[tuple[str, str]] = set()
+        seen: set[str] = set()
         flag_chips = ""
-        for f in flags:  # one chip per distinct flag
-            if (f["code"], f["message"]) not in seen:
-                seen.add((f["code"], f["message"]))
-                flag_chips += theme.chip(
-                    f"{f['code']}: {f['message']}", "err" if f.get("layer") in ("validator", "guard") else "warn"
-                )
-        if q.get("pii_redacted") and not any(c == "pii_redacted" for c, _ in seen):
-            flag_chips += theme.chip("PII removed from question", "warn")
+        for f in flags:  # one chip per distinct flag, worded for people (never the flag code)
+            if f["code"] not in seen:
+                seen.add(f["code"])
+                flag_chips += theme.flag_chip(f)
+        if q.get("pii_redacted") and "pii_redacted" not in seen:
+            flag_chips += theme.chip(labels.flag("pii_redacted"), "warn")
         st.html(
             f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">'
             f'<div style="min-width:0">{chips}<span class="gw-meta">#{q["id"]} · {theme.esc(theme.ago(q.get("received_at")))}</span></div>'
             f'<div style="flex:none">{theme.status_chip(item_status(i))}</div></div>'
-            f'<div class="gw-q">{theme.esc(q["text"])}</div>{flag_chips}'
+            f'<div class="gw-q">{theme.esc(labels.text(q["text"]))}</div>{flag_chips}'
         )
         if not d:
             theme.notice("info", "Drafting: the agents are retrieving and checking sources…", "autorenew")
             return
         label = "Compliance refusal draft" if d["route"].startswith("REFUSE") else "AI reply draft"
-        verified = {"CANONICAL_REUSE": "Verified canonical match", "FACTUAL_LOOKUP": "Verified factual match"}.get(d["route"], "")
+        verified = labels.VERIFIED.get(d["route"], "")
+        tone = "ok" if verified and d["status"] != "flagged" else "warn" if d["status"] == "flagged" else ""
         link = (
             f'<a href="{theme.esc(d["citation_url"])}" target="_blank" rel="noopener noreferrer">{theme.icon("verified", size=14)} {theme.esc(host(d["citation_url"]))}</a>'
             if d.get("citation_url")
             else '<span class="gw-faint">No citation</span>'
         )
         st.html(
-            f'<div class="gw-draft"><div class="lab"><span class="gw-eyebrow">{label}{f" · v{d["version"]}" if d.get("version", 1) > 1 else ""}</span>'
-            f'<span class="ok">{theme.esc(verified)}</span></div>{theme.esc(d["body"])}</div>'
+            f'<div class="gw-draft {tone}"><div class="lab"><span class="gw-eyebrow">{label}{f" · v{d["version"]}" if d.get("version", 1) > 1 else ""}</span>'
+            + (f'<span class="ok">{theme.icon("verified", fill=True, size=15)}{theme.esc(verified)}</span>' if verified else "")
+            + f'</div>{theme.esc(labels.text(d["body"]))}</div>'
             f'<div class="gw-foot"><span>{link}</span><span>{theme.esc(d.get("footer", ""))}</span></div>'
         )
         c1, c2 = st.columns(2)
-        with c1, st.expander("Agent routing trace"):
-            st.write(d.get("routing_note") or "No routing note.")
-        with c2, st.expander("Inspect sources"):
+        with c1, st.expander("Agent Routing Trace"):
+            theme.agent_trace(d.get("routing_note"))
+        with c2, st.expander("Inspect Sources"):
             try:
                 claims = core.get("/claims", draft_id=d["id"])
             except ApiError as e:
@@ -101,7 +104,7 @@ def card(i: dict) -> None:
         if d["status"] in ("ready", "flagged"):
             key = f"d{d['id']}"
             st.html(
-                f'<div class="gw-meta gw-mono">{sentences(d["body"])}/3 sentences · {"1/1" if d.get("citation_url") else "0/1"} citation · PII clean</div>'
+                f'<div class="gw-meta" style="display:flex;align-items:center;gap:6px;padding-left:18px">{theme.icon("task_alt", size=15)}{sentences(d["body"])} of 3 sentences · {"1" if d.get("citation_url") else "0"} of 1 citation · PII clean</div>'
             )
             _, a, b, c = st.columns([5, 1.1, 1, 1.2])
             if c.button("Approve draft", key=f"ap_{key}", type="primary", width="stretch"):
@@ -164,7 +167,7 @@ def render_list(show: str, route: str, query: str) -> None:
             or q in i["question"]["text"].lower()
             or (
                 d
-                and (q in d["body"].lower() or q in (d.get("explainer_code") or "").lower() or q in d["route"].lower())
+                and (q in d["body"].lower() or q in (d.get("explainer_code") or "").lower() or q in labels.route(d["route"]).lower())
             )
         )
         return bool(ok_s and ok_r and ok_q)
@@ -230,11 +233,12 @@ show = (
         default="all",
         format_func=lambda k: f"{dict(TABS)[k]}  {counts.get(k, 0)}",
         label_visibility="collapsed",
+        width="stretch",
     )
     or "all"
 )
 f2, f3, f4 = st.columns([1.4, 3, 1.6])
-route = f2.selectbox("Route", list(ROUTES), format_func=ROUTES.get, label_visibility="collapsed")
+route = f2.selectbox("Route", ROUTE_FILTERS, format_func=route_filter_label, label_visibility="collapsed")
 query = f3.text_input("Search", placeholder="Search questions or CE codes…", label_visibility="collapsed")
 with f4:
     with st.popover("Import CSV", icon=":material/upload_file:", width="stretch"):

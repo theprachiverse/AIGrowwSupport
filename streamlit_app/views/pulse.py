@@ -6,27 +6,17 @@ from datetime import date, timedelta
 from urllib.parse import urlparse
 
 import streamlit as st
-from streamlit_app import core, theme
+from streamlit_app import core, labels, theme
 from streamlit_app.core import ApiError
 
 TERMINAL = {"awaiting_approval", "completed", "needs_attention", "failed"}
-ACTION_LABELS = {
-    "GDOC_APPEND_PULSE": "Append pulse to Google Doc",
-    "GMAIL_DRAFT_PULSE": "Create Gmail draft for Growth",
-    "GMAIL_SEND_PULSE": "Send pulse email",
-    "GDOC_APPEND_EXPLAINER": "Append explainer to Google Doc",
-    "PUBLISH_CANONICAL_EXPLAINER": "Publish canonical explainer",
-}
-
 
 def week_code(y: int, w: int) -> str:
     return f"{y}-W{w:02d}"
 
 
 def run_label(r: dict) -> str:
-    return f"Week {r['iso_week']}, {r['iso_year']} · {r['status'].replace('_', ' ')}" + (
-        f" · rev {r['revision']}" if r.get("revision", 1) > 1 else ""
-    )
+    return f"Week {r['iso_week']}, {r['iso_year']}" + (f" · revision {r['revision']}" if r.get("revision", 1) > 1 else "")
 
 
 def previous_week(today: date | None = None) -> tuple[int, int]:
@@ -49,6 +39,14 @@ def approval_summary(actions: list[dict]) -> tuple[str, str]:
     if rejected:
         return ("All actions rejected", "err") if rejected == total else (f"{executed} executed · {rejected} rejected", "neutral")
     return f"All {total} actions executed", "ok"
+
+
+def display_status(run: dict, actions: list[dict]) -> str:
+    """The backend leaves a run at `awaiting_approval` for good, even after every action was decided. For the screen, a run
+    whose actions are all settled (executed or rejected) reads as completed. Nothing is written back."""
+    if run["status"] == "awaiting_approval" and actions and all(a["status"] in ("executed", "rejected") for a in actions):
+        return "completed"
+    return run["status"]
 
 
 def explainer_resolution(run: dict) -> tuple[str, str]:
@@ -91,7 +89,7 @@ def trace_theme(t: dict, highlight: int | None = None) -> None:
     st.caption(f"Showing {len(rv['reviews'])} of {rv['total']}")
     st.html(
         "".join(
-            theme.quote(r["text"], f"RV-{r['id']} · {r['date']} · {'★' * int(r['rating'] or 0)}") for r in rv["reviews"]
+            theme.quote(labels.text(r["text"]), f"RV-{r['id']} · {r['date']} · {'★' * int(r['rating'] or 0)}") for r in rv["reviews"]
         )
         or '<div class="gw-muted">No reviews stored for this theme.</div>'
     )
@@ -107,19 +105,19 @@ def render_themes(detail: dict, analysed: int) -> None:
         if not themes:
             st.caption("No themes were identified for this run.")
         top = max((t["review_count"] for t in themes), default=1)
-        for i, t in enumerate(themes):
-            c1, c2 = st.columns([10, 2.6], vertical_alignment="center")
-            share = round(100 * t["review_count"] / analysed) if analysed else None
-            row = theme.rank_row(t["rank"], t["label"], t["review_count"], top, t["is_top3"], share, t.get("description") or "")
-            c1.html(row.replace('class="gw-row', 'class="gw-row first' if i == 0 else 'class="gw-row', 1))
-            if c2.button("Trace", key=f"trace_{t['id']}", type="tertiary", icon=":material/manage_search:", help="Read the reviews behind this theme"):
-                trace_theme(t)
+        for t in themes:
+            with st.container(key=f"trow_{t['id']}"):  # the hairline belongs to the whole row, button included
+                c1, c2 = st.columns([10, 2.6], vertical_alignment="center")
+                share = round(100 * t["review_count"] / analysed) if analysed else None
+                c1.html(theme.rank_row(t["rank"], t["label"], t["review_count"], top, t["is_top3"], share, t.get("description") or ""))
+                if c2.button("Trace", key=f"trace_{t['id']}", type="tertiary", icon=":material/manage_search:", help="Read the reviews behind this theme"):
+                    trace_theme(t)
 
 
 def render_pulse(detail: dict) -> None:
     pulse, conf = detail.get("pulse"), detail.get("confusion")
     themes = sorted((t for t in detail["themes"] if t["is_top3"]), key=lambda x: x["rank"])
-    with st.container(key="panel_pulse"):
+    with st.container(key="doc_pulse"):
         right = ""
         if pulse:
             right = theme.status_chip(pulse["status"], "Validated" if pulse["status"] == "validated" else None)
@@ -158,7 +156,7 @@ def render_pulse(detail: dict) -> None:
             theme.section("What users said")
             st.html(
                 "".join(
-                    theme.quote(f"“{q['text']}”", f"RV-{q['review_id']} · {'★' * int(q['rating'] or 0)}")
+                    theme.quote(f"“{labels.text(q['text'])}”", f"RV-{q['review_id']} · {'★' * int(q['rating'] or 0)}")
                     for q in pulse["quotes"]
                 )
             )
@@ -207,7 +205,7 @@ def render_side(detail: dict, repeated: list[dict]) -> None:
             st.html(
                 '<div class="gw-rank">'
                 + "".join(
-                    f'<div class="gw-row{" first" if i == 0 else ""}" style="grid-template-columns:minmax(0,1fr) auto"><span class="t" style="font-weight:450">{theme.esc(ACTION_LABELS.get(a["type"], a["type"].replace("_", " ").title()))}</span>'
+                    f'<div class="gw-row{" first" if i == 0 else ""}" style="grid-template-columns:minmax(0,1fr) auto"><span class="t" style="font-weight:450">{theme.esc(labels.action(a["type"]))}</span>'
                     f'<span>{theme.status_chip(a["status"], "Approved & executed" if a["status"] == "executed" else None)}</span></div>'
                     for i, a in enumerate(actions)
                 )
@@ -255,7 +253,7 @@ def render_detail(run_id: int, polling: bool) -> None:
     actions = detail.get("actions") or []
     label, tone = approval_summary(actions)
     st.html(
-        f'<div style="display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap">{theme.status_chip(detail["status"])}'
+        f'<div style="display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap">{theme.status_chip(display_status(detail, actions))}'
         f'<span class="gw-muted" style="font-size:13px">Week {detail["iso_week"]}, {detail["iso_year"]} · {theme.esc(theme.week_period(detail["iso_year"], detail["iso_week"]))}'
         f'{" · revision " + str(detail["revision"]) if detail["revision"] > 1 else ""}</span>'
         f'<span class="gw-faint" style="font-size:13px">{theme.esc(label)}</span></div>'
@@ -263,7 +261,7 @@ def render_detail(run_id: int, polling: bool) -> None:
     if detail["attention_reason"]:
         theme.notice("err", f"<b>Needs attention:</b> {theme.esc(detail['attention_reason'])}")
     if detail["status"] not in TERMINAL:
-        theme.notice("info", f"<b>Running</b>: step {theme.esc(detail.get('step') or 'queued')}. This section refreshes by itself.")
+        theme.notice("info", f"<b>Running</b>: last step done: {theme.esc(labels.step(detail.get('step')).lower())}. This section refreshes by itself.")
 
     themes = detail["themes"]
     repeated = detail.get("repeated_questions") or []
@@ -311,9 +309,9 @@ default_week = previous_week()  # the last full ISO week
 
 with st.container(key="bar_run"):
     c_pick, c_y, c_w, c_up, c_run = st.columns([3.2, 1.1, 1.1, 1.5, 1.7], vertical_alignment="bottom")
-    labels = {i: run_label(r) for i, r in enumerate(runs)}
+    run_names = {i: run_label(r) for i, r in enumerate(runs)}
     pick = (
-        c_pick.selectbox("Reporting period", list(labels), format_func=labels.get)
+        c_pick.selectbox("Reporting period", list(run_names), format_func=run_names.get)
         if runs
         else c_pick.selectbox("Reporting period", ["No runs yet"], disabled=True)
     )

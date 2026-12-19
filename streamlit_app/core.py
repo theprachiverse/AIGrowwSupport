@@ -202,7 +202,7 @@ def gate() -> Identity:
     theme.inject()
     google, codes = _google_configured(), _codes()
     _, mid, _ = st.columns([1, 1.4, 1])
-    with mid, st.container(key="panel_gate"):
+    with mid, st.container(key="gate"):
         st.html(
             '<div class="gw-gate"><span class="gw-mark"></span><h2>Sign in to GrowwAI</h2>'
             "<p>Use an allow-listed Google account, or the access code you were given, to open the support queue, "

@@ -14,6 +14,8 @@ from typing import Any
 
 import streamlit as st
 
+from streamlit_app import labels
+
 ASSETS = Path(__file__).with_name("assets")
 
 # ---------------------------------------------------------------- escaping, icons, small pieces
@@ -36,31 +38,57 @@ def chip(text: str, tone: str = "neutral", mono: bool = False, dot: bool = False
     return f'<span class="gw-chip {tone}{" mono" if mono else ""}">{d}{esc(text)}</span>'
 
 
-ROUTE_LABEL = {
-    "FACTUAL_LOOKUP": ("Factual Lookup", "accent"), "CANONICAL_REUSE": ("Canonical Reuse", "info"),
-    "REFUSE_ADVICE": ("Refuse Advice", "neutral"), "REFUSE_ACCOUNT": ("Refuse Account", "neutral"),
-    "OUT_OF_DOMAIN": ("Out Of Domain", "neutral"), "APP_TROUBLE": ("App Trouble", "neutral"),
-    "FALLBACK_NOT_COVERED": ("Fallback Not Covered", "neutral"),
-}  # fmt: skip
-
-STATUS_TONE = {
-    "ready": "ok", "approved": "ok", "executed": "ok", "published": "ok", "completed": "ok", "validated": "ok",
-    "flagged": "err", "failed": "err", "needs_attention": "err",
-    "queued": "warn", "awaiting_approval": "warn", "needs_verification": "warn", "pending_approval": "warn",
-    "running": "accent", "rejected": "neutral", "retired": "neutral", "draft": "neutral",
-}  # fmt: skip
-
-
 def route_chip(route: str, code: str | None = None) -> str:
-    label, tone = ROUTE_LABEL.get(route, (str(route).replace("_", " ").title(), "neutral"))
-    out = chip(label, tone)
+    out = chip(labels.route(route), labels.ROUTE_TONE.get(route, "neutral"))
     if route == "CANONICAL_REUSE" and code:
         out += chip(code, "neutral", mono=True)
     return out
 
 
 def status_chip(status: str, label: str | None = None) -> str:
-    return chip(label or status.replace("_", " ").title(), STATUS_TONE.get(status, "neutral"), dot=True)
+    return chip(label or labels.status(status), labels.status_tone(status), dot=True)
+
+
+def flag_chip(f: dict[str, Any]) -> str:
+    """A reviewer flag as a sentence ("User asked for advice"), never its code."""
+    return chip(labels.flag(f.get("code"), f.get("message")), "err" if f.get("layer") in ("validator", "guard") else "warn")
+
+
+def kv(rows: list[tuple[str, str]]) -> None:
+    """Label/value details. Values are plain text and are escaped here."""
+    st.html('<dl class="gw-kv">' + "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in rows) + "</dl>")
+
+
+def checks(items: list[dict[str, Any]]) -> None:
+    st.html(
+        '<div class="gw-checks">'
+        + "".join(
+            f'<div><span class="{"ok" if v["passed"] else "no"}">{icon("check_circle" if v["passed"] else "cancel", fill=True, size=16)}</span> '
+            f'<b>{esc(labels.check(v["name"]))}</b>' + (f'<span class="dt">{esc(v["detail"])}</span>' if v.get("detail") else "") + "</div>"
+            for v in items
+        )
+        + "</div>"
+    )
+
+
+def agent_trace(note: str | None) -> None:
+    """The Agent Routing Trace: route, the agents that handled it, why, what was retrieved and the review outcome."""
+    rows = labels.trace(note)
+    if not rows:
+        st.caption("No routing note was recorded.")
+        return
+    out = []
+    for label, kind, text in rows:
+        if kind == "route":
+            val = chip(labels.route(text), labels.ROUTE_TONE.get(text, "neutral"))
+        elif kind == "agents":
+            val = '<span class="gw-chain">' + '<i class="gw-i">chevron_right</i>'.join(f"<span>{esc(a.strip())}</span>" for a in text.split(">")) + "</span>"
+        elif kind == "flags":
+            val = "".join(chip(t, "warn") for t in text.split(", "))
+        else:
+            val = esc(text)
+        out.append(f"<dt>{esc(label)}</dt><dd>{val}</dd>")
+    st.html('<dl class="gw-kv gw-trace">' + "".join(out) + "</dl>")
 
 
 def fmt_dt(iso: str | None) -> str:
@@ -210,7 +238,7 @@ def nav_badges(badges: dict[str, tuple[int, bool]]) -> str:
 
 def brand() -> None:
     st.html(
-        f'<div class="gw-brand"><span class="gw-mark"></span><div><b>GrowwAI</b><span>Support &amp; Feedback Hub</span></div></div>'
+        '<div class="gw-brand"><span class="gw-mark"></span><div><b>GrowwAI</b><span>Support &amp; Feedback Hub</span></div></div>'
     )
 
 

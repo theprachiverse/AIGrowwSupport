@@ -72,12 +72,29 @@ Limits that remain:
 
 ## 5. Verification (run on 2026-12-19, Windows, Chrome, Streamlit 1.68)
 
-- `cd backend && GMAIL_SEND_ENABLED=false uv run pytest ../streamlit_app/tests`: 14 passed. New: palette contrast (WCAG AA for text on every surface, both themes), the stylesheet-safety guard, token parity between themes, badge CSS, escaping of every helper, the CSV uploader still present.
+- `cd backend && GMAIL_SEND_ENABLED=false uv run pytest ../streamlit_app/tests`: 52 passed (14 page/design tests + 38 label tests). New: palette contrast (WCAG AA for text on every surface, both themes), the stylesheet-safety guard, token parity between themes, badge CSS, escaping of every helper, the CSV uploader still present.
 - `node e2e/streamlit-ui.mjs` (no LLM; empty database, or `E2E_URL=...` for a server with data): 25 passed on an empty database, 26 against a database with a real week. Covers every page in both themes (legible text, sidebar follows the theme), the switch and its persistence across reload, font loading, the CSV popover, the theme-trace dialog, no horizontal scroll and a reachable sidebar at 390 px, no page errors.
 - `node e2e/streamlit.mjs` (live LLM, MCP mock): updated to the new labels; result recorded in `Docs/status.md`.
 - Screenshots of both themes: `logs/e2e-st-ui/` (git-ignored).
 
 Colour contrast was computed, not eyeballed: the faint text token was 3.4 to 4.3 : 1 in the first draft and was darkened until every text pair is at least 4.5 : 1.
+
+## 5b. Second pass (2026-12-19, later): fewer boxes, display names, real tab styling
+
+Trigger: review of the first redesign as "still box-heavy" and a request for readable names with no backend identifiers on screen.
+
+**Structure.** The first version framed everything (a strip, a panel per section, a card per item, a box inside the card, a box per expander). Now only things that are boxes by nature are boxed: inputs and buttons, alerts, the sign-in card, and the generated report (the one document-like surface). Everything else is open: stat strips are a hairline band, sections have a heading with a rule, queue/approval/explainer items are rows divided by a hairline, the reply draft is a quote with a coloured rule (green verified, amber flagged), expanders are text toggles, status filters are underline tabs, tables have no frame.
+
+**Display names (`streamlit_app/labels.py`).** One module turns backend identifiers into words: routes (`FACTUAL_LOOKUP` -> Factual Lookup), statuses (`awaiting_approval` -> Awaiting approval), approval actions, reviewer flags (`user_asked_for_advice` -> User asked for advice), approval checks (`pulse_max_words(250)` -> Pulse within 250 words), weekly-loop steps, source kinds, and the privacy firewall's `[REDACTED_PAN]` (-> [PAN removed]). `labels.trace()` parses the backend's routing note into Route / Agents / Why / Retrieval / Review rows (chunk ids become "Kotak, Exit load in mutual funds (passage 3)", rule references become "advice, rule 1"). An identifier with no entry is still humanised, never shown raw. Nothing in the backend, the database or any API payload changed; names such as Agent Routing Trace and Inspect Sources are the ones from the brief. Enforced by `tests/test_labels.py` (it reads the backend source and fails if a route, action type, reviewer flag or approval check has no label, or if any view formats an identifier itself) and by an e2e scan of every page, tab, expander and dialog for snake_case, UPPER_SNAKE and chunk ids.
+
+**Found and fixed in this pass**
+- Inactive tabs were nearly invisible in light mode, and the tab rules never applied: Streamlit 1.68 tabs are react-aria `div[role=tab]` elements, not baseweb buttons. (The earlier e2e tab clicks matched nothing for the same reason.)
+- A weekly run is shown as "Awaiting approval" forever by the backend, even after all four actions executed; the page now derives "Completed" from the action states (display only; backend untouched, listed below as an existing quirk).
+- In-page links ("Open approvals") were grey on light; the privacy placeholders appeared in questions and in the trace dialog; on phones the sidebar button overlapped the title; the sign-in form sat outside its card; widget CSS repeated one long selector 88 times (now one nested scope).
+
+**Existing behaviour I did not change** (not caused by the redesign): the run status never leaves `awaiting_approval`; the Playwright `/queue` direct URL quirk of Streamlit's default page; flagged drafts the model could not ground still offer "Approve draft" (the reviewer flag is shown above them).
+
+**Limits.** Status-tab counts cannot be styled separately from their labels (Streamlit renders tab text as one string). The theme switch still needs Streamlit's documented `unsafe_allow_javascript` (a native toggle would need a rerun and could not persist across a reload). CSS uses native nesting (Chrome 120+, Safari 17.2+, Firefox 117+).
 
 ## 6. Run it
 

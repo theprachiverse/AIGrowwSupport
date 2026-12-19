@@ -53,17 +53,17 @@ for (key, _), tab in zip(TABS, tabs, strict=True):
                     st.html(
                         '<div style="display:flex;flex-wrap:wrap;gap:4px 16px">'
                         + "".join(
-                            f'<a href="{theme.esc(u)}" target="_blank" rel="noopener noreferrer" class="gw-mono" style="font-size:12px">{theme.icon("open_in_new", size=14)} {theme.esc(u)}</a>'
+                            f'<a href="{theme.esc(u)}" target="_blank" rel="noopener noreferrer" style="font-size:12.5px">{theme.icon("open_in_new", size=14)} {theme.esc(u)}</a>'
                             for u in e["links"]
                         )
                         + "</div>"
                     )
                 c1, c2 = st.columns(2) if e.get("recent_usages") else (st.container(), st.container())
                 if e.get("recent_usages"):
-                    with c1, st.expander(f"Recent reuse ({len(e['recent_usages'])})"):
+                    with c1, st.expander(f"Recent Reuse ({len(e['recent_usages'])})"):
                         for u in e["recent_usages"]:
                             st.markdown(f"- “{u['question_text']}” · similarity {u['similarity']:.2f}")
-                with (c2 if e.get("recent_usages") else c1), st.expander("Inspect sources"):
+                with (c2 if e.get("recent_usages") else c1), st.expander("Inspect Sources"):
                     try:
                         for c in core.get("/claims", explainer_id=e["id"]):
                             st.markdown(f"**{c['text']}**")

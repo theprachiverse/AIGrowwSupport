@@ -155,6 +155,30 @@ if (title) {
   check('a question matching the published explainer is answered by canonical reuse', /CANONICAL_REUSE/.test(r), `${r.trim()} (asked: ${title})`, false);
 }
 
+
+// ---------------------------------------------------------------- no backend identifiers on screen (snake_case, UPPER_SNAKE, chunk ids)
+console.log('== identifiers');
+const rawIds = () => page.evaluate(() => {
+  const root = (document.querySelector('[data-testid="stDialog"]') || document.querySelector('[data-testid="stMain"]')).cloneNode(true);
+  root.querySelectorAll('a, code, pre, [data-testid="stCode"], input, textarea, style, script, iframe, .gw-hash, .gw-i, [data-testid="stIconMaterial"]').forEach((e) => e.remove());
+  const text = root.textContent || '';
+  const found = text.match(/\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b|\b[a-z]{2,}(?:_[a-z0-9]+)+\b|\b[a-z0-9-]+:[a-z0-9-]+:\d+:[0-9a-f]{6,}\b/g) || [];
+  return [...new Set(found)];
+});
+for (const p of ['', 'pulse', 'approvals', 'explainers', 'sources']) {
+  await goto(p); await sleep(1500);
+  for (const s of await page.locator('summary').all()) { await s.click().catch(() => {}); }   // open every trace / sources expander
+  await sleep(900);
+  const tabs = await page.locator('[role="tab"]').all();
+  const leaks = new Set(await rawIds());
+  for (const t of tabs) { await t.click().catch(() => {}); await sleep(500); for (const x of await rawIds()) leaks.add(x); }
+  if (p === 'pulse') {   // the dialog that lists the reviews behind a theme is rendered outside the page body
+    const tr = page.getByRole('button', { name: /Trace/ }).first();
+    if (await tr.count()) { await tr.click(); await sleep(2500); for (const x of await rawIds()) leaks.add(x); await page.keyboard.press('Escape'); await sleep(500); }
+  }
+  check(`no raw identifiers on ${p || 'queue'}`, leaks.size === 0, [...leaks].join(', '));
+}
+
 // ---------------------------------------------------------------- sign-in gate (no dev identity)
 console.log('== sign-in gate');
 check('no dead jobs', /\[\]|\(0,\)/.test(sqlite("select status from jobs where status='dead'").stdout) || sqlite("select status from jobs where status='dead'").stdout.trim() === '[]', sqlite("select status, count(*) from jobs group by status").stdout.trim());

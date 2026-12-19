@@ -217,3 +217,9 @@ Full write-up: `Docs/ui-redesign.md` (audit of old vs current, architecture deci
 - Found by the new tests and fixed: `st.html("")` crashed the app when no badge was due (fresh install); the sign-in form sat outside its card; one angle bracket in a CSS comment dropped the whole stylesheet; the toolbar hid the mobile sidebar button.
 - Verified 2026-12-19: `pytest ../streamlit_app/tests` 14 passed; `node e2e/streamlit-ui.mjs` 25 passed on an empty database and 26 on a real week (both themes on all five pages, WCAG AA text contrast, persistence, mobile); `node e2e/streamlit.mjs` (live LLM, mock MCP) 25 passed, 0 failed, peak memory 914 MB with `RERANK=false`.
 - Not verified: the redesign on Community Cloud (static font path, first deploy). Nothing is committed or pushed yet.
+
+## Streamlit UI, second pass (2026-12-19, late)
+
+Details: `Docs/ui-redesign.md` section 5b. De-boxed layout (open sections, hairline rows, only inputs/alerts/sign-in/report framed); central display names in `streamlit_app/labels.py` (routes, statuses, actions, reviewer flags, approval checks, the routing trace, privacy placeholders), backend identifiers untouched; real tab styling (Streamlit 1.68 tabs are react-aria elements, the old rules never applied); derived "Completed" label for a run whose actions are all settled (the backend leaves it at `awaiting_approval`); mobile and light-mode fixes.
+- Verified: `pytest ../streamlit_app/tests` 52 passed; `node e2e/streamlit-ui.mjs` 31 passed (real data) / 30 (empty database), includes a scan of every page, tab, expander and dialog for raw identifiers; `node e2e/streamlit.mjs` (live LLM, mock MCP) 30 passed, 0 failed, 914 MB peak with `RERANK=false`.
+- Not committed or pushed at the time of writing. Support Queue is empty on a fresh database by design; persistence needs `DATABASE_URL` (Neon) in the app secrets.
