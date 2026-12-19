@@ -1,31 +1,84 @@
-# Deploying on free resources
+# Deploying on Railway (backend) and Vercel (frontend)
 
-> **Status:** the kit is built and the pieces are measured locally. Nothing has been deployed yet: no Space, no Neon database, no Vercel project exists, and the PostgreSQL migration path has still never run against a real PostgreSQL.
+> **Status (2026-12-19):** the kit is built and checked locally, including a real browser end-to-end run (`e2e/run.mjs`). **Nothing has been deployed yet**: no Railway project and no Vercel project exist, and the steps below need your accounts and secrets. The Docker image itself has not been built on this machine (Docker is not installed); Railway builds it in its own cloud.
 
 ## Topology
 
-| Piece | Where (free) | Why |
+```
+Browser ──► Vercel (Next.js, NextAuth + Google sign-in)
+               │  Authorization: Bearer <Google ID token>
+               ▼
+        Railway service "api"  (one container: FastAPI API + worker)   ◄── Railway Postgres (pgvector template)
+               │  Streamable HTTP, Authorization: Bearer <MCP_AUTH_TOKEN>
+               ▼
+        Railway service "mcp"  (github.com/theprachiverse/mcp_server, its own railway.json)
+               │
+               ▼
+        Gmail drafts + Google Docs of the one authorised Google account
+```
+
+| Piece | Where | Config in this repo |
 |---|---|---|
-| Frontend (Next.js) | Vercel Hobby | Static + serverless, no cost, Google sign-in via NextAuth. |
-| API + worker (one container) | Hugging Face Space, Docker SDK, CPU basic | **16 GB RAM, 2 vCPU free.** The ML stack needs about 1 GB at runtime (measured: 276 MB index + 750 MB for the two ONNX models), which rules out 256-512 MB hosts such as Render or Fly free. |
-| Application state | Neon Postgres free (0.5 GB) | Holds drafts, runs, jobs, audit. Retrieval does **not** use it (the index ships in the image), so pgvector size is not a constraint. |
-| LLMs | Groq + Gemini free keys | Routed per agent, see below. |
+| Frontend | Vercel, root directory `frontend/` | `frontend/vercel.json` (framework, security headers) |
+| API + worker | Railway service built from the repo root | `railway.json`, `deploy/railway/Dockerfile`, `deploy/railway/start.sh`, `.dockerignore` |
+| Application state | Railway Postgres **with pgvector** | migrations run on every start (`alembic upgrade head`) |
+| Google Docs / Gmail | Railway service from the `mcp_server` repo | its own `railway.json`; see its `docs/deployment-plan.md` |
+| LLMs | Groq + Gemini free keys | routed per agent, see below |
 
-## Measured on this machine (CPU, Windows)
+The retrieval index (`data/prod_index/`, 47 MB, tier-1 only) is **committed to git on purpose**: Railway builds from the repository, and the image ships the index, so retrieval needs no database. Rebuild it with `cd backend && uv run python -m app.scripts.build_prod_index` and commit the two files.
 
-| | Before | After |
-|---|---|---|
-| Retrieval index on disk (what the image ships) | 283 MB (`data/index`, all tiers) | **47 MB** (`data/prod_index`, tier 1, float16, gzip) |
-| RAM after loading the index | 637 MB | **276 MB** |
-| RAM after the first queries (models loaded) | 2.3 GB | **1.0 GB** |
-| Search latency, p50 / p95 | 2.8 s / 7.8 s | **0.9 s / 1.2 s** |
-| BM25 per query | 150 ms | 3 ms (scores identical to `rank_bm25`, max diff 7e-6) |
-| LLM calls for a typical factual question | 3-8 | **3** (orchestrator, answer, reviewer) |
-| Retrieval quality (48 questions, tier 1) | hit@5 42/48, MRR 0.826 | hit@5 42/48, **MRR 0.825** |
+## Why one container for the API and the worker
 
-The cross-encoder budget (20 candidates x 600 characters) was chosen by sweep: it matches the 40 x 1200 baseline on this eval at 2.4x lower latency. Without the cross-encoder MRR is 0.78 and lenient recall is still 48/48.
+`deploy/railway/start.sh` runs `alembic upgrade head`, seeds the Sources page, then starts uvicorn on Railway's `$PORT` and the worker. If either process dies the container exits and Railway restarts it. The API process is started with the LLM keys, Google secret and MCP credentials **removed from its environment** (the app asserts this at startup); only the worker holds them. Resources: measured about 1 GB RAM once the two ONNX models are loaded (index 276 MB), so give the service at least 2 GB.
 
-Note: the earlier "46/48" figure in `status.md` included tier-2 Groww pages, which the answer agent never uses. The production number is 42/48 strict (most of the 6 "misses" retrieve topically right pages whose URL lacks the keyword).
+## Steps
+
+### 1. Postgres with pgvector
+The first migration runs `CREATE EXTENSION vector`, so the plain Railway Postgres is **not enough**. Add the **pgvector** database template (Railway template gallery, "Postgres with pgvector"), or any Postgres 15+ with the extension available. Railway's `DATABASE_URL` looks like `postgresql://...`; the app rewrites it to the psycopg driver itself.
+
+### 2. The MCP service (Google Docs and Gmail)
+Follow `mcp_server/docs/deployment-plan.md`: deploy that repo as its own Railway service, run `npm run auth` on your laptop, put the token in `GOOGLE_TOKEN_B64`, and set `MCP_AUTH_TOKEN` (32+ random characters). Note the public URL, e.g. `https://<name>.up.railway.app`. Until it exists run the API with `MCP_MODE=mock`: approvals work and are recorded, but nothing reaches Google.
+
+### 3. The API service
+New Railway service from this GitHub repo, **root directory `/`** (Railway reads `railway.json`). Variables:
+
+| Variable | Value |
+|---|---|
+| `APP_ENV` | `prod` |
+| `DATABASE_URL` | reference the Postgres service: `${{Postgres.DATABASE_URL}}` |
+| `FRONTEND_ORIGIN` | the Vercel URL, e.g. `https://growwai.vercel.app` (comma-separate more than one) |
+| `GOOGLE_CLIENT_ID` | the OAuth client used for sign-in (same value as in Vercel) |
+| `ALLOWED_USERS` | `{"you@example.com":"approver","teammate@example.com":"support"}` |
+| `GROQ_API_KEY`, `GEMINI_API_KEY` | the free-tier keys |
+| `MCP_MODE` | `mock` until step 2 is done, then `live` |
+| `MCP_URL` | `https://<mcp-service>.up.railway.app/mcp` (https is enforced in prod) |
+| `MCP_AUTH_TOKEN` | the same token as the MCP service |
+| `GMAIL_PULSE_TO` | `["recipient@example.com"]` |
+| `GMAIL_SEND_ENABLED` | `false` (the app only drafts; `true` lets an approver click Send on a reviewed draft) |
+| `GDOC_PULSE_DOC_ID` | leave empty: the first approved doc action creates the document |
+| `TZ_NAME`, `WEEKLY_CRON` | `Asia/Kolkata`, `0 9 * * mon` |
+
+Health check: `/health` (set in `railway.json`). Expose a public domain. `LOCAL_DEV_USER` must stay unset (the app refuses to start with it in prod).
+
+### 4. The frontend on Vercel
+Import the repo, **root directory `frontend`**. Environment variables (Production):
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | the Railway API URL (no trailing slash) |
+| `NEXT_PUBLIC_DEMO_MODE` | `false` |
+| `NEXT_PUBLIC_LOCAL_DEV_AUTH` | `false` |
+| `NEXTAUTH_URL` | the Vercel production URL |
+| `NEXTAUTH_SECRET` | `openssl rand -base64 32` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the OAuth web client |
+
+`NEXT_PUBLIC_*` values are baked in at build time: change one and redeploy. In Google Cloud Console add `https://<your-vercel-domain>/api/auth/callback/google` as an authorised redirect URI.
+
+### 5. Check it
+1. `https://<api>/health` returns `{"status":"ok"}`.
+2. Open the Vercel URL, sign in with an address in `ALLOWED_USERS`, open Queue and Sources (the Sources page lists the featured pages with their last-checked dates).
+3. Ask a few questions (Queue, or `POST /questions`), upload a reviews CSV on the Pulse page and run the week.
+4. `python -m app.scripts.llm_check` (Railway shell) confirms the model names and keys.
 
 ## LLM routing (probed with the real keys, 2026-12-08)
 
@@ -33,27 +86,24 @@ Note: the earlier "46/48" figure in `status.md` included tier-2 Groww pages, whi
 |---|---|---|---|
 | orchestrator, theme labels | Groq `openai/gpt-oss-20b` | Gemini | Short structured output, about 0.6 s. |
 | reviewer | Groq `openai/gpt-oss-120b` | Gemini | A different model family from the answer writer, so their errors correlate less. |
-| rag, confusion, pulse, explainer | Gemini `gemini-3.5-flash-lite` | Groq | Handles tool calls and long context; about 1.7 s for a tool round trip. |
+| rag, confusion, pulse, explainer | Gemini `gemini-3.5-flash-lite` | Groq | Handles tool calls and long context. |
 
-Probe findings: `gemini-2.5-flash` and `-flash-lite` are **retired for new keys**; `gemini-3.5-flash` stalled in the probe; `gemini-flash-latest` returned 503; `gemini-3.1-flash-lite` worked but was about 6 s per call. Override anything with `LLM_ROUTES`. Anthropic is never an automatic fallback (it is the expensive one); opt in per agent.
+Override anything with `LLM_ROUTES`. Anthropic is never an automatic fallback. The app-trouble reply (login / crash questions) uses no LLM at all.
 
-Quota protection: `GEMINI_RPM` / `GROQ_RPM` limit requests per minute (the client waits instead of provoking 429s), a provider whose quota resets in more than 20 s is skipped for that long, and the first prompt already carries the best chunks so most answers need no tool round trips.
+## Measured locally (CPU, Windows)
 
-## Steps
+| | Value |
+|---|---|
+| Retrieval bundle on disk | 47 MB (tier 1, float16, gzip); 283 MB for the full local index |
+| RAM after loading the index / after the first queries | 276 MB / about 1.0 GB |
+| Search latency p50 / p95 | 0.9 s / 1.2 s |
+| LLM calls for a typical factual question | 3 (orchestrator, answer, reviewer) |
 
-1. Build the bundle: `cd backend && uv run python -m app.scripts.build_prod_index`
-2. Assemble the Space repo: `python deploy/assemble_space.py` (writes `dist/space`, 48 MB)
-3. Create a Space (Docker SDK), `git lfs track "*.npy" "*.gz"`, push `dist/space`.
-4. Space secrets: `DATABASE_URL` (Neon, `postgresql+psycopg://...?sslmode=require`), `GROQ_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `ALLOWED_USERS`, `FRONTEND_ORIGIN` (the Vercel URL), `APP_ENV=prod`, `MCP_MODE=mock` until the MCP servers exist.
-5. Vercel: root `frontend/`, env `NEXT_PUBLIC_API_URL` (the Space URL), `NEXT_PUBLIC_DEMO_MODE=false`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`.
-6. After first boot run `python -m app.scripts.llm_check` in the Space (or locally) to confirm model names.
+## Known limits
 
-`start.sh` runs the API and the worker in one container and strips LLM and Google credentials from the API process only (the app asserts this).
-
-## Known limits of the free tier
-
-- **Spaces sleep after about 48 h without traffic**; a sleeping worker misses the Monday scheduler. Trigger the weekly run manually from the Pulse page, or ping the Space from a free uptime monitor.
-- **Neon scales to zero**: the first query after idle waits a few seconds; the engine uses a 15 s connect timeout and a small pool.
-- **Gemini's free tier may use prompts to improve Google products.** Only text that already passed the PII firewall is sent, but the support questions themselves are still user text. Prefer Groq for user-text agents (orchestrator, reviewer, already the default), or move to a paid Gemini key before real traffic.
+- **Railway is not free.** Check the current plan; the trial credit covers a demo, a long-running service needs the Hobby plan. A small always-on service is what the weekly scheduler needs (a sleeping worker misses the Monday run; you can always trigger a run from the Pulse page).
+- **Google OAuth in Testing mode expires refresh tokens after 7 days** (MCP service): move the consent screen to production, or re-run `npm run auth` weekly.
+- **Gemini's free tier may use prompts to improve Google products.** Only text that passed the PII firewall is sent; the questions themselves are still user text. Prefer Groq for user-text agents (already the default) or use a paid key before real traffic.
 - Free quotas are small (Groq about 8k tokens/min on the gpt-oss models). A 413 or 429 falls through to the other provider; if both are exhausted the job retries with backoff.
-- Unverified: `alembic upgrade head` on PostgreSQL, `SKIP LOCKED`, the advisory-lock scheduler, the Google Docs / Gmail MCP servers.
+- Vercel preview URLs are different origins: add them to `FRONTEND_ORIGIN` (comma-separated) if you want to sign in from a preview.
+- Unverified until the first deploy: the Docker build on Railway, Railway's pgvector template, and Google sign-in from the Vercel domain.

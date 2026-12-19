@@ -1,5 +1,7 @@
-# Hugging Face Space (Docker SDK, free CPU: 2 vCPU / 16 GB RAM). Layout mirrors the repo so relative paths hold:
-#   /app/backend  the FastAPI app + worker      /app/data/prod_index  the compact retrieval bundle
+# Railway: the backend service (FastAPI API + worker in one container). Build context is the REPO ROOT (see /railway.json).
+# Layout mirrors the repo so relative paths hold:
+#   /app/backend            the FastAPI app, worker and migrations
+#   /app/data/prod_index    the compact tier-1 retrieval bundle (committed to git; rebuild with app.scripts.build_prod_index)
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
@@ -21,7 +23,8 @@ from fastembed.rerank.cross_encoder import TextCrossEncoder; TextCrossEncoder('X
 
 COPY --chown=user backend/ ./
 COPY --chown=user data/prod_index /app/data/prod_index
-COPY --chown=user deploy/space/start.sh /app/start.sh
+COPY --chown=user deploy/railway/start.sh /app/start.sh
 
-EXPOSE 7860
+# Railway injects PORT; start.sh binds the API to it (8000 when unset).
+EXPOSE 8000
 CMD ["bash", "/app/start.sh"]

@@ -41,7 +41,7 @@ Thumbs.db
 
 # --- Deployment build outputs and the compact retrieval bundle (rebuilt with app.scripts.build_prod_index) ---
 dist/
-data/prod_index/
+# data/prod_index/ is COMMITTED on purpose: Railway builds from git and the retrieval bundle (47 MB) is part of the image
 
 # --- Build artefacts ---
 *.tsbuildinfo

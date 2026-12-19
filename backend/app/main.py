@@ -16,7 +16,7 @@ from app.settings import settings
 # decisions. (ANTHROPIC_API_KEY is not listed: the SDK also reads it from developer shells.)
 WORKER_ONLY_ENV = (
     "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN", "MCP_GDOCS_COMMAND", "MCP_GDOCS_ARGS", "MCP_GMAIL_COMMAND", "MCP_GMAIL_ARGS",
-    "GEMINI_API_KEY", "GROQ_API_KEY",
+    "MCP_URL", "MCP_AUTH_TOKEN", "GEMINI_API_KEY", "GROQ_API_KEY",
 )  # fmt: skip
 
 
@@ -33,7 +33,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Groww Support & Feedback API", version="0.1.0")
     install_error_handlers(app)  # 422 bodies never echo input values
     app.add_middleware(
-        CORSMiddleware, allow_origins=[settings.frontend_origin], allow_methods=["GET", "POST", "PATCH"],
+        CORSMiddleware, allow_origins=settings.frontend_origins, allow_methods=["GET", "POST", "PATCH"],
         allow_headers=["Authorization", "Content-Type"], expose_headers=["X-Request-ID"],
     )  # fmt: skip
 

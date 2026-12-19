@@ -13,7 +13,9 @@ CREATE_TOOL = "google_docs_create"
 
 
 def _server() -> ServerCfg:
-    return ServerCfg("google_docs", settings.mcp_gdocs_command, settings.mcp_gdocs_args)
+    return ServerCfg(
+        "google_docs", settings.mcp_gdocs_command, settings.mcp_gdocs_args, settings.mcp_url, settings.mcp_auth_token
+    )
 
 
 def doc_url(doc_id: str) -> str:

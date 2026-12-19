@@ -7,7 +7,7 @@ GMAIL_PULSE_TO) are JSON in the environment.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/settings.py -> repo root is two levels above `app/`.
@@ -25,7 +25,9 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "eval", "prod"] = "dev"
     database_url: str = "postgresql+psycopg://groww:groww@localhost:5432/groww"
     tz_name: str = "Asia/Kolkata"
-    frontend_origin: str = "http://localhost:3000"
+    frontend_origin: str = (
+        "http://localhost:3000"  # one origin, or several separated by commas (e.g. prod + a Vercel alias)
+    )
 
     # --- LLM providers (worker only) ---
     # "auto": use whichever of GROQ_API_KEY / GEMINI_API_KEY / ANTHROPIC_API_KEY are set, with per-agent routing and
@@ -64,6 +66,10 @@ class Settings(BaseSettings):
 
     # --- MCP (worker only) ---
     mcp_mode: Literal["live", "mock"] = "live"
+    # Remote MCP server (Streamable HTTP, e.g. the Railway service): when MCP_URL is set it is used for both Docs and Gmail
+    # and the stdio command/args below are ignored. MCP_AUTH_TOKEN is the server's bearer token.
+    mcp_url: str = ""
+    mcp_auth_token: str = ""
     mcp_gdocs_command: str = "node"
     mcp_gdocs_args: list[str] = Field(default_factory=list)
     mcp_gmail_command: str = "node"
@@ -77,10 +83,32 @@ class Settings(BaseSettings):
     reviews_csv_path: str = "./data/incoming/reviews.csv"
     weekly_cron: str = "0 9 * * mon"  # interpreted in tz_name
 
+    @field_validator("database_url")
+    @classmethod
+    def _driver_scheme(cls, v: str) -> str:
+        """Railway (and most hosts) hand out `postgres://` or `postgresql://`; the app uses the psycopg 3 driver."""
+        for plain in ("postgres://", "postgresql://"):
+            if v.startswith(plain):
+                return "postgresql+psycopg://" + v[len(plain) :]
+        return v
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.frontend_origin.split(",") if o.strip()]
+
     @model_validator(mode="after")
     def _local_dev_user_is_dev_only(self) -> "Settings":
         if self.local_dev_user and self.app_env != "dev":
             raise ValueError("LOCAL_DEV_USER disables sign-in and is only allowed when APP_ENV=dev")
+        return self
+
+    @model_validator(mode="after")
+    def _remote_mcp_needs_https_and_token(self) -> "Settings":
+        if self.mcp_url and self.mcp_mode == "live" and self.app_env == "prod":
+            if not self.mcp_url.startswith("https://"):
+                raise ValueError("MCP_URL must be https:// in production")
+            if len(self.mcp_auth_token) < 32:
+                raise ValueError("MCP_AUTH_TOKEN (at least 32 characters) is required with MCP_URL in production")
         return self
 
 

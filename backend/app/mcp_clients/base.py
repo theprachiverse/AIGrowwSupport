@@ -1,8 +1,10 @@
 """MCP session helper with a mock mode (impl 11).
 
 mock mode records the call in `mcp_mock_calls` and returns a fake reference, so the whole approve -> execute path is
-testable without Google credentials. Live mode talks to a stdio MCP server; only the worker's environment carries the
-server credentials (the API process asserts they are absent, see app/main.py).
+testable without Google credentials. Live mode talks to the MCP server either over stdio (a child process, local use) or
+over Streamable HTTP with a bearer token (MCP_URL + MCP_AUTH_TOKEN: the Railway deployment, where the MCP server is its
+own service). Only the worker's environment carries the server credentials (the API process asserts they are absent,
+see app/main.py).
 
 Live tool names and arguments were verified against the MCP server's own source (theprachiverse/mcp_server).
 """
@@ -44,22 +46,37 @@ class ServerCfg:
     name: str
     command: str
     args: list[str] = field(default_factory=list)
+    url: str = ""  # set: talk to a remote server over Streamable HTTP instead of spawning `command`
+    token: str = ""  # bearer token for `url`
 
     def env(self) -> dict[str, str]:
         return {k: os.environ[k] for k in PASSTHROUGH_ENV if k in os.environ}
 
 
+async def _call_http(server: ServerCfg, tool: str, args: dict[str, Any]) -> Any:
+    from mcp import ClientSession
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+
+    headers = {"Authorization": f"Bearer {server.token}"} if server.token else None
+    async with (
+        create_mcp_http_client(headers=headers) as http,
+        streamable_http_client(server.url, http_client=http) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        return await session.call_tool(tool, arguments=args)
+
+
 async def _call(server: ServerCfg, tool: str, args: dict[str, Any]) -> Any:
+    if server.url:
+        return await _call_http(server, tool, args)
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
     params = StdioServerParameters(command=server.command, args=server.args, env=server.env())
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
-        result = await session.call_tool(tool, arguments=args)
-        if result.is_error:
-            raise MCPToolError(tool)
-        return result
+        return await session.call_tool(tool, arguments=args)
 
 
 def record_mock_call(
@@ -74,7 +91,7 @@ def record_mock_call(
 
 def _data(result: Any) -> dict[str, Any]:
     """The tool's structured result (ids, urls). Empty if the server returned none: callers must tolerate that."""
-    data = getattr(result, "structuredContent", None)
+    data = getattr(result, "structured_content", None) or getattr(result, "structuredContent", None)  # mcp 2.x / 1.x
     if isinstance(data, dict):
         return data
     for block in reversed(getattr(result, "content", None) or []):
@@ -96,10 +113,12 @@ def call_tool_data(
         return f"mock-{action_id}", {}
     try:
         result = asyncio.run(asyncio.wait_for(_call(server, tool, args), CALL_TIMEOUT_SECONDS))
-    except MCPToolError:
-        raise
     except Exception as exc:
         raise MCPUnknownOutcome(type(exc).__name__) from exc
+    if getattr(result, "is_error", False) or getattr(result, "isError", False):
+        # Checked here, not inside the transport: raised inside the SDK's task group it arrives wrapped in an
+        # ExceptionGroup and would be mistaken for an unknown outcome.
+        raise MCPToolError(tool)
     return f"A-{action_id}", _data(result)  # the visible marker in the document/draft is the durable reference
 
 

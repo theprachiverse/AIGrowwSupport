@@ -16,7 +16,9 @@ SENT_URL = "https://mail.google.com/mail/u/0/#sent"
 
 
 def _server() -> ServerCfg:
-    return ServerCfg("gmail", settings.mcp_gmail_command, settings.mcp_gmail_args)
+    return ServerCfg(
+        "gmail", settings.mcp_gmail_command, settings.mcp_gmail_args, settings.mcp_url, settings.mcp_auth_token
+    )
 
 
 def _message(to: list[str], subject: str, body: str, html: str | None) -> dict[str, object]:

@@ -1,0 +1,30 @@
+# Build context for deploy/railway/Dockerfile (repo root). Only backend/ and data/prod_index/ are copied in; this keeps
+# the upload small and keeps secrets, corpora and node_modules out of the context.
+.git
+.github
+.env
+.env.*
+!.env.example
+node_modules
+frontend
+Docs
+evals
+eval_artifacts
+logs
+scripts
+stitch_growwai_support_hub
+.venv
+backend/.venv
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/.hypothesis
+backend/tests
+data/corpus
+data/corpus_backup
+data/index
+data/incoming
+data/snapshots
+data/eval
+data/seed
