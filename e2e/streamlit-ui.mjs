@@ -50,7 +50,7 @@ page.on('pageerror', (e) => pageErrors.push(String(e)));
 const body = () => page.innerText('body');
 const shot = (n) => page.screenshot({ path: path.join(OUT, `${n}.png`) });
 const idle = (timeout = 120000) => page.waitForFunction(() => !document.querySelector('[data-stale="true"]') && !document.querySelector('[data-testid="stStatusWidget"]'), null, { timeout }).then(() => sleep(400)).catch(() => {});
-const goto = async (p) => { await page.goto(`${URL}/${p}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]', { timeout: 180000 }); await idle(); };
+const goto = async (p) => { await page.goto(`${URL}/${p}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.st-key-topnav', { timeout: 180000 }); await idle(); };
 
 // ---------------------------------------------------------------- design system: both themes on every page, switch, fonts, mobile
 console.log('== themes and layout');
@@ -64,23 +64,34 @@ check('Material icons and Inter are loaded; the mono font is served (no emoji or
 for (const mode of ['dark', 'light']) {
   if ((await attr()) !== mode) { await toggle(mode); await sleep(400); }
   check(`theme switch applies "${mode}" instantly`, (await attr()) === mode);
-  const colours = await page.evaluate(() => ({ bg: getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor, side: getComputedStyle(document.querySelector('[data-testid="stSidebar"]')).backgroundColor, h1: getComputedStyle(document.querySelector('.gw-head h1')).color, stat: getComputedStyle(document.querySelector('.gw-stat .v')).color }));
+  const colours = await page.evaluate(() => ({ bg: getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor, side: getComputedStyle(document.querySelector('.st-key-topnav').parentElement).backgroundColor, h1: getComputedStyle(document.querySelector('.gw-head h1')).color, stat: getComputedStyle(document.querySelector('.gw-stat .v')).color }));
   check(`${mode}: page title and figures are readable on the canvas (WCAG AA)`, contrastOf(colours.h1, colours.bg) >= 4.5 && contrastOf(colours.stat, colours.bg) >= 4.5, JSON.stringify(colours));
-  check(`${mode}: the sidebar follows the theme`, mode === 'dark' ? lumOf(colours.side) < 0.1 : lumOf(colours.side) > 0.8, colours.side);
+  check(`${mode}: the top bar follows the theme`, mode === 'dark' ? lumOf(colours.side) < 0.1 : lumOf(colours.side) > 0.8, colours.side);
   for (const p of ['', 'pulse', 'approvals', 'explainers', 'sources']) {
     await goto(p); await sleep(1200);
-    const bad = await page.evaluate(() => { const bg = getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor; const out = []; for (const sel of ['.gw-head h1', '.gw-head p', '[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"]']) { const e = document.querySelector(sel); if (e) out.push([sel, getComputedStyle(e).color, bg]); } return out; });
+    const bad = await page.evaluate(() => { const bg = getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor; const out = []; for (const sel of ['.gw-head h1', '.gw-head p', '.st-key-topnav a[data-testid="stPageLink-NavLink"]']) { const e = document.querySelector(sel); if (e) out.push([sel, getComputedStyle(e).color, bg]); } return out; });
     const lows = bad.filter(([, fg, bg]) => contrastOf(fg, bg) < 3).map(([s]) => s);
     check(`${mode} / ${p || 'queue'}: text stays legible`, lows.length === 0, lows.join(', '));
     await shot(`theme-${mode}-${p || 'queue'}`);
   }
   await goto(''); await sleep(800);
 }
-await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]'); await idle();
+await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.st-key-topnav'); await idle();
 check('the chosen theme survives a reload', (await attr()) === 'light', await attr());
 await toggle('dark');
-await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]'); await idle();
+await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.st-key-topnav'); await idle();
 check('a dark choice also survives a reload', (await attr()) === 'dark', await attr());
+// ---------------------------------------------------------------- the top navigation bar (there is no sidebar)
+console.log('== top bar');
+await goto(''); await sleep(800);
+check('there is no sidebar and no open/close control', await page.evaluate(() => ['[data-testid="stSidebar"]', '[data-testid="stExpandSidebarButton"]', '[data-testid="stSidebarCollapseButton"]'].every((s) => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; })));
+check('the current page link is marked in the top bar', await page.evaluate(() => { const a = [...document.querySelectorAll('.st-key-topnav a[data-testid="stPageLink-NavLink"]')].filter((x) => getComputedStyle(x).boxShadow !== 'none'); return a.length === 1 && /Support Queue/.test(a[0].textContent); }));
+check('the top bar stays on screen when the page scrolls', await page.evaluate(async () => { const m = document.querySelector('[data-testid="stMain"]'); m.scrollTop = 400; await new Promise((r) => setTimeout(r, 200)); return document.querySelector('.st-key-topnav').getBoundingClientRect().top >= 0 && document.querySelector('.st-key-topnav').getBoundingClientRect().bottom > 0; }));
+await page.locator('.st-key-topnav a[data-testid="stPageLink-NavLink"]', { hasText: 'Approvals' }).click(); await idle(); await sleep(800);
+check('a top bar link opens its page and marks it current', /approvals/.test(page.url()) && await page.evaluate(() => { const a = [...document.querySelectorAll('.st-key-topnav a[data-testid="stPageLink-NavLink"]')].filter((x) => getComputedStyle(x).boxShadow !== 'none'); return a.length === 1 && /Approvals/.test(a[0].textContent); }));
+await page.locator('.st-key-topnav button[data-testid="stPopoverButton"]').click(); await sleep(700);
+check('the account menu shows the user and Sign out', /Sign out/.test(await body()) && /Hi, /.test(await body()));
+await shot('topbar-account-menu'); await page.keyboard.press('Escape');
 await goto('pulse'); await sleep(800);
 check('CSV upload is still available as an optional pulse input', await page.getByRole('button', { name: /Upload CSV/ }).count() > 0);
 await page.getByRole('button', { name: /Upload CSV/ }).click(); await sleep(700);
@@ -92,7 +103,7 @@ const mobile = await browser.newContext({ viewport: { width: 390, height: 800 },
 const mp = await mobile.newPage();
 await mp.goto(`${URL}/pulse`, { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('[data-testid="stMain"]', { timeout: 180000 }); await sleep(4500);
 check('mobile: no horizontal scroll on the pulse page', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-check('mobile: the sidebar can still be opened', await mp.locator('[data-testid="stExpandSidebarButton"]').isVisible().catch(() => false));
+check('mobile: all five page links and the account menu are reachable in the top bar', await mp.evaluate(() => { const bar = document.querySelector('.st-key-topnav'); const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 1; }; return [...bar.querySelectorAll('a[data-testid="stPageLink-NavLink"]')].filter(vis).length === 5 && vis(bar.querySelector('button[data-testid="stPopoverButton"]')); }));
 await mp.screenshot({ path: path.join(OUT, 'mobile-pulse.png') });
 await mobile.close();
 

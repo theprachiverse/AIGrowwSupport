@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import re
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -319,7 +320,9 @@ def table(headers: list[str], rows: list[list[str]], url_col: int | None = None)
     )
 
 
-# ---------------------------------------------------------------- sidebar
+# ---------------------------------------------------------------- top navigation bar
+
+NAV_SCOPE = ".st-key-topnav"  # the keyed container app.py draws the navigation in; badges and active state are scoped to it
 
 
 def nav_badges(badges: dict[str, tuple[int, bool]]) -> str:
@@ -331,27 +334,43 @@ def nav_badges(badges: dict[str, tuple[int, bool]]) -> str:
             continue
         link = 'a[data-testid="stPageLink-NavLink"]'
         pick = (
-            [f'[data-testid="stSidebar"] {link}[href$="{path}"]']
+            [f'{NAV_SCOPE} {link}[href$="{path}"]']
             if path
             else [
-                f'[data-testid="stSidebar"] {link}:not([href])',
-                f'[data-testid="stSidebar"] {link}[href=""]',
-                f'[data-testid="stSidebar"] {link}[href="/"]',
+                f'{NAV_SCOPE} {link}:not([href])',
+                f'{NAV_SCOPE} {link}[href=""]',
+                f'{NAV_SCOPE} {link}[href="/"]',
             ]
         )
         colour = "var(--gw-warn-text)" if warn else "var(--gw-text-3)"
-        bg = "var(--gw-warn-soft)" if warn else "transparent"
+        bg = "var(--gw-warn-soft)" if warn else "var(--gw-surface-3)"
         body = (
-            f'{{content:"{n}";margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:600;'
+            f'{{content:"{n}";margin-left:7px;min-width:20px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:600;'
             f"line-height:18px;text-align:center;font-variant-numeric:tabular-nums;color:{colour};background:{bg}}}"
         )
         out.append(",".join(s + "::after" for s in pick) + body)
     return "<style>" + "".join(out) + "</style>" if out else ""
 
 
-def brand() -> None:
+def nav_active(path: str) -> str:
+    """CSS that marks the current page's link in the top bar. Streamlit only sets aria-current on sidebar navigation, so the
+    current page (`st.navigation(...).url_path`, "" for the default page) is styled from here, like the count badges."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]*", path or ""):
+        return ""
+    link = 'a[data-testid="stPageLink-NavLink"]'
+    pick = (
+        [f'{NAV_SCOPE} {link}[href$="{path}"]']
+        if path
+        else [f'{NAV_SCOPE} {link}:not([href])', f'{NAV_SCOPE} {link}[href=""]', f'{NAV_SCOPE} {link}[href="/"]']
+    )
+    return "<style>" + ",".join(pick) + "{color:var(--gw-text) !important;box-shadow:inset 0 -2px 0 var(--gw-accent)}</style>"
+
+
+def brand(compact: bool = False) -> None:
+    """The product mark. `compact` is the top-bar version: the same mark and name, no padding for a sidebar."""
     st.html(
-        '<div class="gw-brand"><span class="gw-mark"></span><div><b>GrowwAI</b><span>Support &amp; Feedback Hub</span></div></div>'
+        f'<div class="gw-brand{" top" if compact else ""}"><span class="gw-mark"></span>'
+        "<div><b>GrowwAI</b><span>Support &amp; Feedback Hub</span></div></div>"
     )
 
 
@@ -359,12 +378,15 @@ def nav_label(text: str) -> None:
     st.html(f'<div class="gw-navlabel">{esc(text)}</div>')
 
 
-def theme_switch() -> None:
-    """Light / Dark. aria-pressed starts at light (the default); assets/gw.js keeps it in step with the saved choice."""
+def theme_switch(compact: bool = False) -> None:
+    """Light / Dark. aria-pressed starts at light (the default); assets/gw.js keeps it in step with the saved choice.
+    `compact` (the top bar) shows icons only; the buttons keep their aria-labels, so screen readers still name them."""
+    head = "" if compact else '<div class="gw-side-lab">Appearance</div>'
+    light, dark = ("", "") if compact else ("Light", "Dark")
     st.html(
-        '<div><div class="gw-side-lab">Appearance</div><div class="gw-seg" role="group" aria-label="Theme">'
-        f'<button type="button" data-mode="light" aria-pressed="true" aria-label="Light theme">{icon("light_mode", size=16)}Light</button>'
-        f'<button type="button" data-mode="dark" aria-pressed="false" aria-label="Dark theme">{icon("dark_mode", size=16)}Dark</button></div></div>'
+        f'<div>{head}<div class="gw-seg{" compact" if compact else ""}" role="group" aria-label="Theme">'
+        f'<button type="button" data-mode="light" aria-pressed="true" aria-label="Light theme" title="Light theme">{icon("light_mode", size=16)}{light}</button>'
+        f'<button type="button" data-mode="dark" aria-pressed="false" aria-label="Dark theme" title="Dark theme">{icon("dark_mode", size=16)}{dark}</button></div></div>'
     )
 
 

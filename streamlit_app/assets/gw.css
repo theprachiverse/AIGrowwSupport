@@ -527,3 +527,44 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
 /* the show/hide eye on password fields */
 [data-testid="stTextInputRootElement"] button, [data-testid="stTextInputRootElement"] button svg { color: var(--gw-text-3) !important; fill: var(--gw-text-3) !important; background: transparent !important; }
 [data-testid="stTextInputRootElement"] button:hover svg { color: var(--gw-text) !important; fill: var(--gw-text) !important; }
+
+/* ------------------------------------------------------------------ top navigation bar (replaces the sidebar)
+   app.py draws it: brand and page links on the left, firewall status, theme switch and account menu on the right. It is a
+   sticky keyed container (st-key-topnav) inside the page, so there is no sidebar and no open/close control. */
+[data-testid="stSidebar"], [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="stHeader"] { display: none !important; }
+[data-testid="stMainBlockContainer"] { padding-top: 0 !important; }
+.st-key-gate { margin-top: calc(9vh + 1.5rem); }  /* the sign-in card keeps its old position now that the page has no top padding */
+[data-testid="stLayoutWrapper"]:has(> .st-key-topnav) {
+  position: sticky; top: 0; z-index: 50; background: var(--gw-bg); border-bottom: 1px solid var(--gw-border);
+  margin: 0 -2.75rem .25rem !important; padding: 0 2.75rem; width: calc(100% + 5.5rem) !important; max-width: none !important; box-sizing: border-box; }
+.st-key-topnav { width: 100%; min-height: 56px; flex-wrap: nowrap; justify-content: space-between; }
+.st-key-topnav > [data-testid="stLayoutWrapper"] { flex: 0 0 auto !important; width: auto !important; min-width: 0; }
+.st-key-topnav_l, .st-key-topnav_r { flex: 0 0 auto !important; width: auto !important; flex-wrap: nowrap; align-items: center; min-width: 0; }
+.st-key-topnav_l { gap: .25rem !important; }
+.st-key-topnav_l > *, .st-key-topnav_r > * { flex: 0 0 auto !important; width: max-content !important; margin: 0; }
+.gw-brand.top { padding: 0 20px 0 0; width: auto; }
+.gw-brand.top .gw-mark { width: 30px; height: 30px; }
+.st-key-topnav a[data-testid="stPageLink-NavLink"] {
+  position: relative; display: inline-flex; align-items: center; height: 56px; padding: 0 12px; margin: 0 0 -1px; border-radius: 0; border: 0; background: transparent;
+  color: var(--gw-text-2) !important; font-size: 13.5px; font-weight: 550; line-height: 1; white-space: nowrap; text-decoration: none !important; transition: color .12s, background .12s; }
+.st-key-topnav a[data-testid="stPageLink-NavLink"] * { color: inherit !important; font-size: 13.5px; font-weight: inherit; margin: 0; }
+.st-key-topnav a[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { display: none; }
+.st-key-topnav a[data-testid="stPageLink-NavLink"]:hover { color: var(--gw-text) !important; background: var(--gw-surface-2); text-decoration: none !important; }
+.st-key-topnav .gw-fw { white-space: nowrap; }
+.gw-seg.compact { grid-template-columns: auto auto; }
+.gw-seg.compact button { width: 30px; padding: 0; }
+.st-key-topnav button[data-testid="stPopoverButton"] { min-height: 34px; padding: 0 12px 0 8px; }
+.st-key-acct { gap: .75rem !important; }
+@media (max-width: 1400px) { .st-key-topnav .gw-fw span:not(.gw-i) { display: none; } }  /* the shield icon stays, its tooltip says what it is */
+@media (max-width: 1100px) { .gw-brand.top div span { display: none; } }
+@media (max-width: 900px) {
+  [data-testid="stMainBlockContainer"] { padding: 0 1rem 3rem !important; }
+  /* phone: brand row with the controls at its right, then the page links (wrapping if needed); not sticky, it is tall */
+  [data-testid="stLayoutWrapper"]:has(> .st-key-topnav) { position: static; margin: 0 -1rem .25rem !important; padding: 0 1rem; width: calc(100% + 2rem) !important; }
+  .st-key-topnav { position: relative; display: block; min-height: 0; padding-top: 6px; }
+  .st-key-topnav > [data-testid="stLayoutWrapper"]:last-child { position: absolute; top: 8px; right: 0; width: auto !important; }
+  .st-key-topnav_l { flex-wrap: wrap; row-gap: 0; width: 100% !important; }
+  .st-key-topnav_l > :first-child { flex: 0 0 100% !important; width: 100% !important; height: 42px; display: flex; align-items: center; }
+  .st-key-topnav a[data-testid="stPageLink-NavLink"] { height: 40px; padding: 0 9px; }
+  .st-key-topnav .gw-fw { display: none; }
+}

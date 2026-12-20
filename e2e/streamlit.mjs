@@ -54,14 +54,14 @@ const body = () => page.innerText('body');
 const shot = (n) => page.screenshot({ path: path.join(OUT, `${n}.png`), fullPage: true });
 // Streamlit greys out ("inert") every element while the script runs: wait until it is idle before interacting.
 const idle = (timeout = 180000) => page.waitForFunction(() => !document.querySelector('[data-stale="true"]') && !document.querySelector('[data-testid="stStatusWidget"]'), null, { timeout }).then(() => sleep(400)).catch(() => {});
-const goto = async (p) => { await page.goto(`${URL}/${p}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-testid="stSidebar"]', { timeout: 180000 }); await idle(); };
+const goto = async (p) => { await page.goto(`${URL}/${p}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.st-key-topnav', { timeout: 180000 }); await idle(); };
 
 // ---------------------------------------------------------------- queue (live LLM)
 console.log('== queue');
 await goto('');
 let t = await body();
 check('app opens straight into the Support Queue (dev identity, no sign-in wall)', /Support Queue/.test(t) && !/Sign in to GrowwAI/.test(t));
-check('sidebar shows the grouped navigation', /Product/.test(t) && /Weekly Pulse/.test(t) && /Canonical Explainers/.test(t) && /Sources/.test(t));
+check('the top bar lists every page', /Weekly Pulse/.test(t) && /Approvals/.test(t) && /Support Queue/.test(t) && /Explainers/.test(t) && /Sources/.test(t));
 
 const PAN = 'ABCDE1234F';
 const REPEAT = ['What is exit load in a mutual fund?', 'Can you explain what exit load means?', 'What does exit load mean for mutual funds?', 'Explain exit load in mutual funds', 'exit load meaning in mutual funds'];

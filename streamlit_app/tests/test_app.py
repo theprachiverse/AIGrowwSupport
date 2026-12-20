@@ -46,9 +46,9 @@ def _page_text(at: AppTest) -> str:
     return " ".join(m.value for m in at.markdown) + " " + " ".join(e.value for e in at.error)
 
 
-def _side_text(at: AppTest) -> str:
-    """Everything the sidebar says: the brand, navigation labels and the user chip are st.html, not st.markdown."""
-    return " ".join(e.value for e in at.sidebar.get("html")) + " " + " ".join(m.value for m in at.sidebar.markdown)
+def _nav_text(at: AppTest) -> str:
+    """Everything the top bar says: the brand, the account menu and the user chip are st.html, not st.markdown."""
+    return " ".join(e.value for e in at.get("html")) + " " + " ".join(m.value for m in at.markdown)
 
 
 def test_nothing_is_shown_when_no_sign_in_is_configured():
@@ -75,12 +75,12 @@ def test_access_code_login(monkeypatch: pytest.MonkeyPatch):
     at.text_input[0].input("wrong")  # a form commits its fields on submit, so no run() here
     at.button[0].click().run()
     assert any("not valid" in e.value for e in at.error)
-    assert "Hi," not in _side_text(at)  # still signed out
+    assert "Hi," not in _nav_text(at)  # still signed out
 
     at.text_input[0].input("support-code-123456")  # a form commits its fields on submit, so no run() here
     at.button[0].click().run()
     assert not at.exception
-    side = _side_text(at)
+    side = _nav_text(at)
     assert "Hi, Support" in side  # signed in as the support role, not the approver
     assert "Approver" not in side
 
@@ -98,7 +98,7 @@ def test_codes_lock_out_after_repeated_failures(monkeypatch: pytest.MonkeyPatch)
     )  # a form commits its fields on submit, so no run() here  # even the right code is refused while locked
     at.button[0].click().run()
     assert any("Too many" in e.value for e in at.error)
-    assert "Hi," not in _side_text(at)  # still signed out
+    assert "Hi," not in _nav_text(at)  # still signed out
 
 
 def test_every_page_renders(monkeypatch: pytest.MonkeyPatch):
@@ -240,6 +240,28 @@ def test_nav_badges_write_only_numbers():
     out = theme.nav_badges({"approvals": (4, True), "": (10, False), "pulse": (0, False)})
     assert 'content:"4"' in out and 'content:"10"' in out and 'content:"0"' not in out
     assert "<script" not in out and theme.nav_badges({"x": (0, False)}) == ""
+    assert theme.NAV_SCOPE in out and "stSidebar" not in out  # badges live on the top bar, not on a sidebar
+
+
+def test_nav_active_marks_the_current_page_and_refuses_odd_paths():
+    from streamlit_app import theme
+
+    assert 'href$="approvals"' in theme.nav_active("approvals")
+    default = theme.nav_active("")  # the default page's link has no path
+    assert 'href=""' in default and ":not([href])" in default
+    for bad in ('x"] {display:none} a[href$="', "a b", "<script>", "../x"):
+        assert theme.nav_active(bad) == "", bad  # the value ends up inside CSS, so only plain url paths pass
+
+
+def test_navigation_is_a_top_bar_not_a_sidebar(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("STREAMLIT_LOCAL_DEV_USER", "dev@example.com")
+    at = _app().run()
+    assert not at.exception and not at.error
+    assert not at.sidebar.children  # nothing in a sidebar, so there is no open/close control to break
+    text = _nav_text(at)
+    assert "GrowwAI" in text and "Hi, Developer" in text  # brand and account menu are in the page
+    assert 'data-mode="light"' in text and 'data-mode="dark"' in text  # the theme switch is in the top bar too
+    assert 'aria-label="Light theme"' in text  # icon-only buttons must still be named for screen readers
 
 
 def test_markup_helpers_escape_everything():
