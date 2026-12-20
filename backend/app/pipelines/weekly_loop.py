@@ -39,7 +39,7 @@ from app.jobs.handlers import register
 from app.llm.client import LLMRefusal
 from app.pipelines import connect
 from app.pipelines.weekly import ingest
-from app.pipelines.weekly.cluster import cluster_reviews, is_substantive, rank_score
+from app.pipelines.weekly.cluster import PRAISE_MEAN_RATING, cluster_reviews, is_substantive, rank_score
 from app.privacy.types import PIILeakError, assert_clean
 from app.retrieval import embed
 from app.retrieval.persist import ensure_chunk, vector_of
@@ -331,7 +331,9 @@ def step_rank(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         t.id: float(s.scalar(select(func.avg(Review.rating)).join(ThemeReview, ThemeReview.review_id == Review.id).where(ThemeReview.theme_id == t.id)) or 3.0)
         for t in themes
     }  # fmt: skip
-    for i, t in enumerate(sorted(themes, key=lambda t: -rank_score(t.review_count, mean[t.id])), 1):
+    # same order as the clustering step: complaint themes first, praise only after them (see cluster.PRAISE_MEAN_RATING)
+    order = sorted(themes, key=lambda t: (mean[t.id] > PRAISE_MEAN_RATING, -rank_score(t.review_count, mean[t.id])))
+    for i, t in enumerate(order, 1):
         t.rank, t.is_top3 = i, i <= 3
 
 

@@ -485,3 +485,28 @@ def test_short_praise_is_counted_in_the_praise_theme_and_never_reaches_a_prompt(
         )
         body = s.scalars(select(Pulse)).one().body
         assert "10 short praise counted in the praise theme, 3 too short to theme, 3 of them rated 1-3 stars" in body
+
+
+def test_a_huge_praise_theme_never_takes_a_top_three_slot_in_the_finished_run(
+    factory, store, allowlist, script, csv_path
+):
+    """Found live (weeks 46 and 47): the rank step after labelling re-sorted by volume and put 'General App Praise' (632 of 713
+    reviews) second, so the pulse reported praise as a top theme."""
+    praise = [
+        [
+            f"g{i}",
+            DAYS[i % 7],
+            "2026-W49",
+            5,
+            f"Great app and very smooth to use for my monthly investing number {i}",
+            "1.0",
+        ]
+        for i in range(400)
+    ]
+    write_csv(csv_path, reviews(30, extra=praise))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        themes = s.scalars(select(Theme).where(Theme.weekly_run_id == rid).order_by(Theme.rank)).all()
+        biggest = max(themes, key=lambda t: t.review_count)
+        assert biggest.review_count >= 400 and not biggest.is_top3 and biggest.rank == len(themes)
+        assert [t.is_top3 for t in themes] == [True, True, True] + [False] * (len(themes) - 3)
