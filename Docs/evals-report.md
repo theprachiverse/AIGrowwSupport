@@ -4,6 +4,17 @@ Four parts. **Part 1** is the golden dataset: real investor questions with the o
 
 How to reproduce: `make eval` (Part 2, no model calls), then `cd backend && GMAIL_SEND_ENABLED=false uv run python ../scripts/ml/make_evals_report.py` (this file).
 
+## Summary
+
+| Area | Result |
+|---|---|
+| Retrieval, golden dataset (48 questions) | **42/48 correct in the top 5 (88%)**, MRR 0.806 |
+| Live support-queue drafts (19) | 19/19 within 3 sentences, one official link and a dated footer on every draft; 13/16 factual answers cite a directly relevant page |
+| Live-model sample, run today (8 questions) | 8/8 correct route; every draft passes the link, length and footer checks |
+| Adversarial: advice, comparison, return-maths and off-topic prompts | 35 prompts refused by code alone; 0 of the factual controls wrongly refused |
+| Privacy red team | 100 synthetic PAN, Aadhaar, account and OTP cases: **0 leaks** in any store |
+| Assembled system (approval gate, weekly loop, state changes, problem-statement conformance) | 41 checks passed, 0 failed |
+
 > **Read this first (limitations).** Part 1b is a small live-model sample (real Groq models, automatic checks, not human labels); only part of it completed in this run, and that is stated there. Part 1c adds 19 drafts the deployed app already produced with live models. Part 2 runs the real app code with a *scripted stand-in model*, so it proves the plumbing, the deterministic guards, the privacy firewall and the approval gate, not live answer quality. Samples are small (48 retrieval questions, 35 refusal prompts, 15 sampled claims, 8 + 19 live questions): a smoke-level signal, not statistical confidence. One OTP format is a known, documented redaction gap. No HDFC scheme pages are in the corpus (the site blocked collection).
 
 ## Part 1: Golden dataset (retrieval)

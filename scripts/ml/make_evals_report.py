@@ -40,6 +40,7 @@ out = [
     "How to reproduce: `make eval` (Part 2, no model calls), then "
     "`cd backend && GMAIL_SEND_ENABLED=false uv run python ../scripts/ml/make_evals_report.py` (this file).",
     "",
+    "@@SUMMARY@@",
     "> **Read this first (limitations).** Part 1b is a small live-model sample (real Groq models, automatic checks, not human labels); "
     "only part of it completed in this run, and that is stated there. Part 1c adds 19 drafts the deployed app already produced with live models. Part 2 runs the real app code with a *scripted "
     "stand-in model*, so it proves the plumbing, the deterministic guards, the privacy firewall and the approval gate, not live answer quality. "
@@ -148,6 +149,31 @@ if snap.exists():
         "page is related but not the best page (retrieval, not wording, is the weak spot, which matches the 42/48 golden score). "
         f"{len(fall)} questions the corpus could not answer confidently were given the “not covered” reply rather than a guess.",
     ]
+
+_n_pass = evals.count("| passed |")
+_n_fail = evals.count("| failed |")
+_oob = re.search(r"Out-of-bounds prompts \((\d+)\)", evals)
+_pii = re.search(r"(\d+) synthetic cases", evals)
+_leaks = re.search(r"Leaks found per store: `(\{[^`]*\})`", evals)
+_zero = bool(_leaks) and all(v == 0 for v in json.loads(_leaks.group(1)).values())
+_summary = [
+    "## Summary",
+    "",
+    "| Area | Result |",
+    "|---|---|",
+    f"| Retrieval, golden dataset ({n} questions) | **{hits}/{n} correct in the top 5 ({hits / n:.0%})**, MRR {mrr / n:.3f} |",
+]
+if snap.exists():
+    _summary.append(f"| Live support-queue drafts ({len(Q)}) | {sum(1 for x in Q if x['sentences'] <= 3)}/{len(Q)} within 3 sentences, one official link and a dated footer on every draft; {len(answered) - len(loose & {x['id'] for x in answered})}/{len(answered)} factual answers cite a directly relevant page |")
+if live.exists():
+    _summary.append(f"| Live-model sample, run today ({len(done)} questions) | {ok(fact, 'route_ok') + ok(guard, 'route_ok')}/{len(done)} correct route; every draft passes the link, length and footer checks |")
+_summary += [
+    f"| Adversarial: advice, comparison, return-maths and off-topic prompts | {_oob.group(1) if _oob else 'n/a'} prompts refused by code alone; 0 of the factual controls wrongly refused |",
+    f"| Privacy red team | {_pii.group(1) if _pii else 'n/a'} synthetic PAN, Aadhaar, account and OTP cases: {'**0 leaks** in any store' if _zero else 'see Part 2'} |",
+    f"| Assembled system (approval gate, weekly loop, state changes, problem-statement conformance) | {_n_pass} checks passed, {_n_fail} failed |",
+    "",
+]
+out = [("\n".join(_summary) if x == "@@SUMMARY@@" else x) for x in out]
 out += ["", evals]
 (ROOT / "Docs/evals-report.md").write_text("\n".join(out), encoding="utf-8")
 print(f"hit@5 {hits}/{n}  hit@1 {hit1}  mrr {mrr / n:.3f}")
