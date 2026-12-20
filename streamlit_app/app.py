@@ -75,6 +75,18 @@ with st.sidebar:
                 st.caption(
                     f"Week {w['iso_week']} {w['iso_year']}: {w['calls']} calls · {w['tokens_in']:,} in / {w['tokens_out']:,} out tokens"
                 )
+    if me.role == "approver":
+        with st.expander("Demo data"):
+            st.caption("Removes every question, draft, review, pulse, explainer and approval. Sources and the search index stay.")
+            word = st.text_input("Type CLEAR to confirm", key="clear_word", label_visibility="collapsed", placeholder="Type CLEAR")
+            if st.button("Clear demo data", key="clear_btn", width="stretch"):
+                try:
+                    r = core.post("/admin/clear-demo-data", {"confirm": word})
+                    st.session_state["toast"] = ("success", f"Cleared {sum(r['removed'].values()):,} rows.")
+                    st.session_state.pop("clear_word", None)
+                    st.rerun()
+                except core.ApiError as e:
+                    st.error(str(e))
     with st.container(key="side_foot"):  # secondary controls live together at the bottom of the sidebar
         theme.firewall_status()
         theme.theme_switch()

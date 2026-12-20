@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import actions, drafts, explainers, health, questions, sources, weekly
+from app.api import actions, admin, drafts, explainers, health, questions, sources, weekly
 from app.privacy.errors import install_error_handlers
 from app.privacy.logging import configure_logging
 from app.settings import settings
@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
         return response
 
     for r in (
+        admin.router,
         health.router,
         questions.router,
         drafts.router,
