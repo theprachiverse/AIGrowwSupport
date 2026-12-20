@@ -24,6 +24,7 @@ from app.jobs.scheduler import previous_iso_week, today_in_tz
 from app.pipelines.draft_actions import User
 from app.pipelines.weekly import compare as wow
 from app.pipelines.weekly import ingest
+from app.pipelines.weekly.cluster import PRAISE_MEAN_RATING
 
 router = APIRouter()
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
@@ -114,6 +115,56 @@ def review_weeks(s: DB, _u: User = Depends(require("support"))) -> list[dict[str
 @router.get("/weekly-runs")
 def list_runs(s: DB, _u: User = Depends(require("support"))) -> list[dict[str, object]]:
     return [_run_row(r) for r in s.scalars(select(WeeklyRun).order_by(WeeklyRun.id.desc()).limit(50))]
+
+
+@router.get("/weekly-runs/overview")
+def overview(s: DB, weeks: int = 8, _u: User = Depends(require("support"))) -> list[dict[str, object]]:
+    """One row per analysed week, oldest first, for the chart at the top of the Weekly Pulse page. Only finished runs (newest
+    revision of each week) and only what is stored: how many reviews were themed, how many of them sit in themes that are
+    not praise, the average star rating of the themed reviews, and the biggest issue. Nothing is estimated."""
+    weeks = max(1, min(weeks, 26))
+    newest: dict[tuple[int, int], WeeklyRun] = {}
+    for r in s.scalars(select(WeeklyRun).where(WeeklyRun.status.in_(FINISHED)).order_by(WeeklyRun.revision)):
+        newest[(r.iso_year, r.iso_week)] = r
+    picked = [newest[k] for k in sorted(newest)[-weeks:]]
+    if not picked:
+        return []
+    ids = [r.id for r in picked]
+    themes = s.scalars(select(Theme).where(Theme.weekly_run_id.in_(ids))).all()
+    stats = {
+        tid: (float(total or 0), int(n or 0))
+        for tid, total, n in s.execute(
+            select(ThemeReview.theme_id, func.sum(Review.rating), func.count(Review.rating))
+            .join(Review, Review.id == ThemeReview.review_id)
+            .where(ThemeReview.theme_id.in_([t.id for t in themes]))
+            .group_by(ThemeReview.theme_id)
+        )
+    }
+    by_run: dict[int, list[Theme]] = {}
+    for t in themes:
+        by_run.setdefault(t.weekly_run_id, []).append(t)
+    out: list[dict[str, object]] = []
+    for r in picked:
+        mine = by_run.get(r.id, [])
+        total = sum(t.review_count for t in mine)
+        issues = [
+            t for t in mine if stats.get(t.id, (0.0, 0))[1] and stats[t.id][0] / stats[t.id][1] <= PRAISE_MEAN_RATING
+        ]
+        rated = sum(stats.get(t.id, (0.0, 0))[1] for t in mine)
+        star_sum = sum(stats.get(t.id, (0.0, 0))[0] for t in mine)
+        top = max(issues, key=lambda t: t.review_count, default=None)
+        out.append(
+            {
+                "run_id": r.id, "iso_year": r.iso_year, "iso_week": r.iso_week, "revision": r.revision,
+                "themed_reviews": total,
+                "issue_reviews": sum(t.review_count for t in issues),
+                "issue_share": round(100.0 * sum(t.review_count for t in issues) / total, 1) if total else None,
+                "avg_rating": round(star_sum / rated, 2) if rated else None,
+                "top_issue": top.label if top else None,
+                "top_issue_reviews": top.review_count if top else None,
+            }
+        )  # fmt: skip
+    return out
 
 
 FINISHED = ("awaiting_approval", "completed")  # the themes are saved, labelled and ranked

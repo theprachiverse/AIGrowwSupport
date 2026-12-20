@@ -484,6 +484,48 @@ def render_changes(detail: dict) -> None:
             st.caption("Matching used exact theme names only, so some themes may be unmatched.")
 
 
+def overview_html(rows: list[dict], selected_run: int | None) -> str:
+    """Bars of the share of themed reviews that are not praise (from zero), one per analysed week, the week picked below highlighted.
+    Every figure is stored data; a week without a rating shows a dash."""
+    shares = [r["issue_share"] or 0.0 for r in rows]
+    top = max(max(shares, default=0.0) * 1.25, 20.0)  # a scale from zero with headroom, so small moves do not look big
+    cols = []
+    for r, share in zip(rows, shares, strict=True):
+        star = f"{r['avg_rating']:.1f} ★" if r.get("avg_rating") else "–"
+        tip = (
+            f"Week {r['iso_week']}: {r['issue_reviews']:,} of {r['themed_reviews']:,} themed reviews are about issues."
+            + (f" Biggest: {r['top_issue']} ({r['top_issue_reviews']:,})." if r.get("top_issue") else "")
+        )
+        cols.append(
+            f'<div class="gw-ov-col{" on" if r["run_id"] == selected_run else ""}" title="{theme.esc(tip)}">'
+            f'<div class="gw-ov-val">{share:.0f}%</div>'
+            f'<div class="gw-ov-bar"><i style="height:{max(4.0, 100.0 * share / top):.0f}%"></i></div>'
+            f'<div class="gw-ov-wk">W{r["iso_week"]}</div>'
+            f'<div class="gw-ov-sub">{r["themed_reviews"]:,} reviews</div><div class="gw-ov-sub">{star}</div></div>'
+        )
+    return f'<div class="gw-ov" style="--n:{len(rows)}">{"".join(cols)}</div>'
+
+
+def render_overview(selected_run: int | None) -> None:
+    """The weeks at a glance, above the controls: how much of each week's feedback is about issues, from stored runs only."""
+    try:
+        rows = core.get("/weekly-runs/overview", weeks=8)
+    except ApiError:
+        return
+    if len(rows) < 2:
+        return  # one week is not a trend
+    with st.container(key="panel_overview"):
+        first, last = rows[0], rows[-1]
+        move = (last["issue_share"] or 0.0) - (first["issue_share"] or 0.0)
+        theme.panel_head(
+            "Weeks at a glance",
+            f"Share of each week's themed reviews that are about issues, not praise. Week {first['iso_week']} to week "
+            f"{last['iso_week']}: {first['issue_share']:.0f}% to {last['issue_share']:.0f}% ({move:+.1f} pts). "
+            "The highlighted bar is the week shown below; hover a bar for the biggest issue.",
+        )
+        st.html(overview_html(rows, selected_run))
+
+
 @st.dialog("Generate a new revision?")
 def new_revision_dialog(detail: dict) -> None:
     y, w, rev = detail["iso_year"], detail["iso_week"], detail["revision"]
@@ -604,6 +646,7 @@ theme.header(
     "What Play Store reviews and support questions say this week, as a one-page pulse and an explainer that a person approves",
 )
 theme.toast_from_state()
+overview_slot = st.container()  # filled below, once the week to highlight is known, but drawn above the controls
 
 runs = core.get("/weekly-runs")
 runs.sort(key=lambda r: (r["iso_year"], r["iso_week"], r.get("revision", 1)), reverse=True)
@@ -625,8 +668,18 @@ default_week = previous_week()  # the last full ISO week
 with st.container(key="bar_run"):
     c_pick, c_y, c_w, c_up, c_run = st.columns([3.2, 1.05, 1.05, 1.5, 1.8], vertical_alignment="bottom")
     run_names = {i: run_label(r) for i, r in enumerate(runs)}
+    # open on the newest week that finished: the newest run can be one that failed and has no themes or pulse to show
+    first_done = next((i for i, r in enumerate(runs) if r["status"] in ("awaiting_approval", "completed")), 0)
+    queued_idx = next(
+        (i for i, r in enumerate(runs) if queued_week and (r["iso_year"], r["iso_week"]) == queued_week), None
+    )
     pick = (
-        c_pick.selectbox("Reporting period", list(run_names), format_func=run_names.get)
+        c_pick.selectbox(
+            "Reporting period",
+            list(run_names),
+            format_func=run_names.get,
+            index=queued_idx if queued_idx is not None else first_done,
+        )
         if runs
         else c_pick.selectbox("Reporting period", ["No runs yet"], disabled=True)
     )
@@ -696,6 +749,9 @@ if not runs:
         theme.notice("info", "Queued. Waiting for the worker to start the run.", "spin")
         st.fragment(run_every=4)(wait_for_first_run)()
     st.stop()
+
+with overview_slot:
+    render_overview(runs[pick]["id"])
 
 polling = runs[pick]["status"] not in TERMINAL or bool(queued_week)
 (st.fragment(run_every=4)(render_detail) if polling else st.fragment(render_detail))(runs[pick]["id"], polling)

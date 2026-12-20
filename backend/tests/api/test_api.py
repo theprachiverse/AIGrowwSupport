@@ -455,3 +455,19 @@ def test_compare_reports_growth_in_share_and_the_biggest_shift(client, factory, 
     r = client.get(f"/weekly-runs/{later}/compare", headers=hdr("sup")).json()
     assert r["rows"][0]["trend"] == "growing" and r["biggest"]["label"] == r["rows"][0]["label"]
     assert "grew from" in r["biggest"]["sentence"] and r["total"] > r["prev_total"]
+
+
+def test_overview_has_one_row_per_analysed_week_from_stored_data(client, factory, weekly):
+    rows = client.get("/weekly-runs/overview", headers=hdr("sup")).json()
+    assert len(rows) == 1 and rows[0]["iso_week"] == 49 and rows[0]["revision"] == 1
+    r = rows[0]
+    assert r["themed_reviews"] > 0 and 0 <= r["issue_reviews"] <= r["themed_reviews"]
+    assert r["issue_share"] == round(100.0 * r["issue_reviews"] / r["themed_reviews"], 1)
+    assert r["avg_rating"] is None or 1 <= r["avg_rating"] <= 5
+    # an unfinished run never appears, and weeks come back oldest first
+    _clone_run(factory, weekly, 2026, 50, status="needs_attention")
+    later = _clone_run(factory, weekly, 2026, 51)
+    rows = client.get("/weekly-runs/overview?weeks=8", headers=hdr("sup")).json()
+    assert [x["iso_week"] for x in rows] == [49, 51] and rows[1]["run_id"] == later
+    assert client.get("/weekly-runs/overview?weeks=1", headers=hdr("sup")).json()[0]["iso_week"] == 51
+    assert client.get("/weekly-runs/overview").status_code == 401
