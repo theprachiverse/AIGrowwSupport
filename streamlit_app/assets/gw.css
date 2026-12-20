@@ -527,3 +527,10 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
 /* the show/hide eye on password fields */
 [data-testid="stTextInputRootElement"] button, [data-testid="stTextInputRootElement"] button svg { color: var(--gw-text-3) !important; fill: var(--gw-text-3) !important; background: transparent !important; }
 [data-testid="stTextInputRootElement"] button:hover svg { color: var(--gw-text) !important; fill: var(--gw-text) !important; }
+
+/* week-over-week rows on the Weekly Pulse page */
+.gw-wow-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 11px 0; border-top: 1px solid var(--gw-border); }
+.gw-wow-row:first-child { border-top: 0; }
+.gw-wow-name { font-weight: 550; color: var(--gw-text); font-size: 14px; line-height: 20px; }
+.gw-wow-num { font-family: var(--gw-mono); font-size: 12.5px; color: var(--gw-text-2); white-space: nowrap; line-height: 20px; }
+@media (max-width: 640px) { .gw-wow-row { grid-template-columns: 1fr; gap: 4px; } }

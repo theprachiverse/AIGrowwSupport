@@ -390,3 +390,68 @@ def test_an_explainers_sources_come_from_its_own_bullets(client, factory, weekly
     assert [r["text"] for r in rows] == [b["text"] for b in bullets]
     assert all(r["source_url"] and r["source_url"].startswith("https://") and r["chunk_text"] for r in rows)
     assert client.get("/claims?explainer_id=99999", headers=hdr("sup")).status_code == 404
+
+
+def _clone_run(factory, source_id, year, week, *, status="awaiting_approval", counts=None, labels=None):
+    """A second run built from stored rows (no pipeline): same themes, optionally other counts or names."""
+    from app.db.models import Theme, WeeklyRun
+
+    with factory() as s, s.begin():
+        src = s.get(WeeklyRun, source_id)
+        run = WeeklyRun(
+            iso_year=year, iso_week=week, revision=1, status=status, step="validate", stats=dict(src.stats or {})
+        )
+        s.add(run)
+        s.flush()
+        for i, t in enumerate(
+            s.scalars(select(Theme).where(Theme.weekly_run_id == source_id).order_by(Theme.rank)).all()
+        ):
+            s.add(Theme(weekly_run_id=run.id, label=(labels or {}).get(i, t.label), description=t.description,
+                        review_count=(counts or {}).get(i, t.review_count), rank=t.rank, is_top3=t.is_top3))  # fmt: skip
+        return run.id
+
+
+def test_compare_with_the_last_analysed_week_and_the_named_states(client, factory, weekly):
+    here = client.get(f"/weekly-runs/{weekly}", headers=hdr("sup")).json()
+    n = len(here["themes"])
+    later = _clone_run(factory, weekly, 2026, 51)  # W50 was never analysed: it is skipped and said so
+    r = client.get(f"/weekly-runs/{later}/compare", headers=hdr("sup")).json()
+    assert r["state"] == "ok" and r["auto"] is True and r["prev"]["iso_week"] == 49 and len(r["rows"]) == n
+    assert r["skipped_weeks"] == [] or all(w["iso_week"] == 50 for w in r["skipped_weeks"])
+    assert all(x["match"] == "same name" and x["trend"] == "stable" for x in r["rows"])
+    assert any(o["iso_week"] == 50 and o["state"] in ("no_data", "reviews_only") for o in r["options"])
+    assert any(o["iso_week"] == 49 and o["state"] == "analysed" for o in r["options"])
+    # a picked week with nothing behind it says so and does not invent numbers
+    miss = client.get(f"/weekly-runs/{later}/compare?prev_year=2026&prev_week=50", headers=hdr("sup")).json()
+    assert miss["state"] in ("no_data", "reviews_only") and "rows" not in miss
+    # no earlier analysed week, a week not before this one, a half-given pair and an invalid week
+    assert client.get(f"/weekly-runs/{weekly}/compare", headers=hdr("sup")).json()["state"] == "no_previous"
+    assert (
+        client.get(f"/weekly-runs/{later}/compare?prev_year=2026&prev_week=51", headers=hdr("sup")).json()["state"]
+        == "not_before"
+    )
+    assert client.get(f"/weekly-runs/{later}/compare?prev_year=2026", headers=hdr("sup")).status_code == 422
+    assert (
+        client.get(f"/weekly-runs/{later}/compare?prev_year=2026&prev_week=60", headers=hdr("sup")).status_code == 422
+    )
+    assert client.get("/weekly-runs/99999/compare", headers=hdr("sup")).status_code == 404
+
+
+def test_compare_never_uses_a_failed_run_and_reports_why(client, factory, weekly):
+    from app.db.models import WeeklyRun
+
+    bad = _clone_run(factory, weekly, 2026, 50, status="needs_attention")
+    with factory() as s, s.begin():
+        s.get(WeeklyRun, bad).attention_reason = "model providers are rate limited at step label"
+    later = _clone_run(factory, weekly, 2026, 51)
+    r = client.get(f"/weekly-runs/{later}/compare?prev_year=2026&prev_week=50", headers=hdr("sup")).json()
+    assert r["state"] == "not_finished" and "rate limited" in r["reason"] and "rows" not in r
+    auto = client.get(f"/weekly-runs/{later}/compare", headers=hdr("sup")).json()
+    assert auto["prev"]["iso_week"] == 49  # the unfinished week is skipped, not compared
+
+
+def test_compare_reports_growth_in_share_and_the_biggest_shift(client, factory, weekly):
+    later = _clone_run(factory, weekly, 2026, 51, counts={0: 400})
+    r = client.get(f"/weekly-runs/{later}/compare", headers=hdr("sup")).json()
+    assert r["rows"][0]["trend"] == "growing" and r["biggest"]["label"] == r["rows"][0]["label"]
+    assert "grew from" in r["biggest"]["sentence"] and r["total"] > r["prev_total"]

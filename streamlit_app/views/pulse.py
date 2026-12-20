@@ -133,7 +133,10 @@ def trace_theme(t: dict, highlight: int | None = None) -> None:
     st.caption(f"Showing {len(rv['reviews'])} of {rv['total']}")
     st.html(
         "".join(
-            theme.quote(labels.text(r["text"]), f"RV-{r['id']} · {r['date']} · {'★' * int(r['rating'] or 0)}")
+            theme.quote(
+                labels.text(r["text"]),
+                f"RV-{r['id']} · {r['date']} · {'★' * int(r['rating'] or 0)}",
+            )
             for r in rv["reviews"]
         )
         or '<div class="gw-muted">No reviews stored for this theme.</div>'
@@ -158,7 +161,13 @@ def render_themes(detail: dict, analysed: int) -> None:
                 share = round(100 * t["review_count"] / analysed) if analysed else None
                 c1.html(
                     theme.rank_row(
-                        t["rank"], t["label"], t["review_count"], top, t["is_top3"], share, t.get("description") or ""
+                        t["rank"],
+                        t["label"],
+                        t["review_count"],
+                        top,
+                        t["is_top3"],
+                        share,
+                        t.get("description") or "",
                     )
                 )
                 if c2.button(
@@ -185,7 +194,9 @@ def render_pulse(detail: dict) -> None:
         )
         if not pulse:
             theme.empty(
-                "hourglass_empty", "Not generated yet", "The pulse appears here when the run reaches that step."
+                "hourglass_empty",
+                "Not generated yet",
+                "The pulse appears here when the run reaches that step.",
             )
             return
         raw = st.toggle("Raw text", key="raw_pulse")
@@ -224,7 +235,10 @@ def render_pulse(detail: dict) -> None:
             theme.section("What users said")
             st.html(
                 "".join(
-                    theme.quote(f"“{labels.text(q['text'])}”", f"RV-{q['review_id']} · {'★' * int(q['rating'] or 0)}")
+                    theme.quote(
+                        f"“{labels.text(q['text'])}”",
+                        f"RV-{q['review_id']} · {'★' * int(q['rating'] or 0)}",
+                    )
                     for q in pulse["quotes"]
                 )
             )
@@ -277,7 +291,10 @@ def render_repeated_panel(detail: dict, repeated: list[dict]) -> None:
     expl = detail.get("explainer")
     resolution, rtone = explainer_resolution(detail)
     with st.container(key="panel_repeated"):
-        theme.panel_head("Repeated support questions", "Factual questions asked 5 or more times this week")
+        theme.panel_head(
+            "Repeated support questions",
+            "Factual questions asked 5 or more times this week",
+        )
         if not repeated:
             st.caption(f"No single factual question reached 5 occurrences in week {detail['iso_week']}.")
         top = max((r["count"] for r in repeated), default=1)
@@ -285,7 +302,15 @@ def render_repeated_panel(detail: dict, repeated: list[dict]) -> None:
         st.html(
             '<div class="gw-rank">'
             + "".join(
-                theme.rank_row(i + 1, r["canonical_text"], r["count"], top, i == 0, plain=True, unit="×")
+                theme.rank_row(
+                    i + 1,
+                    r["canonical_text"],
+                    r["count"],
+                    top,
+                    i == 0,
+                    plain=True,
+                    unit="×",
+                )
                 for i, r in enumerate(rows)
             )
             + "</div>"
@@ -313,6 +338,149 @@ def render_explainer_panel(detail: dict) -> None:
             st.html(theme.link_list(expl["links"], host))
 
 
+TREND_CHIP = {
+    "growing": ("accent", "Growing"),
+    "declining": ("", "Declining"),
+    "stable": ("", "Stable"),
+    "no_match": ("", "No match"),
+}
+
+
+def wow_rows_html(rows: list[dict]) -> str:
+    """One line per theme: the trend, the name, the share now against last week, and how it was matched."""
+    out = []
+    for r in rows:
+        cls, word = TREND_CHIP.get(r["trend"], ("", r["trend"]))
+        if r["delta_points"] is None:
+            nums = f"{r['share']:.0f}%"
+            meta = f"{r['count']:,} reviews · no confident match with last week's themes, so no comparison is made"
+        else:
+            nums = f"{r['prev_share']:.0f}% → {r['share']:.0f}% ({r['delta_points']:+.1f} pts)"
+            meta = f"{r['prev_count']:,} → {r['count']:,} reviews · matched to “{r['prev_label']}” ({r['match']})"
+        out.append(
+            f'<div class="gw-wow-row"><span class="gw-chip {cls}">{word}</span>'
+            f'<div><div class="gw-wow-name">{theme.esc(r["label"])}</div><div class="gw-meta">{theme.esc(meta)}</div></div>'
+            f'<div class="gw-wow-num">{theme.esc(nums)}</div></div>'
+        )
+    return "".join(out)
+
+
+def wow_unavailable(res: dict, y: int, w: int) -> None:
+    """The picked week cannot be compared: say why and what to do, never fill the gap."""
+    code, state = week_code(y, w), res["state"]
+    if state == "reviews_only":
+        theme.notice(
+            "warn",
+            f"{code} has {res.get('reviews_stored', 0):,} reviews stored but was not analysed.",
+        )
+    elif state == "no_data":
+        theme.notice("warn", f"No reviews or analysis for {code}.")
+    elif state == "running":
+        theme.notice(
+            "info",
+            f"{code} is still being analysed. This section updates when it finishes.",
+            "spin",
+        )
+        return
+    elif state == "not_finished":
+        why = f" Reason: {theme.esc(res['reason'])}." if res.get("reason") else ""
+        theme.notice(
+            "err",
+            f"The run for {code} did not finish, so it is not compared.{why} Open it under Reporting period.",
+        )
+        return
+    elif state == "no_theme_data":
+        theme.notice("warn", f"{code} has no saved theme data, so it cannot be compared.")
+        return
+    elif state == "not_before":
+        theme.notice("info", "Pick a week before this one.")
+        return
+    else:
+        theme.notice(
+            "info",
+            "No earlier week has been analysed yet, so there is nothing to compare.",
+        )
+        return
+    if st.button(f"Prepare {code}", key=f"prep_{y}_{w}", icon=":material/edit_calendar:"):
+        st.session_state["prepare_week"] = (
+            y,
+            w,
+        )  # fills the year and week boxes above; nothing runs
+        st.rerun()
+    st.caption(
+        "Preparing only fills the year and week boxes. Running a week uses model quota and adds four approval items for that week, "
+        "so press Run weekly loop yourself when you want it."
+    )
+
+
+def render_changes(detail: dict) -> None:
+    """What changed against another week. Reads two stored runs: no model call, nothing is run or written."""
+    if detail["status"] not in ("awaiting_approval", "completed"):
+        return
+    try:
+        auto = core.get(f"/weekly-runs/{detail['id']}/compare")
+    except ApiError:
+        return
+    with st.container(key="panel_changes"):
+        theme.panel_head(
+            "What's changing this week?",
+            "This week's themes against another week: share of themed reviews and review counts, matched by theme name.",
+        )
+        tags = {"analysed": "analysed", "reviews_only": "reviews stored, not analysed", "no_data": "no data",
+                "running": "being analysed", "not_finished": "run did not finish"}  # fmt: skip
+        opts = auto["options"]
+        names = ["Auto: the last analysed week"] + [
+            f"Week {o['iso_week']}, {o['iso_year']} · {tags.get(o['state'], o['state'])}" for o in opts
+        ]
+        pick = st.selectbox(
+            "Compare with",
+            range(len(names)),
+            format_func=names.__getitem__,
+            key=f"cmp_{detail['id']}",
+        )
+        res, y, w = auto, None, None
+        if pick:
+            y, w = opts[pick - 1]["iso_year"], opts[pick - 1]["iso_week"]
+            res = core.get(f"/weekly-runs/{detail['id']}/compare", prev_year=y, prev_week=w)
+        if res["state"] != "ok":
+            pv = res.get("prev") or {"iso_year": y, "iso_week": w}
+            if pv.get("iso_year"):
+                wow_unavailable(res, pv["iso_year"], pv["iso_week"])
+            else:
+                theme.notice(
+                    "info",
+                    "No earlier week has been analysed yet, so there is nothing to compare.",
+                )
+            return
+        p = res["prev"]
+        skipped = res["skipped_weeks"]
+        theme.notice(
+            "info",
+            f"Comparing week {res['iso_week']} ({theme.esc(theme.week_period(res['iso_year'], res['iso_week']))}) with week {p['iso_week']} "
+            f"({theme.esc(theme.week_period(p['iso_year'], p['iso_week']))}). "
+            + (
+                "Skipped, not analysed: " + ", ".join(f"week {x['iso_week']}" for x in skipped) + "."
+                if skipped and res["auto"]
+                else ""
+            ),
+        )
+        if res["biggest"]:
+            theme.notice(
+                "ok",
+                f"<b>Biggest shift.</b> {theme.esc(res['biggest']['sentence'])}",
+                "trending_up",
+            )
+        else:
+            st.caption("No theme moved by 3 points and 3 reviews or more, so nothing is called a trend.")
+        st.html(wow_rows_html(res["rows"]))
+        if res["not_matched_last_week"]:
+            st.caption("Last week's themes with no match this week: " + "; ".join(res["not_matched_last_week"]) + ".")
+        if res["low_volume"]:
+            st.caption("One of the two weeks has few themed reviews, so small shifts are not reliable.")
+        if res.get("matching_limited"):
+            st.caption("Matching used exact theme names only, so some themes may be unmatched.")
+
+
 def render_detail(run_id: int, polling: bool) -> None:
     """Runs as a fragment. While the run is working it refreshes itself every 4 s without greying out the page."""
     detail = core.get(f"/weekly-runs/{run_id}")
@@ -332,7 +500,9 @@ def render_detail(run_id: int, polling: bool) -> None:
         theme.stepper(detail.get("step"))
         done = labels.step(detail.get("step")).lower() if detail.get("step") else "none yet"
         theme.notice(
-            "info", f"<b>Running.</b> Last step finished: {theme.esc(done)}. This section refreshes by itself.", "spin"
+            "info",
+            f"<b>Running.</b> Last step finished: {theme.esc(done)}. This section refreshes by itself.",
+            "spin",
         )
 
     themes = detail["themes"]
@@ -349,7 +519,11 @@ def render_detail(run_id: int, polling: bool) -> None:
 
     theme.stats(
         [
-            {"label": "Reviews analysed", "value": f"{analysed:,}", "hint": reviews_hint},
+            {
+                "label": "Reviews analysed",
+                "value": f"{analysed:,}",
+                "hint": reviews_hint,
+            },
             {
                 "label": "Themes identified",
                 "value": len(themes),
@@ -357,7 +531,11 @@ def render_detail(run_id: int, polling: bool) -> None:
                 if analysed and top3
                 else "Ranked by review volume",
             },
-            {"label": "Recurring questions", "value": len(repeated), "hint": "Asked 5+ times in support"},
+            {
+                "label": "Recurring questions",
+                "value": len(repeated),
+                "hint": "Asked 5+ times in support",
+            },
             {
                 "label": "Pending approvals",
                 "value": awaiting,
@@ -366,6 +544,8 @@ def render_detail(run_id: int, polling: bool) -> None:
             },
         ]
     )
+
+    render_changes(detail)
 
     with st.container(key="split"):
         left, right = st.columns([7, 5], gap="large")
@@ -409,16 +589,29 @@ with st.container(key="bar_run"):
         if runs
         else c_pick.selectbox("Reporting period", ["No runs yet"], disabled=True)
     )
+    prep = st.session_state.pop(
+        "prepare_week", None
+    )  # set by "Prepare week N" in the comparison; applied before the boxes exist
+    if prep:
+        st.session_state["wk_year"], st.session_state["wk_week"] = prep
     year = c_y.number_input("ISO year", 2020, 2100, default_week[0], key="wk_year")
     week = c_w.number_input("ISO week", 1, 53, default_week[1], key="wk_week")
     with c_up.popover("Upload CSV", icon=":material/upload_file:", width="stretch"):
         st.caption(
             "Optional: use your own Play Store export instead of reading the public page. Columns: date/at, rating/score, text/content. Rows containing PII are dropped."
         )
-        up = st.file_uploader("Play Store CSV", type="csv", label_visibility="collapsed", key="reviews_csv")
+        up = st.file_uploader(
+            "Play Store CSV",
+            type="csv",
+            label_visibility="collapsed",
+            key="reviews_csv",
+        )
         if up is not None and st.button("Import reviews", key="upload", type="primary", width="stretch"):
             try:
-                r = core.post("/weekly-runs/upload", files={"file": (up.name, up.getvalue(), "text/csv")})
+                r = core.post(
+                    "/weekly-runs/upload",
+                    files={"file": (up.name, up.getvalue(), "text/csv")},
+                )
                 newest = core.get("/weekly-runs/review-weeks")
                 if newest:  # point the week pickers at data that exists
                     st.session_state["wk_year"], st.session_state["wk_week"] = (

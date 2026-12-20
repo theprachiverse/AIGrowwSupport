@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ from app.db.models import (
 from app.jobs.queue import enqueue
 from app.jobs.scheduler import previous_iso_week, today_in_tz
 from app.pipelines.draft_actions import User
+from app.pipelines.weekly import compare as wow
 from app.pipelines.weekly import ingest
 
 router = APIRouter()
@@ -113,6 +114,124 @@ def review_weeks(s: DB, _u: User = Depends(require("support"))) -> list[dict[str
 @router.get("/weekly-runs")
 def list_runs(s: DB, _u: User = Depends(require("support"))) -> list[dict[str, object]]:
     return [_run_row(r) for r in s.scalars(select(WeeklyRun).order_by(WeeklyRun.id.desc()).limit(50))]
+
+
+FINISHED = ("awaiting_approval", "completed")  # the themes are saved, labelled and ranked
+MAX_COMPARE_WEEKS = 12
+
+
+def _week_key(r: WeeklyRun) -> tuple[int, int]:
+    return (r.iso_year, r.iso_week)
+
+
+def _theme_vectors(rows: list[Theme]) -> list[tuple[float, ...] | None]:
+    """Embeddings of "label. description", so differently worded names of one topic can be matched. If the embedder is not
+    available the comparison still works on exact names and says so."""
+    try:
+        from app.retrieval import embed
+
+        vecs = embed.embed_passages([f"{t.label}. {t.description or ''}".strip() for t in rows])
+        return [tuple(float(x) for x in v) for v in vecs]
+    except Exception:  # noqa: BLE001 - never let the optional matching break the page
+        return [None] * len(rows)
+
+
+@router.get("/weekly-runs/{run_id}/compare")
+def compare_weeks(
+    run_id: int,
+    s: DB,
+    prev_year: int | None = None,
+    prev_week: int | None = None,
+    _u: User = Depends(require("support")),
+) -> dict[str, object]:
+    """What changed against another week, from the two stored runs. No model call, nothing is run or written.
+    `prev_year` and `prev_week` pick the week; without them the last analysed week before this one is used."""
+    cur = s.get(WeeklyRun, run_id)
+    if cur is None:
+        raise HTTPException(404, "run not found")
+    if (prev_year is None) != (prev_week is None):
+        raise HTTPException(422, "give both prev_year and prev_week, or neither")
+    here = _week_key(cur)
+    latest: dict[tuple[int, int], WeeklyRun] = {}  # newest revision of each week, any status
+    finished: dict[tuple[int, int], WeeklyRun] = {}  # newest finished revision of each week
+    for r in s.scalars(select(WeeklyRun).order_by(WeeklyRun.revision)):
+        latest[_week_key(r)] = r
+        if r.status in FINISHED:
+            finished[_week_key(r)] = r
+    stored: dict[tuple[int, int], int] = {}
+    for d, n in s.execute(select(Review.review_date, func.count()).group_by(Review.review_date)):
+        iso = d.isocalendar()
+        stored[(iso[0], iso[1])] = stored.get((iso[0], iso[1]), 0) + int(n)
+
+    def state_of(k: tuple[int, int]) -> str:
+        if k in finished:
+            return "analysed"
+        if k in latest:
+            return "running" if latest[k].status not in ("failed", "needs_attention") else "not_finished"
+        return "reviews_only" if stored.get(k) else "no_data"
+
+    # the weeks the picker offers: before this one, back to the earliest week with any data, at most 12
+    known = set(latest) | set(stored)
+    options: list[dict[str, object]] = []
+    day = date.fromisocalendar(*here, 1) - timedelta(weeks=1)
+    earliest = min((k for k in known if k < here), default=None)
+    while earliest is not None and len(options) < MAX_COMPARE_WEEKS:
+        k = (day.isocalendar()[0], day.isocalendar()[1])
+        if k < earliest:
+            break
+        options.append({"iso_year": k[0], "iso_week": k[1], "state": state_of(k), "reviews": stored.get(k, 0)})
+        day -= timedelta(weeks=1)
+
+    out: dict[str, object] = {"iso_year": here[0], "iso_week": here[1], "options": options}
+    if cur.status not in FINISHED:
+        return {**out, "state": "current_not_ready"}
+    if prev_year is not None and prev_week is not None:
+        try:
+            date.fromisocalendar(prev_year, prev_week, 1)
+        except ValueError as exc:
+            raise HTTPException(422, "not a valid ISO week") from exc
+        pk = (prev_year, prev_week)
+        if pk >= here:
+            return {**out, "state": "not_before"}
+    else:
+        auto = max((k for k in finished if k < here), default=None)
+        if auto is None:
+            return {**out, "state": "no_previous"}
+        pk = auto
+    other = finished.get(pk)
+    if other is None:
+        bad = latest.get(pk)
+        return {
+            **out,
+            "state": state_of(pk),
+            "prev": {"iso_year": pk[0], "iso_week": pk[1]},
+            "reviews_stored": stored.get(pk, 0),
+            "reason": bad.attention_reason if bad else None,
+        }
+    cur_t = list(s.scalars(select(Theme).where(Theme.weekly_run_id == cur.id).order_by(Theme.rank)))
+    prev_t = list(s.scalars(select(Theme).where(Theme.weekly_run_id == other.id).order_by(Theme.rank)))
+    if not cur_t or not prev_t:
+        return {**out, "state": "no_theme_data", "prev": {"iso_year": pk[0], "iso_week": pk[1]}}
+    cv, pv = _theme_vectors(cur_t), _theme_vectors(prev_t)
+    comp = wow.compare(
+        [wow.ThemeIn(t.label, t.review_count, v) for t, v in zip(cur_t, cv, strict=True)],
+        [wow.ThemeIn(t.label, t.review_count, v) for t, v in zip(prev_t, pv, strict=True)],
+    )
+    skipped = [{"iso_year": k[0], "iso_week": k[1]} for k in sorted(known) if pk < k < here and k not in finished]
+    return {
+        **out,
+        "state": "ok",
+        "auto": prev_year is None,
+        "prev": {"iso_year": pk[0], "iso_week": pk[1], "run_id": other.id},
+        "skipped_weeks": skipped,
+        "total": comp.total,
+        "prev_total": comp.prev_total,
+        "low_volume": comp.low_volume,
+        "matching_limited": any(v is None for v in cv + pv),
+        "rows": [{**r.__dict__, "sentence": wow.sentence(r)} for r in comp.rows],
+        "biggest": comp.biggest.__dict__ | {"sentence": wow.sentence(comp.biggest)} if comp.biggest else None,
+        "not_matched_last_week": comp.not_matched_last_week,
+    }
 
 
 @router.get("/weekly-runs/{run_id}")
