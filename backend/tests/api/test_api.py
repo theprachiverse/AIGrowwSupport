@@ -378,3 +378,15 @@ def test_settings_refuse_local_dev_user_outside_dev():
 
 def test_real_sign_in_still_required_when_local_dev_user_unset(client):
     assert client.get("/me").status_code == 401  # TestClient is not loopback and no user is configured
+
+
+def test_an_explainers_sources_come_from_its_own_bullets(client, factory, weekly):
+    """Found live: 'Inspect Sources' on an explainer was always empty because only the response loop writes claims."""
+    with factory() as s:
+        ex = s.scalars(select(Explainer)).first()
+        eid, bullets = ex.id, ex.bullets
+    rows = client.get(f"/claims?explainer_id={eid}", headers=hdr("sup")).json()
+    assert len(rows) == len(bullets) > 0
+    assert [r["text"] for r in rows] == [b["text"] for b in bullets]
+    assert all(r["source_url"] and r["source_url"].startswith("https://") and r["chunk_text"] for r in rows)
+    assert client.get("/claims?explainer_id=99999", headers=hdr("sup")).status_code == 404

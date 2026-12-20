@@ -138,6 +138,10 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 [data-testid="stSidebar"] [data-testid="stElementContainer"] { margin: 0; }
 [data-testid="stSidebar"] button[kind="headerNoPadding"], [data-testid="stSidebarCollapseButton"] button, [data-testid="stExpandSidebarButton"] { color: var(--gw-text-3) !important; border-radius: var(--gw-r-sm); }
 [data-testid="stSidebarCollapseButton"] button:hover, [data-testid="stExpandSidebarButton"]:hover { background: var(--gw-surface-3) !important; color: var(--gw-text) !important; }
+/* the icon glyph is a nested span that keeps Streamlit's own light-theme ink (invisible on dark), so it must follow the button; the collapse button also stays visible at rest and is a comfortable size */
+[data-testid="stSidebarCollapseButton"] { visibility: visible !important; opacity: 1 !important; }
+[data-testid="stSidebarCollapseButton"] button, [data-testid="stExpandSidebarButton"] { color: var(--gw-text-2) !important; min-width: 32px; min-height: 32px; }
+[data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"], [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"], [data-testid="stSidebarCollapseButton"] svg, [data-testid="stExpandSidebarButton"] svg { color: inherit !important; fill: currentColor; }
 
 .gw-brand { display: flex; align-items: center; gap: 11px; padding: 20px 48px 18px 18px; width: 100%; box-sizing: border-box; }
 .gw-brand b { display: block; font-size: 15px; font-weight: 650; letter-spacing: -.015em; color: var(--gw-text); line-height: 1.2; white-space: nowrap; }
@@ -409,6 +413,8 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
   & [data-testid="stTextInput"] div:has(> input):focus-within, & [data-testid="stNumberInput"]:focus-within [data-testid="stNumberInputContainer"], & [data-testid="stSelectbox"] div:has(> input):focus-within,
   & [data-testid="stTextArea"] div:has(> textarea):focus-within, & [data-testid="stTextInputRootElement"]:focus-within {
     border-color: var(--gw-accent) !important; box-shadow: 0 0 0 3px var(--gw-accent-soft) !important; }
+  /* the root draws the border and focus ring; the inner wrapper must not draw a second one (a teal line beside the eye button) */
+  & [data-testid="stTextInputRootElement"] div:has(> input), & [data-testid="stTextInputRootElement"] div:has(> input):hover, & [data-testid="stTextInputRootElement"] div:has(> input):focus-within { border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
   & [data-testid="stTextInput"] div:has(> input), & [data-testid="stNumberInputContainer"], & [data-testid="stSelectbox"] div:has(> input) { min-height: var(--gw-h); height: var(--gw-h); box-sizing: border-box; }
   & [data-testid="stTextInput"] input, & [data-testid="stNumberInput"] input, & [data-testid="stSelectbox"] input { height: calc(var(--gw-h) - 2px); padding-top: 0; padding-bottom: 0; }
   & input, & textarea { color: var(--gw-text) !important; -webkit-text-fill-color: var(--gw-text) !important; font-size: 14px !important; background: transparent !important; }
@@ -446,7 +452,8 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
 
   & [data-testid="stAlert"] { border-radius: var(--gw-r-sm); border: 1px solid transparent; font-size: 13.5px; }
   & [data-testid="stAlert"] p { font-size: 13.5px; }
-  & [data-testid="stAlertContainer"] { border-radius: var(--gw-r-sm); }
+  /* Streamlit paints its own light-theme tint on the inner layers; without this it covers the themed outer box in dark mode */
+  & [data-testid="stAlertContainer"], & [data-testid="stAlertContentInfo"], & [data-testid="stAlertContentSuccess"], & [data-testid="stAlertContentWarning"], & [data-testid="stAlertContentError"] { border-radius: var(--gw-r-sm); background: transparent !important; color: inherit !important; }
   & [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) { background: var(--gw-info-soft); color: var(--gw-info-text); }
   & [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) { background: var(--gw-ok-soft); color: var(--gw-ok-text); }
   & [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) { background: var(--gw-warn-soft); color: var(--gw-warn-text); }

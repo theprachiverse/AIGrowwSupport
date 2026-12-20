@@ -57,7 +57,10 @@ for (key, _), tab in zip(TABS, tabs, strict=True):
                             st.markdown(f"- “{u['question_text']}” · similarity {u['similarity']:.2f}")
                 with c2 if e.get("recent_usages") else c1, st.expander("Inspect Sources"):
                     try:
-                        for c in core.get("/claims", explainer_id=e["id"]):
+                        found = core.get("/claims", explainer_id=e["id"])
+                        if not found:
+                            st.caption("No source details were recorded for this explainer.")
+                        for c in found:
                             st.markdown(f"**{c['text']}**")
                             if c.get("source_url"):
                                 st.markdown(
