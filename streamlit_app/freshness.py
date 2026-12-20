@@ -45,7 +45,9 @@ def code_stamp() -> str:
     return h.hexdigest()
 
 
-def decide(seen: str | None, now: str, core_loaded: bool) -> Literal["fresh", "same", "reset"]:
+def decide(
+    seen: str | None, now: str, core_loaded: bool
+) -> Literal["fresh", "same", "reset"]:
     """fresh: a new process, just record the stamp. same: nothing changed. reset: the code changed under a running process
     (or the process was started by older code that kept no stamp)."""
     if seen == now:
@@ -79,7 +81,11 @@ def reset() -> list[str]:
 
     _stop_worker()
     _dispose_engine()
-    dropped = [m for m in sys.modules if m in ("app", "streamlit_app") or m.startswith(("app.", "streamlit_app."))]
+    dropped = [
+        m
+        for m in sys.modules
+        if m in ("app", "streamlit_app") or m.startswith(("app.", "streamlit_app."))
+    ]
     for m in dropped:
         sys.modules.pop(m, None)
     st.cache_resource.clear()
@@ -91,6 +97,11 @@ def ensure_current() -> str:
     """Call first thing in the entry script. Returns what it did: fresh, same or reset."""
     now = code_stamp()
     action = decide(os.environ.get(STAMP_ENV), now, "streamlit_app.core" in sys.modules)
+    if action == "reset" and os.environ.get("GW_HOT_RELOAD") != "1":
+        # Dropping and re-importing the backend in place leaves the old copy behind: measured +130 MB per reset on a 560 MB
+        # baseline, which pushed the free Community Cloud app over its ~1 GB limit. Off unless asked for (local development);
+        # a Reboot from the Streamlit dashboard loads the latest code with nothing left over.
+        action = "same"
     if action == "reset":
         n = len(reset())
         print(
