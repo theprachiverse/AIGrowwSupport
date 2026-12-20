@@ -133,8 +133,20 @@ The brief asked for the two loops, the approval gate and the MCP writes. These w
 | Data | `google-play-scraper`, `pypdf`, `selectolax`, `pysbd` |
 | Integrations | Model Context Protocol (`mcp`) client over HTTPS to a Node server (Google Docs and Gmail) |
 | UI | Streamlit 1.68 (custom CSS design system, self-hosted fonts), alternative Next.js 14 + NextAuth |
-| Hosting | Streamlit Community Cloud (app), Vercel (MCP server), Neon or any Postgres with pgvector (data) |
+| Hosting | Streamlit Community Cloud (app), Vercel (MCP server), Neon (free serverless Postgres with pgvector, the data store) |
 | Tests | pytest, Playwright (Chrome) end-to-end runs, assembled-system evals |
+
+### Under the hood: what Neon is used for
+
+The deployed app keeps all of its data in one Neon Postgres database (the `DATABASE_URL` secret). Neon is only the database: the app, the worker thread and the embedding model run inside the Streamlit process. What lives in it:
+
+- **Reviews and weekly runs:** the Play Store reviews, each weekly run with its saved steps, the themes, confusions and the Weekly Pulse with its quotes. Because every week is kept, Week-over-Week and the "Weeks at a glance" chart can compare any two weeks.
+- **Approvals and the audit trail:** the pending actions (hash-bound, so an approval only counts for the exact text the approver saw), their recipients, and the audit log.
+- **Support Queue:** questions, grouped question clusters, AI drafts with their versions, the claims and sources behind each answer, reviewer flags, and the canonical explainers.
+- **Retrieval index:** the official-source chunks, stored with 384-dimension embeddings in a pgvector column (`vector(384)`) next to full-text search, which is what hybrid retrieval reads.
+- **Job queue and traces:** the background jobs (atomic claim, backoff) and the per-agent traces and model-usage counts.
+
+Without `DATABASE_URL` the app falls back to a SQLite file on the host that is wiped whenever the app restarts, which would lose all of the above. Neon's free tier needs no card.
 
 ## 6. Roles and access
 
@@ -156,7 +168,7 @@ The Streamlit app signs people in with **access codes** (`ACCESS_CODE_APPROVER`,
 **After each push:** wait about 2 minutes for the new code to be pulled, then press **Reboot app** on the Streamlit dashboard. Streamlit keeps the old backend modules in memory, so new backend endpoints appear only after a reboot. Rebooting before the pull finishes gives a mixed old and new state.
 
 ### Database
-Without `DATABASE_URL` the app uses a SQLite file that **resets whenever the app restarts**, so pulses, approvals and Week-over-Week history are lost. For anything you want to keep, create a free Postgres with the `vector` extension (Neon works), set `DATABASE_URL` in Secrets, and the migrations run on start.
+Without `DATABASE_URL` the app uses a SQLite file that **resets whenever the app restarts**, so pulses, approvals and Week-over-Week history are lost. For anything you want to keep, create a free Postgres with the `vector` extension (Neon works, and is what the deployed app uses; see [Under the hood](#under-the-hood-what-neon-is-used-for)), set `DATABASE_URL` in Secrets, and the migrations run on start.
 
 ### Google Docs and Gmail (the MCP server)
 Deploy `github.com/theprachiverse/mcp_server` on Vercel (its `docs/vercel.md`). Then set in the app's Secrets:

@@ -1,6 +1,6 @@
 # Planned changes (most are now implemented; see the checklist)
 
-> **Written:** 2026-12-20 · **Status (updated 2026-12-20 evening):** written as a plan; items 1, 2, 2b, 2c, 6, 7 and the top navigation of 8 have since been built and pushed to `main` (commit ids in the checklist). Still open: 2d (check), 5 (tests, partly), 9 (check Neon), and the remaining ideas in 8. The sections below are the original plan text and are kept as written.
+> **Written:** 2026-12-20 · **Status (updated 2026-12-20 evening):** written as a plan; items 1, 2, 2b, 2c, 6, 7 and the top navigation of 8 have since been built and pushed to `main` (commit ids in the checklist). Still open: 5 (tests, partly), and the remaining ideas in 8. The sections below are the original plan text and are kept as written.
 > **Live check (2026-12-20, headless browser, approver code):** the deployed app shows the top navigation with no sidebar, the Light/Dark switch (no System option), Weeks at a glance, New revision, Year/Week to run, and a working Week-over-Week comparison of week 51 with week 50.
 > **Who reads this:** any session picking up the Streamlit app (`streamlit_app/`) or the approval flow. Tick items off here when done and add the commit id.
 
@@ -18,8 +18,8 @@
 | [x] | 6 | Week-over-Week "What's changing this week?" with week picker and "data not available" states | Feature. Done in `7282889` ('Weeks at a glance' chart followed in `7fc617c`) | new `compare.py`, `api/weekly.py`, `views/pulse.py` |
 | [x] | 7 | Send the pulse email with a confirm step; default recipient (removable) plus free-typed ones | Feature. Done in `bbc4d9a` (ask before sending) and `f61c3ae` (recipient chooser, migration `0004`) | `approvals/actions.py`, `api/actions.py`, `executor.py`, `views/approvals.py`, new migration |
 | [~] | 8 | Front-end redesign direction. **Top navigation is built, tested and committed** on branch `feat/top-nav` (commit `dcd0170`, merged into `main` by `413098c` and pushed): 61 headless tests and 36 browser checks pass; the sidebar is gone, which also settles item 2b. Today home, pulse as a story, split-view queue are still ideas | Ideas / in progress | `streamlit_app/` |
-| [?] | 2d | Native Streamlit dialogs show near-invisible body text in dark mode (seen on the "Page not found" dialog: title is light, text is dark on dark). `gw.css` now sets dialog text colour; not re-checked in a browser | Bug | `gw.css` |
-| [?] | 9 | Hosting: connect the hosted app to Neon (needed for Week-over-Week history). Live app checked 2026-12-20: it holds week 50 and 51 data and the comparison works, so history is stored; whether that is Neon or the app's own disk is still to confirm in Secrets | Ops | app secrets |
+| [x] | 2d | Native Streamlit dialogs show near-invisible body text in dark mode (seen on the "Page not found" dialog: title is light, text is dark on dark). checked on the live app in dark mode on 2026-12-20: the "Reviews behind this theme" dialog text measures 5.6 to 15.3 contrast (AA is 4.5) | Bug | `gw.css` |
+| [x] | 9 | Hosting: connect the hosted app to Neon (needed for Week-over-Week history). Owner added `DATABASE_URL` (Neon) to the app's Secrets on 2026-12-20; the live app shows its weeks and the Week-over-Week comparison afterwards | Ops | app secrets |
 
 (Original note, before the work.) Items 1 to 5 only touch `streamlit_app/` and `.streamlit/` (plus `api/sources.py` for 2c). Items 6 and 7 touch `backend/`, so wait for the other session to commit. Details for each item are below.
 
