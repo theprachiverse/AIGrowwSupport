@@ -471,3 +471,106 @@ def test_overview_has_one_row_per_analysed_week_from_stored_data(client, factory
     assert [x["iso_week"] for x in rows] == [49, 51] and rows[1]["run_id"] == later
     assert client.get("/weekly-runs/overview?weeks=1", headers=hdr("sup")).json()[0]["iso_week"] == 51
     assert client.get("/weekly-runs/overview").status_code == 401
+
+
+# ---------- choosing who a send goes to (planned item 7) ----------
+@pytest.fixture
+def executed_draft(client, factory, weekly, monkeypatch):
+    monkeypatch.setattr(settings, "gmail_send_enabled", True)
+    monkeypatch.setattr(settings, "gmail_pulse_to", ["default.owner@example.com"])
+    draft = {a["type"]: a for a in client.get("/actions", headers=hdr("apr")).json()}["GMAIL_DRAFT_PULSE"]
+    with factory() as s, s.begin():
+        s.get(PendingAction, draft["id"]).status = "executed"
+    return draft
+
+
+def _send_to(client, draft, recipients, who="apr"):
+    return client.post(
+        f"/actions/{draft['id']}/send",
+        json={"payload_hash": draft["payload_hash"], "recipients": recipients},
+        headers=hdr(who),
+    )
+
+
+def test_default_recipients_are_shown_and_used_when_none_are_given(client, factory, executed_draft):
+    assert executed_draft["destination"]["to"] == ["default.owner@example.com"]
+    r = client.post(
+        f"/actions/{executed_draft['id']}/send",
+        json={"payload_hash": executed_draft["payload_hash"]},
+        headers=hdr("apr"),
+    )
+    assert r.status_code == 200
+    with factory() as s:
+        assert s.get(PendingAction, r.json()["id"]).recipients is None  # still the setting, not a stored address
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [],
+        ["not-an-address"],
+        ["a@b"],
+        ["x y@example.com"],
+        ["ok@example.com", "bad"],
+        [f"u{i}@example.com" for i in range(6)],
+    ],
+)
+def test_invalid_recipient_lists_are_rejected_before_anything_is_created(client, factory, executed_draft, bad):
+    assert _send_to(client, executed_draft, bad).status_code == 422
+    with factory() as s:
+        assert (
+            s.scalar(select(func.count()).select_from(PendingAction).where(PendingAction.type == "GMAIL_SEND_PULSE"))
+            == 0
+        )
+
+
+def test_a_typed_list_replaces_the_default_is_normalised_and_bound_into_the_send(
+    client, factory, executed_draft, monkeypatch
+):
+    sent = []
+    monkeypatch.setattr(
+        "app.approvals.executor.gmail.send_email",
+        lambda to, subject, body, **kw: sent.append(list(to)) or ("ref", "url"),
+    )
+    r = _send_to(client, executed_draft, ["  New.Person@Example.com", "new.person@example.com", "second@example.org"])
+    assert r.status_code == 200
+    from app.approvals import actions as act
+    from app.approvals import executor
+
+    with factory() as s:
+        row = s.get(PendingAction, r.json()["id"])
+        assert row.recipients == ["new.person@example.com", "second@example.org"]  # trimmed, lower-cased, de-duplicated
+        assert (
+            row.payload_hash == act.action_hash(row.type, row.target, row.payload, row.recipients) == row.approved_hash
+        )
+        assert row.payload_hash != act.action_hash(
+            row.type, row.target, row.payload
+        )  # the list is part of what was approved
+        audit = [
+            m for m in s.scalars(select(AuditLog).where(AuditLog.entity_id == row.id)) if m.meta and "to" in m.meta
+        ]
+        assert audit and all("@" in x and "new.person" not in x for x in audit[0].meta["to"])  # masked in the audit log
+    assert executor.execute(r.json()["id"], factory) == "executed"
+    assert sent == [["new.person@example.com", "second@example.org"]]  # the default owner address was NOT used
+
+
+def test_changing_the_list_after_approval_voids_the_send(client, factory, executed_draft, monkeypatch):
+    called = []
+    monkeypatch.setattr("app.approvals.executor.gmail.send_email", lambda *a, **k: called.append(1) or ("r", "u"))
+    r = _send_to(client, executed_draft, ["only@example.com"])
+    with factory() as s, s.begin():
+        s.get(PendingAction, r.json()["id"]).recipients = ["someone.else@example.com"]  # tampering after the approval
+    from app.approvals import executor
+
+    assert executor.execute(r.json()["id"], factory) == "hash_mismatch" and not called
+
+
+def test_allowed_domains_apply_to_typed_recipients_and_only_an_approver_may_choose(
+    client, factory, executed_draft, monkeypatch
+):
+    monkeypatch.setattr(settings, "gmail_allowed_domains", ["example.com"])
+    assert _send_to(client, executed_draft, ["x@elsewhere.org"]).status_code == 422
+    assert _send_to(client, executed_draft, ["x@example.com"], who="sup").status_code == 403
+    assert _send_to(client, executed_draft, ["x@example.com"]).status_code == 200
+    sent = client.get("/actions?status=approved", headers=hdr("sup")).json()
+    assert any(a["type"] == "GMAIL_SEND_PULSE" and a["destination"]["to"] == ["x@example.com"] for a in sent)

@@ -9,6 +9,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -318,6 +319,9 @@ class PendingAction(Base):
         Text
     )  # where a human reviews the result (the doc, the Gmail draft)
     error: Mapped[str | None] = mapped_column(Text)
+    # who a send goes to when the approver changed the default list. Plain JSON (not CleanJSONType, which would redact addresses),
+    # filled only by actions.clean_recipients, bound into the action hash, masked in the audit log. NULL = the GMAIL_PULSE_TO setting.
+    recipients: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime | None] = mapped_column(TS, server_default=func.now())
 
 

@@ -26,6 +26,12 @@ class ApproveIn(BaseModel):
     payload_hash: str = Field(min_length=64, max_length=64)
 
 
+class SendIn(ApproveIn):
+    recipients: list[str] | None = Field(
+        default=None, max_length=20
+    )  # None: the default list; else exactly these (1 to 5)
+
+
 class VerifiedIn(BaseModel):
     outcome: Literal["executed", "not_executed"]
 
@@ -40,7 +46,7 @@ def _validators(a: PendingAction, pulse_words: int | None = None) -> list[dict[s
     out: list[dict[str, object]] = [
         {
             "name": "payload_hash_matches",
-            "passed": a.payload_hash == actions.action_hash(a.type, a.target, a.payload),
+            "passed": a.payload_hash == actions.action_hash(a.type, a.target, a.payload, a.recipients),
             "detail": "",
         }
     ]
@@ -84,6 +90,8 @@ _LIVE_SEND = ("approved", "executing", "executed", "needs_verification")
 def _recipients(a: PendingAction) -> list[str] | None:
     if a.type not in _EMAIL_TYPES:
         return None
+    if a.recipients:
+        return list(a.recipients)
     to = a.target.get("to")
     return list(settings.gmail_pulse_to) if to == actions.GMAIL_TO_REF else list(to or [])
 
@@ -163,10 +171,13 @@ def approve(action_id: int, body: ApproveIn, s: DB, user: User = Depends(require
 
 
 @router.post("/actions/{action_id}/send")
-def send(action_id: int, body: ApproveIn, s: DB, user: User = Depends(require("approver"))) -> dict[str, object]:
-    """Send a reviewed Gmail draft. The caller names the draft and the hash of the content they reviewed."""
+def send(action_id: int, body: SendIn, s: DB, user: User = Depends(require("approver"))) -> dict[str, object]:
+    """Send a reviewed Gmail draft. The caller names the draft, the hash of the content they reviewed and, if they changed it,
+    the exact recipient list (1 to 5 addresses). Without `recipients` the default list from the setting is used."""
     try:
-        send_id = actions.send_reviewed_draft(s, action_id, body.payload_hash, user.email)
+        send_id = actions.send_reviewed_draft(s, action_id, body.payload_hash, user.email, body.recipients)
+    except actions.InvalidRecipients as exc:
+        raise HTTPException(422, str(exc)) from exc
     except Conflict as exc:
         raise _conflict(exc) from exc
     s.commit()

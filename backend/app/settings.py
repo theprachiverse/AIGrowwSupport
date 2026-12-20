@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     gdoc_pulse_title: str = "GrowwAI Weekly Product Pulse"
     gmail_send_enabled: bool = False  # off: the app only ever creates drafts; on: an approver may send a reviewed draft
     gmail_pulse_to: list[str] = Field(default_factory=list)
+    gmail_allowed_domains: list[str] = Field(
+        default_factory=list
+    )  # empty: any domain; else a typed recipient must be on one
 
     # --- weekly loop ---
     reviews_csv_path: str = "./data/incoming/reviews.csv"

@@ -5,6 +5,7 @@ The conditional UPDATE is the whole guard: it only matches an `awaiting_approval
 reviewer saw, so a stale page, a double click or a payload edited after display can never be approved.
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -35,8 +36,48 @@ DOC_AUTO_REF = "auto:new-doc"  # no document configured: one is created on first
 GMAIL_TO_REF = "env:GMAIL_PULSE_TO"  # recipients resolve from worker config at execution; no addresses in the database
 
 
-def action_hash(type_: str, target: dict[str, Any], payload: dict[str, Any]) -> str:
-    return payload_hash({"type": type_, "target": target, "payload": payload})
+def action_hash(
+    type_: str, target: dict[str, Any], payload: dict[str, Any], recipients: list[str] | None = None
+) -> str:
+    body: dict[str, Any] = {"type": type_, "target": target, "payload": payload}
+    if recipients:  # only when set, so every existing action keeps the hash it was approved with
+        body["recipients"] = recipients
+    return payload_hash(body)
+
+
+MAX_RECIPIENTS = 5
+_EMAIL = re.compile(r"^[a-z0-9._%+\-]{1,64}@[a-z0-9\-]+(\.[a-z0-9\-]+)+$")
+
+
+class InvalidRecipients(ValueError):
+    """A typed recipient list that cannot be used. Maps to HTTP 422."""
+
+
+def clean_recipients(raw: list[str]) -> list[str]:
+    """The only way an address typed by a person reaches the database: trimmed, lower-cased, de-duplicated, strictly shaped,
+    at most MAX_RECIPIENTS, and on an allowed domain if GMAIL_ALLOWED_DOMAINS is set. At least one is required."""
+    out: list[str] = []
+    for r in raw:
+        a = str(r).strip().lower()
+        if a in out:
+            continue
+        if len(a) > 254 or not _EMAIL.match(a):
+            raise InvalidRecipients("one of the recipients is not a valid email address")
+        allowed = [d.lower().lstrip("@") for d in settings.gmail_allowed_domains]
+        if allowed and a.rsplit("@", 1)[1] not in allowed:
+            raise InvalidRecipients("a recipient is outside the allowed email domains")
+        out.append(a)
+    if not out:
+        raise InvalidRecipients("add at least one recipient")
+    if len(out) > MAX_RECIPIENTS:
+        raise InvalidRecipients(f"at most {MAX_RECIPIENTS} recipients")
+    return out
+
+
+def mask_address(a: str) -> str:
+    """j***@domain: what the audit log keeps of an address."""
+    name, _, domain = a.partition("@")
+    return f"{name[:1]}***@{domain}"
 
 
 def _audit(
@@ -161,12 +202,15 @@ def approve(s: Session, action_id: int, seen_hash: str, user_email: str) -> None
     enqueue(s, "execute_action", {"action_id": action_id})  # same transaction: approved <=> exactly one job
 
 
-def send_reviewed_draft(s: Session, draft_id: int, seen_hash: str, user_email: str) -> int:
+def send_reviewed_draft(
+    s: Session, draft_id: int, seen_hash: str, user_email: str, recipients: list[str] | None = None
+) -> int:
     """The approver reviewed an executed Gmail draft and clicked Send. That click is the one human decision for the send:
     it creates ONE new GMAIL_SEND_PULSE action, already approved and bound to the exact content of the draft they saw
     (seen_hash must still be the draft's hash), and queues it. Returns the new action id."""
     if not settings.gmail_send_enabled:
         raise Conflict("sending is switched off; set GMAIL_SEND_ENABLED=true to allow it")
+    to = clean_recipients(recipients) if recipients is not None else None  # None: the default list from the setting
     draft = s.get(PendingAction, draft_id)
     if draft is None or draft.type != "GMAIL_DRAFT_PULSE" or draft.status != "executed":
         raise Conflict("only an executed Gmail draft can be sent")
@@ -192,16 +236,20 @@ def send_reviewed_draft(s: Session, draft_id: int, seen_hash: str, user_email: s
         payload={},
         payload_hash="",
         status="approved",
+        recipients=to,
     )
     s.add(send)
     s.flush()  # the id feeds the visible marker
     old, new = f"ref: A-{draft.id}", f"ref: A-{send.id}"
     send.payload = {k: str(v).replace(old, new) for k, v in draft.payload.items()}  # body and, if present, html
-    h = action_hash(send.type, send.target, send.payload)
+    h = action_hash(send.type, send.target, send.payload, send.recipients)
     send.payload_hash, send.approved_hash = h, h
     send.approved_by, send.approved_at = user_email, datetime.now(UTC)
     _audit(s, "system", send.id, "created", None, "approved", {"from_draft": draft.id})
-    _audit(s, user_email, send.id, "approved", None, "approved", {"reviewed_draft": draft.id, "send": True})
+    _audit(
+        s, user_email, send.id, "approved", None, "approved",
+        {"reviewed_draft": draft.id, "send": True, **({"to": [mask_address(a) for a in to]} if to else {})},
+    )  # fmt: skip
     enqueue(s, "execute_action", {"action_id": send.id})
     return send.id
 

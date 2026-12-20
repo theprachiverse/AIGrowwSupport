@@ -140,11 +140,11 @@ def execute(action_id: int, factory: sessionmaker[Session] | None = None) -> str
             .returning(PendingAction.id)
         ).first()
         a = s.get(PendingAction, action_id) if claimed else None
-        snap = (a.type, a.target, a.payload, a.approved_hash, a.subject_id) if a else None
+        snap = (a.type, a.target, a.payload, a.approved_hash, a.subject_id, a.recipients) if a else None
     if snap is None:
         return "skipped"  # already executed, rejected or never approved
-    type_, target, payload, approved_hash, subject_id = snap
-    if action_hash(type_, target, payload) != approved_hash:
+    type_, target, payload, approved_hash, subject_id, recipients = snap
+    if action_hash(type_, target, payload, recipients) != approved_hash:
         _finish(factory, action_id, "awaiting_approval", error="payload changed after approval")
         return "hash_mismatch"
     url: str | None = None
@@ -156,7 +156,7 @@ def execute(action_id: int, factory: sessionmaker[Session] | None = None) -> str
             )
             url = google_docs.doc_url(doc_id)
         elif type_ in ("GMAIL_DRAFT_PULSE", "GMAIL_SEND_PULSE"):
-            to = settings.gmail_pulse_to if target["to"] == "env:GMAIL_PULSE_TO" else list(target["to"])
+            to = recipients or (settings.gmail_pulse_to if target["to"] == "env:GMAIL_PULSE_TO" else list(target["to"]))
             if not to:
                 raise ValueError("no recipients configured")
             if type_ == "GMAIL_DRAFT_PULSE":

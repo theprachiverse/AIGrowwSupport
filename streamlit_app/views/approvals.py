@@ -48,24 +48,56 @@ def done(msg: str, kind: str = "success") -> None:
 
 @st.dialog("Send this pulse email now?")
 def confirm_send(a: dict) -> None:
-    """Sending is always a second, deliberate click: the approver sees who gets it and that it cannot be undone."""
+    """Sending is always a second, deliberate click. The approver sees and can change who gets it, then confirms."""
+    from app.approvals.actions import MAX_RECIPIENTS, InvalidRecipients, clean_recipients
+
     d, w = a["destination"], a.get("weekly_run")
-    to = d.get("to") or []
-    st.markdown("**To**")
-    st.markdown("\n".join(f"- {r}" for r in to) if to else "_no recipients configured_")
+    default = list(d.get("to") or [])
+    key = f"send_to_{a['id']}"
+    st.caption(
+        f"Remove a recipient with its ×, including the default one. Type an address and press Enter to add one "
+        f"(1 to {MAX_RECIPIENTS} recipients)."
+    )
+    chosen = st.multiselect(
+        "To",
+        options=default,
+        default=default,
+        accept_new_options=True,
+        max_selections=MAX_RECIPIENTS,
+        key=key,
+        placeholder="Add an email address",
+    )
+    problem, to = None, []
+    try:
+        to = clean_recipients(chosen)
+    except InvalidRecipients as e:
+        problem = str(e)
     if d.get("subject"):
         st.markdown(f"**Subject**  \n{d['subject']}")
     if w:
         st.caption(f"Week {w.get('iso_week')}, {w.get('iso_year')}")
-    st.warning("This sends the reviewed email to everyone listed. It cannot be undone.")
+    if problem:
+        st.error(problem[0].upper() + problem[1:] + ".")
+    else:
+        st.warning(
+            f"This sends the reviewed email to {len(to)} {'person' if len(to) == 1 else 'people'}: "
+            + ", ".join(to)
+            + ". It cannot be undone."
+        )
     c1, c2 = st.columns(2)
-    if c2.button("Send email now", type="primary", width="stretch", key=f"send_go_{a['id']}", disabled=not to):
+    if c2.button("Send email now", type="primary", width="stretch", key=f"send_go_{a['id']}", disabled=bool(problem)):
         try:
-            core.post(f"/actions/{a['id']}/send", {"payload_hash": a["payload_hash"]})
+            # the default list is sent as "no change" so it stays a setting; any edit sends exactly the list on screen
+            core.post(
+                f"/actions/{a['id']}/send",
+                {"payload_hash": a["payload_hash"], "recipients": None if to == [x.lower() for x in default] else to},
+            )
+            st.session_state.pop(key, None)
             done("Send queued.")
         except ApiError as e:
             st.error(f"Send failed: {e}")
     if c1.button("Cancel", width="stretch", key=f"send_no_{a['id']}"):
+        st.session_state.pop(key, None)
         st.rerun()
 
 
