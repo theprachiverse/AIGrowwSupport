@@ -1,4 +1,4 @@
-# Evaluation Report — 2026-12-18 — commit f41f443
+# Evaluation Report — 2026-12-20 — commit 1b59a4b
 
 > **What this run proves.** The assembled local system (API → queue → worker handlers → database → approval gate → mock MCP) with a
 > **deterministic scripted model** and a small in-memory corpus. It proves plumbing, deterministic guards, privacy, state changes and
@@ -68,7 +68,7 @@
 | FACTUAL_LOOKUP | 37 |
 | FALLBACK_NOT_COVERED | 3 |
 
-Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; stats: `{"reviews": 120, "clustered": 120, "short_excluded": 0, "short_low_rated": 0, "low_volume": false, "terms": {"1": ["app", "app crash", "crash", "crash time", "latest", "latest update"], "2": ["document", "document number", "getting", "getting rejected", "keeps", "keeps getting"], "3": ["account", "account number", "bank", "bank deducted", "deducted", "deducted money"], "4": ["bank", "bank number", "days", "days money", "money", "money reached"]}, "themes": 4, "repeated": []}`
+Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; stats: `{"reviews": 120, "clustered": 120, "short_excluded": 0, "short_low_rated": 0, "low_volume": false, "terms": {"1": ["app", "app crash", "crash", "crash time", "latest", "latest update"], "2": ["document", "document number", "getting", "getting rejected", "keeps", "keeps getting"], "3": ["account", "account number", "bank", "bank deducted", "deducted", "deducted money"], "4": ["bank", "bank number", "days", "days money", "money", "money reached"]}, "themes": 4, "short_praise": 0, "reviews_analysed": 120, "repeated": []}`
 
 ## State diffs (rows added / removed / changed, per table)
 
@@ -84,7 +84,7 @@ Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; st
 
 ## Claim sample (12 claims; seed fixed)
 
-Counts: `{"explainer bullet": 2, "pulse quote": 3, "draft claim": 5, "pulse theme line": 2}`. Tick the last column after opening each source.
+Counts: `{"draft claim": 5, "explainer bullet": 2, "pulse theme line": 2, "pulse quote": 3}`. Tick the last column after opening each source.
 
 | Kind | Claim | Source | Human ✓ |
 |---|---|---|---|
@@ -95,9 +95,9 @@ Counts: `{"explainer bullet": 2, "pulse quote": 3, "draft claim": 5, "pulse them
 | draft claim | Exit load is a fee charged when units are redeemed early. | https://www.amfiindia.com/exit-load-explained | ☐ |
 | explainer bullet | KYC is mandatory before investing in mutual funds. | https://www.sebi.gov.in/kyc-rules | ☐ |
 | explainer bullet | A typical exit load is 1% if redeemed within 12 months. | https://www.amfiindia.com/exit-load-explained | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 2 | review #3 | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 3 | review #4 | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 4 | review #5 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 0 | review #1 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 7 | review #8 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 8 | review #9 | ☐ |
 | pulse theme line | Kyc issues: 30 reviews | theme #2 | ☐ |
 | pulse theme line | Crash issues: 30 reviews | theme #1 | ☐ |
 

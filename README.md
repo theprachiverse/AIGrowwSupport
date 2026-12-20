@@ -12,6 +12,8 @@ A multi-agent system with Agentic RAG for an Indian investment platform. It runs
 
 **Live app:** https://aigrowwsupport-fxhr5d9d5han8fjtykynyq.streamlit.app/ (sign in with an access code; ask the owner for the support or approver code).
 
+**For reviewers:** [`Docs/evals-report.md`](Docs/evals-report.md) (golden dataset, adversarial tests and scores) · [`Docs/source-manifest.md`](Docs/source-manifest.md) (all 2,212 official URLs the answers can cite, from 10 publishers) · [`Docs/demo.md`](Docs/demo.md) (demo script). The access code is given with the submission, not stored in this public repository.
+
 ---
 
 ## Contents
@@ -275,4 +277,4 @@ cd frontend && npm run typecheck && npm run lint && npm test && npm run build
 
 ## 14. Further reading
 
-`Docs/problemStatement.md` (the brief), `Docs/architecture.md`, `Docs/implementation.md`, `Docs/requirements_coverage.md` (every requirement mapped to a test), `Docs/status.md` (what is built and verified), `Docs/evals.md` (generated), `Docs/deploy.md`, `Docs/ui-redesign.md`, `Docs/edgeCase.md`, `Docs/research.md`.
+`Docs/evals-report.md` (golden dataset and adversarial results), `Docs/source-manifest.md` (every citable URL), `Docs/problemStatement.md` (the brief), `Docs/architecture.md`, `Docs/implementation.md`, `Docs/requirements_coverage.md` (every requirement mapped to a test), `Docs/status.md` (what is built and verified), `Docs/evals.md` (generated), `Docs/deploy.md`, `Docs/ui-redesign.md`, `Docs/edgeCase.md`, `Docs/research.md`.
