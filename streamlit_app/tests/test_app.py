@@ -127,8 +127,12 @@ def test_pulse_needs_no_csv_and_defaults_to_the_last_full_week(monkeypatch: pyte
     assert [n.value for n in at.number_input if n.key == "wk_year"] == [iso[0]]
     assert [n.value for n in at.number_input if n.key == "wk_week"] == [iso[1]]
     assert any(b.label == "Run weekly loop" for b in at.button)
-    assert not any("Upload" in b.label for b in at.button)  # the CSV is optional: it lives in a popover, never a required step
-    assert at.get("file_uploader")  # ...and it is still there (the Next.js app had it; the backend endpoint is unchanged)
+    assert not any(
+        "Upload" in b.label for b in at.button
+    )  # the CSV is optional: it lives in a popover, never a required step
+    assert at.get(
+        "file_uploader"
+    )  # ...and it is still there (the Next.js app had it; the backend endpoint is unchanged)
 
 
 # ---------------------------------------------------------------- design system (assets/gw.css, assets/gw.js)
@@ -242,6 +246,11 @@ def test_markup_helpers_escape_everything():
     from streamlit_app import theme
 
     evil = '<img src=x onerror=alert(1)>"'
-    for out in (theme.chip(evil), theme.quote(evil, evil), theme.rank_row(1, evil, 3, 5, True, 10, evil), theme.route_chip(evil)):
+    for out in (
+        theme.chip(evil),
+        theme.quote(evil, evil),
+        theme.rank_row(1, evil, 3, 5, True, 10, evil),
+        theme.route_chip(evil),
+    ):
         assert "<img" not in out.lower() and "<script" not in out.lower()  # angle brackets arrive escaped
     assert theme.week_period(2026, 49) == "30 Nov – 06 Dec 2026"

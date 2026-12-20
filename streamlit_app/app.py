@@ -33,14 +33,18 @@ try:
         counts["drafts"].get("ready", 0) + counts["drafts"].get("flagged", 0) + counts["jobs"].get("queued", 0)
     )
     awaiting = counts["actions"].get("awaiting_approval", 0)
+    usage = counts.get("llm_usage") or {}
 except Exception:  # noqa: BLE001 - counts are decoration; a failure must not block the workspace
     pending_queue = awaiting = 0
+    usage = {}
 
 V = "views/"
 pulse = st.Page(V + "pulse.py", title="Weekly Pulse", icon=":material/monitoring:", url_path="pulse")
 approvals = st.Page(V + "approvals.py", title="Approvals", icon=":material/task_alt:", url_path="approvals")
 queue = st.Page(V + "queue.py", title="Support Queue", icon=":material/inbox:", url_path="queue", default=True)
-explainers = st.Page(V + "explainers.py", title="Canonical Explainers", icon=":material/auto_stories:", url_path="explainers")
+explainers = st.Page(
+    V + "explainers.py", title="Canonical Explainers", icon=":material/auto_stories:", url_path="explainers"
+)
 sources = st.Page(V + "sources.py", title="Sources", icon=":material/folder_check:", url_path="sources")
 nav = st.navigation([pulse, approvals, queue, explainers, sources], position="hidden")
 
@@ -55,6 +59,18 @@ with st.sidebar:
     st.page_link(queue)
     st.page_link(explainers)
     st.page_link(sources)
+    if usage and (usage.get("weekly_runs") or usage.get("questions", {}).get("count")):
+        with st.expander("Model usage (free-tier budget)"):
+            qu = usage["questions"]
+            if qu["count"]:
+                st.caption(
+                    f"Questions: {qu['count']} answered · {qu['calls']} calls · {qu['tokens_in']:,} in / {qu['tokens_out']:,} out tokens "
+                    f"(about {(qu['tokens_in'] + qu['tokens_out']) // qu['count']:,} per question)"
+                )
+            for w in usage["weekly_runs"]:
+                st.caption(
+                    f"Week {w['iso_week']} {w['iso_year']}: {w['calls']} calls · {w['tokens_in']:,} in / {w['tokens_out']:,} out tokens"
+                )
     with st.container(key="side_foot"):  # secondary controls live together at the bottom of the sidebar
         theme.firewall_status()
         theme.theme_switch()

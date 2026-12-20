@@ -64,7 +64,14 @@ def _literals(pattern: str, *files: str) -> set[str]:
 
 def test_every_reviewer_flag_the_backend_can_raise_has_a_sentence():
     codes = _literals(r'Flag\(\s*"([a-z_]+)"', "agents/reviewer.py")
-    codes |= set(re.findall(r'"([a-z_]+)"', re.search(r"code: Literal\[(.*?)\]", (BACKEND / "agents/reviewer.py").read_text(encoding="utf-8"), re.S).group(1)))  # type: ignore[union-attr]
+    codes |= set(
+        re.findall(
+            r'"([a-z_]+)"',
+            re.search(
+                r"code: Literal\[(.*?)\]", (BACKEND / "agents/reviewer.py").read_text(encoding="utf-8"), re.S
+            ).group(1),
+        )
+    )  # type: ignore[union-attr]
     assert len(codes) >= 12
     assert codes <= set(labels.FLAGS), sorted(codes - set(labels.FLAGS))
     for c in codes:
@@ -74,7 +81,12 @@ def test_every_reviewer_flag_the_backend_can_raise_has_a_sentence():
 def test_every_route_and_action_type_in_the_backend_is_labelled():
     sources = [p.relative_to(BACKEND).as_posix() for p in BACKEND.rglob("*.py") if "migrations" not in p.parts]
     text = "\n".join((BACKEND / p).read_text(encoding="utf-8") for p in sources)
-    routes = set(re.findall(r'"(FACTUAL_LOOKUP|CANONICAL_REUSE|REFUSE_[A-Z]+|OUT_OF_DOMAIN|APP_TROUBLE|FALLBACK_[A-Z_]+|MODEL_REFUSED)"', text))
+    routes = set(
+        re.findall(
+            r'"(FACTUAL_LOOKUP|CANONICAL_REUSE|REFUSE_[A-Z]+|OUT_OF_DOMAIN|APP_TROUBLE|FALLBACK_[A-Z_]+|MODEL_REFUSED)"',
+            text,
+        )
+    )
     assert {"FACTUAL_LOOKUP", "CANONICAL_REUSE", "REFUSE_ADVICE", "FALLBACK_NOT_COVERED"} <= routes
     assert routes <= set(labels.ROUTES), sorted(routes - set(labels.ROUTES))
     actions = set(re.findall(r'"((?:GDOC|GMAIL)_[A-Z_]+|PUBLISH_[A-Z_]+)"', text))
@@ -93,7 +105,25 @@ def test_every_approval_check_is_labelled():
     assert labels.check("max_words(290)") == "Within 290 words"
 
 
-@pytest.mark.parametrize("status", ["ready", "flagged", "approved", "rejected", "queued", "awaiting_approval", "executed", "needs_verification", "pending_approval", "published", "retired", "draft", "completed", "needs_attention"])
+@pytest.mark.parametrize(
+    "status",
+    [
+        "ready",
+        "flagged",
+        "approved",
+        "rejected",
+        "queued",
+        "awaiting_approval",
+        "executed",
+        "needs_verification",
+        "pending_approval",
+        "published",
+        "retired",
+        "draft",
+        "completed",
+        "needs_attention",
+    ],
+)
 def test_statuses_read_as_words(status: str):
     shown = labels.status(status)
     assert "_" not in shown and shown[0].isupper()
@@ -136,14 +166,22 @@ def test_views_and_components_do_not_format_identifiers_themselves():
         if p.name in {"labels.py"} or "tests" in p.parts:
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"""\.replace\(\s*["']_["']\s*,\s*["'] ["']\s*\)|\.title\(\)""", line) and "role.title()" not in line:
+            if (
+                re.search(r"""\.replace\(\s*["']_["']\s*,\s*["'] ["']\s*\)|\.title\(\)""", line)
+                and "role.title()" not in line
+            ):
                 offenders.append(f"{p.relative_to(ROOT)}:{n}: {line.strip()[:90]}")
     assert not offenders, "\n".join(offenders)
 
 
 def test_privacy_placeholders_read_as_words():
-    assert labels.text("My PAN is [REDACTED_PAN], how do I complete KYC?") == "My PAN is [PAN removed], how do I complete KYC?"
-    assert labels.text("call [REDACTED_PHONE] or [REDACTED_AADHAAR]") == "call [phone number removed] or [Aadhaar removed]"
+    assert (
+        labels.text("My PAN is [REDACTED_PAN], how do I complete KYC?")
+        == "My PAN is [PAN removed], how do I complete KYC?"
+    )
+    assert (
+        labels.text("call [REDACTED_PHONE] or [REDACTED_AADHAAR]") == "call [phone number removed] or [Aadhaar removed]"
+    )
     assert labels.text(None) == "" and labels.text("plain question") == "plain question"
 
 

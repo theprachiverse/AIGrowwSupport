@@ -23,7 +23,12 @@ theme.stats(
     [
         {"label": "Citable sources", "value": len(rows), "hint": "Pages a reply may cite"},
         {"label": "Publishers", "value": len({r["publisher"] for r in rows}), "hint": "AMCs, AMFI, SEBI, Groww"},
-        {"label": "Not checked in 35 days", "value": len(stale), "hint": "Candidates for a re-crawl", "tone": "warn" if stale else ""},
+        {
+            "label": "Not checked in 35 days",
+            "value": len(stale),
+            "hint": "Candidates for a re-crawl",
+            "tone": "warn" if stale else "",
+        },
     ]
 )
 

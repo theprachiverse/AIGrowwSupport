@@ -32,8 +32,6 @@ def icon(name: str, fill: bool = False, size: int | None = None) -> str:
     return f'<span class="gw-i{" fill" if fill else ""}" aria-hidden="true"{style}>{esc(name)}</span>'
 
 
-
-
 def chip(text: str, tone: str = "neutral", mono: bool = False, dot: bool = False) -> str:
     """tone: accent | ok | warn | err | info | neutral"""
     d = '<span class="d"></span>' if dot else ""
@@ -53,7 +51,9 @@ def status_chip(status: str, label: str | None = None) -> str:
 
 def flag_chip(f: dict[str, Any]) -> str:
     """A reviewer flag as a sentence ("User asked for advice"), never its code."""
-    return chip(labels.flag(f.get("code"), f.get("message")), "err" if f.get("layer") in ("validator", "guard") else "warn")
+    return chip(
+        labels.flag(f.get("code"), f.get("message")), "err" if f.get("layer") in ("validator", "guard") else "warn"
+    )
 
 
 def kv(rows: list[tuple[str, str]]) -> None:
@@ -66,7 +66,9 @@ def checks(items: list[dict[str, Any]]) -> None:
         '<div class="gw-checks">'
         + "".join(
             f'<div><span class="{"ok" if v["passed"] else "no"}">{icon("check_circle" if v["passed"] else "cancel", fill=True, size=16)}</span> '
-            f'<b>{esc(labels.check(v["name"]))}</b>' + (f'<span class="dt">{esc(v["detail"])}</span>' if v.get("detail") else "") + "</div>"
+            f"<b>{esc(labels.check(v['name']))}</b>"
+            + (f'<span class="dt">{esc(v["detail"])}</span>' if v.get("detail") else "")
+            + "</div>"
             for v in items
         )
         + "</div>"
@@ -84,7 +86,11 @@ def agent_trace(note: str | None) -> None:
         if kind == "route":
             val = chip(labels.route(text), labels.ROUTE_TONE.get(text, "neutral"))
         elif kind == "agents":
-            val = '<span class="gw-chain">' + '<i class="gw-i">chevron_right</i>'.join(f"<span>{esc(a.strip())}</span>" for a in text.split(">")) + "</span>"
+            val = (
+                '<span class="gw-chain">'
+                + '<i class="gw-i">chevron_right</i>'.join(f"<span>{esc(a.strip())}</span>" for a in text.split(">"))
+                + "</span>"
+            )
         elif kind == "flags":
             val = "".join(chip(t, "warn") for t in text.split(", "))
         else:
@@ -146,13 +152,15 @@ def _read(name: str) -> str:
 
 def inject() -> None:
     """Stylesheet + theme switch. Safe to call on every run; the markup is identical so Streamlit does not re-mount it."""
-    st.html(f'<style>{_read("gw.css")}</style>')  # style-only html is sent to the event container: it takes no space
+    st.html(f"<style>{_read('gw.css')}</style>")  # style-only html is sent to the event container: it takes no space
     st.html(f"<script>{_read('gw.js')}</script>", unsafe_allow_javascript=True)
 
 
 def header(title: str, subtitle: str = "", chips: str = "") -> None:
     st.html(
-        f'<div class="gw-head"><h1>{esc(title)}{chips}</h1>' + (f"<p>{esc(subtitle)}</p>" if subtitle else "") + "</div>"
+        f'<div class="gw-head"><h1>{esc(title)}{chips}</h1>'
+        + (f"<p>{esc(subtitle)}</p>" if subtitle else "")
+        + "</div>"
     )
 
 
@@ -162,7 +170,9 @@ def section(text: str) -> None:
 
 def panel_head(title: str, desc: str = "", right: str = "") -> None:
     st.html(
-        f'<div class="gw-ph"><div><h3>{esc(title)}</h3>' + (f"<p>{esc(desc)}</p>" if desc else "") + f"</div>{right}</div>"
+        f'<div class="gw-ph"><div><h3>{esc(title)}</h3>'
+        + (f"<p>{esc(desc)}</p>" if desc else "")
+        + f"</div>{right}</div>"
     )
 
 
@@ -184,7 +194,9 @@ def notice(kind: str, text_html: str, ico: str | None = None) -> None:
 
 
 def empty(ico: str, title: str, msg: str = "") -> None:
-    st.html(f'<div class="gw-empty">{icon(ico)}<b>{esc(title)}</b>' + (f"<span>{esc(msg)}</span>" if msg else "") + "</div>")
+    st.html(
+        f'<div class="gw-empty">{icon(ico)}<b>{esc(title)}</b>' + (f"<span>{esc(msg)}</span>" if msg else "") + "</div>"
+    )
 
 
 def toast_from_state() -> None:
@@ -194,7 +206,17 @@ def toast_from_state() -> None:
         notice({"success": "ok", "warning": "warn", "error": "err"}.get(kind, "info"), esc(msg))
 
 
-def rank_row(rank: int, label: str, value: int, maximum: int, top: bool, share: int | None = None, desc: str = "", plain: bool = False, unit: str = "") -> str:
+def rank_row(
+    rank: int,
+    label: str,
+    value: int,
+    maximum: int,
+    top: bool,
+    share: int | None = None,
+    desc: str = "",
+    plain: bool = False,
+    unit: str = "",
+) -> str:
     """One ranked line: rank, name, count and share on the first line, a thin bar, then the description (two lines at most)."""
     pct = 0 if maximum <= 0 else max(2, round(100 * value / maximum))
     shr = f"<i>{share}%</i>" if share is not None else ""
@@ -218,7 +240,9 @@ def bullets(items: list[tuple[str, str]]) -> str:
     """(text, source label) pairs as a quiet bulleted list."""
     return (
         '<ul class="gw-bul">'
-        + "".join(f"<li>{esc(t)}" + (f'<span class="src">{esc(src)}</span>' if src else "") + "</li>" for t, src in items)
+        + "".join(
+            f"<li>{esc(t)}" + (f'<span class="src">{esc(src)}</span>' if src else "") + "</li>" for t, src in items
+        )
         + "</ul>"
     )
 
@@ -229,7 +253,8 @@ def link_list(urls: list[str], label: Any = None) -> str:
     return (
         '<div class="gw-links">'
         + "".join(
-            f'<a href="{esc(u)}" target="_blank" rel="noopener noreferrer">{icon("open_in_new", size=15)}{esc(label(u))}</a>' for u in urls
+            f'<a href="{esc(u)}" target="_blank" rel="noopener noreferrer">{icon("open_in_new", size=15)}{esc(label(u))}</a>'
+            for u in urls
         )
         + "</div>"
     )
@@ -237,7 +262,18 @@ def link_list(urls: list[str], label: Any = None) -> str:
 
 # the weekly loop, grouped into five phases a person can follow
 PHASES = ["Read reviews", "Find themes", "Spot confusion", "Draft the pulse", "Check and queue"]
-_ORDER = ["ingest", "cluster", "label", "rank", "confusion", "repeated_questions", "explainer", "pulse", "validate", "create_actions"]
+_ORDER = [
+    "ingest",
+    "cluster",
+    "label",
+    "rank",
+    "confusion",
+    "repeated_questions",
+    "explainer",
+    "pulse",
+    "validate",
+    "create_actions",
+]
 _PHASE_END = ["ingest", "rank", "repeated_questions", "pulse", "create_actions"]  # last backend step of each phase
 
 
@@ -275,9 +311,12 @@ def table(headers: list[str], rows: list[list[str]], url_col: int | None = None)
     """Rows are already-escaped HTML cells."""
     head = "".join(f"<th>{esc(h)}</th>" for h in headers)
     body = "".join(
-        "<tr>" + "".join(f'<td{" class=u" if i == url_col else ""}>{c}</td>' for i, c in enumerate(r)) + "</tr>" for r in rows
+        "<tr>" + "".join(f"<td{' class=u' if i == url_col else ''}>{c}</td>" for i, c in enumerate(r)) + "</tr>"
+        for r in rows
     )
-    st.html(f'<div class="gw-tablewrap"><table class="gw-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+    st.html(
+        f'<div class="gw-tablewrap"><table class="gw-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+    )
 
 
 # ---------------------------------------------------------------- sidebar
@@ -291,7 +330,15 @@ def nav_badges(badges: dict[str, tuple[int, bool]]) -> str:
         if not isinstance(n, int) or n <= 0:
             continue
         link = 'a[data-testid="stPageLink-NavLink"]'
-        pick = [f'[data-testid="stSidebar"] {link}[href$="{path}"]'] if path else [f'[data-testid="stSidebar"] {link}:not([href])', f'[data-testid="stSidebar"] {link}[href=""]', f'[data-testid="stSidebar"] {link}[href="/"]']
+        pick = (
+            [f'[data-testid="stSidebar"] {link}[href$="{path}"]']
+            if path
+            else [
+                f'[data-testid="stSidebar"] {link}:not([href])',
+                f'[data-testid="stSidebar"] {link}[href=""]',
+                f'[data-testid="stSidebar"] {link}[href="/"]',
+            ]
+        )
         colour = "var(--gw-warn-text)" if warn else "var(--gw-text-3)"
         bg = "var(--gw-warn-soft)" if warn else "transparent"
         body = (
@@ -324,7 +371,7 @@ def theme_switch() -> None:
 def firewall_status() -> None:
     st.html(
         '<div class="gw-fw" title="Every message is scrubbed of personal data (PAN, Aadhaar, phone, email) before it reaches an LLM">'
-        f'{icon("verified_user", fill=True)}<span>PII firewall active</span></div>'
+        f"{icon('verified_user', fill=True)}<span>PII firewall active</span></div>"
     )
 
 

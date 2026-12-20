@@ -27,7 +27,14 @@ ACRONYMS = {
     "rag", "sebi", "sip", "url", "ui", "otp", "ltcg", "stcg", "elss", "nfo", "ipo", "hdfc", "kotak", "sbi", "icici", "uti",
 }  # fmt: skip
 SMALL = {"a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "vs"}
-SPECIAL_WORDS = {"gdoc": "Google Doc", "gmail": "Gmail", "groww": "Groww", "kotak": "Kotak", "hdfc": "HDFC", "sbi": "SBI"}
+SPECIAL_WORDS = {
+    "gdoc": "Google Doc",
+    "gmail": "Gmail",
+    "groww": "Groww",
+    "kotak": "Kotak",
+    "hdfc": "HDFC",
+    "sbi": "SBI",
+}
 
 Case = Literal["title", "sentence"]
 
@@ -37,7 +44,9 @@ def humanize(raw: object, case: Case = "title") -> str:
     s = "" if raw is None else str(raw).strip()
     if not s:
         return ""
-    looks_like_identifier = bool(re.fullmatch(r"[A-Za-z0-9]+([_\-][A-Za-z0-9]+)*|[a-z]+([A-Z][a-z0-9]+)+", s)) and " " not in s
+    looks_like_identifier = (
+        bool(re.fullmatch(r"[A-Za-z0-9]+([_\-][A-Za-z0-9]+)*|[a-z]+([A-Z][a-z0-9]+)+", s)) and " " not in s
+    )
     if not looks_like_identifier:
         return s
     s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", s)  # camelCase
@@ -195,7 +204,14 @@ def text(value: object) -> str:
 
 
 def _redaction_name(code: str) -> str:
-    return {"PAN": "PAN", "OTP": "OTP", "AADHAAR": "Aadhaar", "PHONE": "phone number", "EMAIL": "email", "ACCOUNT": "account number"}.get(code, humanize(code, "sentence").lower())
+    return {
+        "PAN": "PAN",
+        "OTP": "OTP",
+        "AADHAAR": "Aadhaar",
+        "PHONE": "phone number",
+        "EMAIL": "email",
+        "ACCOUNT": "account number",
+    }.get(code, humanize(code, "sentence").lower())
 
 
 # ---------------------------------------------------------------- the Agent Routing Trace
@@ -219,7 +235,11 @@ def _prose(text: str) -> str:
         return f"Deterministic {m[1]} matched: {humanize(m[2], 'sentence').lower()}, rule {int(m[3]) + 1}"
     text = RULE_REF.sub(lambda m: f"{humanize(m.group(1), 'sentence').lower()}, rule {int(m.group(2)) + 1}", text)
     text = re.sub(r"no canonical match \(best none < [\d.]+\)", "no canonical explainer matched", text)
-    text = re.sub(r"no canonical match \(best ([\d.]+) < ([\d.]+)\)", r"no canonical explainer matched (best similarity \1, needs \2)", text)
+    text = re.sub(
+        r"no canonical match \(best ([\d.]+) < ([\d.]+)\)",
+        r"no canonical explainer matched (best similarity \1, needs \2)",
+        text,
+    )
     return text
 
 
@@ -243,7 +263,13 @@ def trace(note: str | None) -> list[tuple[str, str, str]]:
             rows.append(("Retrieval", "text", _prose(m[1])))
         elif m := re.match(r"Review:\s*(\d+) flags?(?:\s*\((.+)\))?$", line):
             n, codes = int(m[1]), m[2]
-            rows.append(("Review", "flags" if codes else "text", ", ".join(flag(c.strip()) for c in codes.split(",")) if codes else "No flags"))
+            rows.append(
+                (
+                    "Review",
+                    "flags" if codes else "text",
+                    ", ".join(flag(c.strip()) for c in codes.split(",")) if codes else "No flags",
+                )
+            )
             if not codes and n:
                 rows[-1] = ("Review", "text", f"{n} flag{'s' if n != 1 else ''}")
         else:

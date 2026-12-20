@@ -9,11 +9,22 @@ from streamlit_app.core import ApiError
 
 STATUSES = ["queued", "ready", "flagged", "approved", "rejected"]
 TABS = [("all", "All"), ("ready", "Ready"), ("flagged", "Flagged"), ("approved", "Approved"), ("rejected", "Rejected")]
-ROUTE_FILTERS = ["all", "FACTUAL_LOOKUP", "CANONICAL_REUSE", "REFUSE_ADVICE", "REFUSE_ACCOUNT", "OUT_OF_DOMAIN", "APP_TROUBLE", "FALLBACK"]
+ROUTE_FILTERS = [
+    "all",
+    "FACTUAL_LOOKUP",
+    "CANONICAL_REUSE",
+    "REFUSE_ADVICE",
+    "REFUSE_ACCOUNT",
+    "OUT_OF_DOMAIN",
+    "APP_TROUBLE",
+    "FALLBACK",
+]
 
 
 def route_filter_label(key: str) -> str:
     return "All routes" if key == "all" else "Fallback" if key == "FALLBACK" else labels.route(key)
+
+
 PAGE = 20
 
 me = core.identity()
@@ -63,7 +74,10 @@ def card(i: dict) -> None:
             f'{chips}<span class="gw-meta">#{q["id"]} · {theme.esc(theme.ago(q.get("received_at")))}</span>',
             theme.status_chip(item_status(i)),
         )
-        st.html(f'<div class="gw-q" style="margin-top:-6px">{theme.esc(labels.text(q["text"]))}</div>' + (f'<div class="gw-flags">{flag_chips}</div>' if flag_chips else ""))
+        st.html(
+            f'<div class="gw-q" style="margin-top:-6px">{theme.esc(labels.text(q["text"]))}</div>'
+            + (f'<div class="gw-flags">{flag_chips}</div>' if flag_chips else "")
+        )
         if not d:
             theme.notice("info", "Drafting: the agents are retrieving and checking sources…", "autorenew")
             return
@@ -76,9 +90,13 @@ def card(i: dict) -> None:
             else '<span class="gw-faint">No citation</span>'
         )
         st.html(
-            f'<div class="gw-draft {tone}"><div class="lab"><span class="gw-eyebrow">{label}{f" · v{d["version"]}" if d.get("version", 1) > 1 else ""}</span>'
-            + (f'<span class="ok">{theme.icon("verified", fill=True, size=15)}{theme.esc(verified)}</span>' if verified else "")
-            + f'</div>{theme.esc(labels.text(d["body"]))}</div>'
+            f'<div class="gw-draft {tone}"><div class="lab"><span class="gw-eyebrow">{label}{f" · v{d['version']}" if d.get("version", 1) > 1 else ""}</span>'
+            + (
+                f'<span class="ok">{theme.icon("verified", fill=True, size=15)}{theme.esc(verified)}</span>'
+                if verified
+                else ""
+            )
+            + f"</div>{theme.esc(labels.text(d['body']))}</div>"
             f'<div class="gw-foot"><span>{link}</span><span>{theme.esc(d.get("footer", ""))}</span></div>'
         )
         c1, c2 = st.columns(2)
@@ -102,11 +120,13 @@ def card(i: dict) -> None:
                     )
         if d["status"] in ("ready", "flagged"):
             key = f"d{d['id']}"
-            with st.container(key=f"foot_{key}"):  # one decision bar: what was checked on the left, the three actions on the right
+            with st.container(
+                key=f"foot_{key}"
+            ):  # one decision bar: what was checked on the left, the three actions on the right
                 m, a, b, c = st.columns([4.6, 1.05, 1.25, 1.6], vertical_alignment="center")
                 m.html(
                     f'<div class="gw-meta" style="display:flex;align-items:center;gap:6px">{theme.icon("task_alt", size=16)}'
-                    f'{sentences(d["body"])} of 3 sentences · {"1" if d.get("citation_url") else "0"} of 1 citation · PII clean</div>'
+                    f"{sentences(d['body'])} of 3 sentences · {'1' if d.get('citation_url') else '0'} of 1 citation · PII clean</div>"
                 )
                 if c.button("Approve draft", key=f"ap_{key}", type="primary", width="stretch"):
                     try:
@@ -168,7 +188,11 @@ def render_list(show: str, route: str, query: str) -> None:
             or q in i["question"]["text"].lower()
             or (
                 d
-                and (q in d["body"].lower() or q in (d.get("explainer_code") or "").lower() or q in labels.route(d["route"]).lower())
+                and (
+                    q in d["body"].lower()
+                    or q in (d.get("explainer_code") or "").lower()
+                    or q in labels.route(d["route"]).lower()
+                )
             )
         )
         return bool(ok_s and ok_r and ok_q)
@@ -213,15 +237,33 @@ with st.container(key="bar_ask"):  # the composer: the one place a person adds a
                     st.error(f"Submit failed: {e}")
 items = load()
 n_drafted = [i for i in items if i["draft"]]
-reuse = round(100 * sum(1 for i in n_drafted if i["draft"]["route"] == "CANONICAL_REUSE") / len(n_drafted)) if n_drafted else 0
+reuse = (
+    round(100 * sum(1 for i in n_drafted if i["draft"]["route"] == "CANONICAL_REUSE") / len(n_drafted))
+    if n_drafted
+    else 0
+)
 flagged = sum(1 for i in items if i["draft"] and i["draft"]["status"] == "flagged")
 pending = sum(1 for i in items if i["draft"] is None or i["draft"]["status"] in ("ready", "flagged"))
 theme.stats(
     [
-        {"label": "Pending review", "value": pending, "hint": "Drafts waiting for a decision", "tone": "warn" if pending else ""},
+        {
+            "label": "Pending review",
+            "value": pending,
+            "hint": "Drafts waiting for a decision",
+            "tone": "warn" if pending else "",
+        },
         {"label": "Canonical reuse rate", "value": f"{reuse}%", "hint": "Answered from approved explainers"},
-        {"label": "Flagged for compliance", "value": flagged, "hint": "Need a closer look", "tone": "err" if flagged else ""},
-        {"label": "PII redacted", "value": sum(1 for i in items if i["question"].get("pii_redacted")), "hint": "Masked before any model saw it"},
+        {
+            "label": "Flagged for compliance",
+            "value": flagged,
+            "hint": "Need a closer look",
+            "tone": "err" if flagged else "",
+        },
+        {
+            "label": "PII redacted",
+            "value": sum(1 for i in items if i["question"].get("pii_redacted")),
+            "hint": "Masked before any model saw it",
+        },
     ]
 )
 

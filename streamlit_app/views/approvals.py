@@ -83,7 +83,9 @@ def card(a: dict, key: str) -> None:
         if a.get("error"):
             theme.notice("err", theme.esc(a["error"]))
         if a.get("external_url"):
-            st.html(f'<a href="{theme.esc(a["external_url"])}" target="_blank" rel="noopener noreferrer">{theme.icon("open_in_new", size=15)} Open result</a>')
+            st.html(
+                f'<a href="{theme.esc(a["external_url"])}" target="_blank" rel="noopener noreferrer">{theme.icon("open_in_new", size=15)} Open result</a>'
+            )
         hash_line = (
             f'<div class="gw-meta">Bound to payload hash <span class="gw-hash">{theme.esc(a["payload_hash"][:16])}…</span>'
             + (f" · approved by {theme.esc(a['approved_by'])}" if a.get("approved_by") else "")

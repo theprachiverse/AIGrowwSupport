@@ -33,7 +33,11 @@ for (key, _), tab in zip(TABS, tabs, strict=True):
         for e in by[key]:
             with st.container(key=f"card_e{e['id']}_{key}"):
                 code = theme.chip(e["code"], "info", mono=True) if e.get("code") else ""
-                when = f'<span class="gw-meta">Published {theme.esc(theme.fmt_dt(e["published_at"]))}</span>' if e.get("published_at") else ""
+                when = (
+                    f'<span class="gw-meta">Published {theme.esc(theme.fmt_dt(e["published_at"]))}</span>'
+                    if e.get("published_at")
+                    else ""
+                )
                 theme.card_head(
                     f'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">{code}{when}</div>'
                     f'<div class="gw-q sm">{theme.esc(e["title"])}</div>',
@@ -44,14 +48,14 @@ for (key, _), tab in zip(TABS, tabs, strict=True):
                     st.html(theme.link_list(e["links"]))
                 st.html(
                     f'<div class="gw-meta" style="display:flex;align-items:center;gap:6px">{theme.icon("sync_alt", size=16)}'
-                    f'Reused in {e["times_reused"]} support {"answer" if e["times_reused"] == 1 else "answers"}</div>'
+                    f"Reused in {e['times_reused']} support {'answer' if e['times_reused'] == 1 else 'answers'}</div>"
                 )
                 c1, c2 = st.columns(2) if e.get("recent_usages") else (st.container(), st.container())
                 if e.get("recent_usages"):
                     with c1, st.expander(f"Recent Reuse ({len(e['recent_usages'])})"):
                         for u in e["recent_usages"]:
                             st.markdown(f"- “{u['question_text']}” · similarity {u['similarity']:.2f}")
-                with (c2 if e.get("recent_usages") else c1), st.expander("Inspect Sources"):
+                with c2 if e.get("recent_usages") else c1, st.expander("Inspect Sources"):
                     try:
                         for c in core.get("/claims", explainer_id=e["id"]):
                             st.markdown(f"**{c['text']}**")

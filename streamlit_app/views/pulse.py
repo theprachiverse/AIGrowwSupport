@@ -15,7 +15,12 @@ from streamlit_app import core, labels, theme
 from streamlit_app.core import ApiError
 
 TERMINAL = {"awaiting_approval", "completed", "needs_attention", "failed"}
-SHORT_STATUS = {"awaiting_approval": "Awaiting", "executed": "Executed", "needs_verification": "Verify", "rejected": "Rejected"}  # list rows are narrow
+SHORT_STATUS = {
+    "awaiting_approval": "Awaiting",
+    "executed": "Executed",
+    "needs_verification": "Verify",
+    "rejected": "Rejected",
+}  # list rows are narrow
 
 
 def week_code(y: int, w: int) -> str:
@@ -23,7 +28,9 @@ def week_code(y: int, w: int) -> str:
 
 
 def run_label(r: dict) -> str:
-    return f"Week {r['iso_week']}, {r['iso_year']}" + (f" · revision {r['revision']}" if r.get("revision", 1) > 1 else "")
+    return f"Week {r['iso_week']}, {r['iso_year']}" + (
+        f" · revision {r['revision']}" if r.get("revision", 1) > 1 else ""
+    )
 
 
 def previous_week(today: date | None = None) -> tuple[int, int]:
@@ -44,14 +51,22 @@ def approval_summary(actions: list[dict]) -> tuple[str, str]:
     if other:
         return f"{other} of {total} need follow-up", "warn"
     if rejected:
-        return ("All actions rejected", "err") if rejected == total else (f"{executed} executed · {rejected} rejected", "neutral")
+        return (
+            ("All actions rejected", "err")
+            if rejected == total
+            else (f"{executed} executed · {rejected} rejected", "neutral")
+        )
     return f"All {total} actions executed", "ok"
 
 
 def display_status(run: dict, actions: list[dict]) -> str:
     """The backend leaves a run at `awaiting_approval` for good, even after every action was decided. For the screen, a run
     whose actions are all settled (executed or rejected) reads as completed. Nothing is written back."""
-    if run["status"] == "awaiting_approval" and actions and all(a["status"] in ("executed", "rejected") for a in actions):
+    if (
+        run["status"] == "awaiting_approval"
+        and actions
+        and all(a["status"] in ("executed", "rejected") for a in actions)
+    ):
         return "completed"
     return run["status"]
 
@@ -92,7 +107,9 @@ def run_numbers(detail: dict) -> dict:
     stats = detail.get("stats") or {}
     themes = detail["themes"]
     total = int(stats.get("reviews") or 0)
-    analysed = int(stats.get("reviews_analysed") or stats.get("clustered") or 0) or sum(t["review_count"] for t in themes)
+    analysed = int(stats.get("reviews_analysed") or stats.get("clustered") or 0) or sum(
+        t["review_count"] for t in themes
+    )
     excluded = int(stats.get("short_reviews_excluded") or stats.get("short_excluded") or 0)
     return {"analysed": analysed, "total": total, "excluded": excluded}
 
@@ -116,7 +133,8 @@ def trace_theme(t: dict, highlight: int | None = None) -> None:
     st.caption(f"Showing {len(rv['reviews'])} of {rv['total']}")
     st.html(
         "".join(
-            theme.quote(labels.text(r["text"]), f"RV-{r['id']} · {r['date']} · {'★' * int(r['rating'] or 0)}") for r in rv["reviews"]
+            theme.quote(labels.text(r["text"]), f"RV-{r['id']} · {r['date']} · {'★' * int(r['rating'] or 0)}")
+            for r in rv["reviews"]
         )
         or '<div class="gw-muted">No reviews stored for this theme.</div>'
     )
@@ -127,7 +145,9 @@ def render_themes(detail: dict, analysed: int) -> None:
     with st.container(key="panel_themes"):
         theme.panel_head(
             "Review themes",
-            f"{analysed:,} reviews grouped by what they are about. The three highlighted themes feed the pulse." if analysed else "",
+            f"{analysed:,} reviews grouped by what they are about. The three highlighted themes feed the pulse."
+            if analysed
+            else "",
         )
         if not themes:
             st.caption("No themes were identified for this run.")
@@ -136,8 +156,18 @@ def render_themes(detail: dict, analysed: int) -> None:
             with st.container(key=f"trow_{t['id']}"):  # the hairline belongs to the whole row, button included
                 c1, c2 = st.columns([8, 2], vertical_alignment="top")
                 share = round(100 * t["review_count"] / analysed) if analysed else None
-                c1.html(theme.rank_row(t["rank"], t["label"], t["review_count"], top, t["is_top3"], share, t.get("description") or ""))
-                if c2.button("Trace", key=f"trace_{t['id']}", type="tertiary", icon=":material/manage_search:", help="Read the reviews behind this theme"):
+                c1.html(
+                    theme.rank_row(
+                        t["rank"], t["label"], t["review_count"], top, t["is_top3"], share, t.get("description") or ""
+                    )
+                )
+                if c2.button(
+                    "Trace",
+                    key=f"trace_{t['id']}",
+                    type="tertiary",
+                    icon=":material/manage_search:",
+                    help="Read the reviews behind this theme",
+                ):
                     trace_theme(t)
 
 
@@ -148,9 +178,15 @@ def render_pulse(detail: dict) -> None:
         right = ""
         if pulse:
             right = theme.status_chip(pulse["status"], "Validated" if pulse["status"] == "validated" else None)
-        theme.panel_head(f"Generated pulse · revision {detail['revision']}", "The one-page summary that goes to the growth team", right)
+        theme.panel_head(
+            f"Generated pulse · revision {detail['revision']}",
+            "The one-page summary that goes to the growth team",
+            right,
+        )
         if not pulse:
-            theme.empty("hourglass_empty", "Not generated yet", "The pulse appears here when the run reaches that step.")
+            theme.empty(
+                "hourglass_empty", "Not generated yet", "The pulse appears here when the run reaches that step."
+            )
             return
         raw = st.toggle("Raw text", key="raw_pulse")
         if raw:
@@ -175,10 +211,15 @@ def render_pulse(detail: dict) -> None:
             )
         if conf:
             theme.section("Recurring confusion")
-            st.html(f'<p style="font-size:15px;line-height:24px;margin:0 0 10px;max-width:46rem">{theme.esc(conf["statement"])}</p>')
+            st.html(
+                f'<p style="font-size:15px;line-height:24px;margin:0 0 10px;max-width:46rem">{theme.esc(conf["statement"])}</p>'
+            )
             ids = (conf.get("evidence_review_ids") or [])[:12]
             if ids:
-                st.html('<span class="gw-meta">Evidence&nbsp;</span>' + "".join(theme.chip(f"#RV-{i}", "neutral", mono=True) for i in ids))
+                st.html(
+                    '<span class="gw-meta">Evidence&nbsp;</span>'
+                    + "".join(theme.chip(f"#RV-{i}", "neutral", mono=True) for i in ids)
+                )
         if pulse["quotes"]:
             theme.section("What users said")
             st.html(
@@ -202,7 +243,11 @@ def render_approvals_panel(detail: dict) -> None:
     label, tone = approval_summary(actions)
     awaiting = sum(1 for a in actions if a["status"] == "awaiting_approval")
     with st.container(key="panel_approval_attn" if awaiting else "panel_approval"):
-        theme.panel_head("Approvals", "Nothing leaves GrowwAI until a person approves that exact action", theme.chip(label, tone, dot=True) if actions else "")
+        theme.panel_head(
+            "Approvals",
+            "Nothing leaves GrowwAI until a person approves that exact action",
+            theme.chip(label, tone, dot=True) if actions else "",
+        )
         if not actions:
             st.caption("Actions are created once the pulse and explainer pass validation.")
         else:
@@ -239,7 +284,10 @@ def render_repeated_panel(detail: dict, repeated: list[dict]) -> None:
         rows = sorted(repeated, key=lambda r: -r["count"])
         st.html(
             '<div class="gw-rank">'
-            + "".join(theme.rank_row(i + 1, r["canonical_text"], r["count"], top, i == 0, plain=True, unit="×") for i, r in enumerate(rows))
+            + "".join(
+                theme.rank_row(i + 1, r["canonical_text"], r["count"], top, i == 0, plain=True, unit="×")
+                for i, r in enumerate(rows)
+            )
             + "</div>"
         )
         if expl:
@@ -283,7 +331,9 @@ def render_detail(run_id: int, polling: bool) -> None:
     if detail["status"] not in TERMINAL:
         theme.stepper(detail.get("step"))
         done = labels.step(detail.get("step")).lower() if detail.get("step") else "none yet"
-        theme.notice("info", f"<b>Running.</b> Last step finished: {theme.esc(done)}. This section refreshes by itself.", "spin")
+        theme.notice(
+            "info", f"<b>Running.</b> Last step finished: {theme.esc(done)}. This section refreshes by itself.", "spin"
+        )
 
     themes = detail["themes"]
     repeated = detail.get("repeated_questions") or []
@@ -292,15 +342,28 @@ def render_detail(run_id: int, polling: bool) -> None:
     analysed = n["analysed"]
     top3 = sum(t["review_count"] for t in themes if t["is_top3"])
     reviews_hint = (
-        f"{n['excluded']:,} of {n['total']:,} too short to theme" if n["excluded"] and n["total"] else "Play Store, this week"
+        f"{n['excluded']:,} of {n['total']:,} too short to theme"
+        if n["excluded"] and n["total"]
+        else "Play Store, this week"
     )
 
     theme.stats(
         [
             {"label": "Reviews analysed", "value": f"{analysed:,}", "hint": reviews_hint},
-            {"label": "Themes identified", "value": len(themes), "hint": f"Top 3 cover {round(100 * top3 / analysed)}% of reviews" if analysed and top3 else "Ranked by review volume"},
+            {
+                "label": "Themes identified",
+                "value": len(themes),
+                "hint": f"Top 3 cover {round(100 * top3 / analysed)}% of reviews"
+                if analysed and top3
+                else "Ranked by review volume",
+            },
             {"label": "Recurring questions", "value": len(repeated), "hint": "Asked 5+ times in support"},
-            {"label": "Pending approvals", "value": awaiting, "tone": "warn" if awaiting else "", "hint": f"of {len(actions)} actions this week" if actions else "No actions yet"},
+            {
+                "label": "Pending approvals",
+                "value": awaiting,
+                "tone": "warn" if awaiting else "",
+                "hint": f"of {len(actions)} actions this week" if actions else "No actions yet",
+            },
         ]
     )
 
@@ -315,7 +378,10 @@ def render_detail(run_id: int, polling: bool) -> None:
     render_pulse(detail)
 
 
-theme.header("Weekly Product Pulse", "What Play Store reviews and support questions say this week, as a one-page pulse and an explainer that a person approves")
+theme.header(
+    "Weekly Product Pulse",
+    "What Play Store reviews and support questions say this week, as a one-page pulse and an explainer that a person approves",
+)
 theme.toast_from_state()
 
 runs = core.get("/weekly-runs")
@@ -346,14 +412,19 @@ with st.container(key="bar_run"):
     year = c_y.number_input("ISO year", 2020, 2100, default_week[0], key="wk_year")
     week = c_w.number_input("ISO week", 1, 53, default_week[1], key="wk_week")
     with c_up.popover("Upload CSV", icon=":material/upload_file:", width="stretch"):
-        st.caption("Optional: use your own Play Store export instead of reading the public page. Columns: date/at, rating/score, text/content. Rows containing PII are dropped.")
+        st.caption(
+            "Optional: use your own Play Store export instead of reading the public page. Columns: date/at, rating/score, text/content. Rows containing PII are dropped."
+        )
         up = st.file_uploader("Play Store CSV", type="csv", label_visibility="collapsed", key="reviews_csv")
         if up is not None and st.button("Import reviews", key="upload", type="primary", width="stretch"):
             try:
                 r = core.post("/weekly-runs/upload", files={"file": (up.name, up.getvalue(), "text/csv")})
                 newest = core.get("/weekly-runs/review-weeks")
                 if newest:  # point the week pickers at data that exists
-                    st.session_state["wk_year"], st.session_state["wk_week"] = newest[0]["iso_year"], newest[0]["iso_week"]
+                    st.session_state["wk_year"], st.session_state["wk_week"] = (
+                        newest[0]["iso_year"],
+                        newest[0]["iso_week"],
+                    )
                 st.session_state["toast"] = (
                     "success",
                     f"Uploaded CSV ({r['rows_total']} rows): {r['rows_kept']} kept, {r['rows_dropped_pii']} dropped for PII, {r['rows_duplicate']} duplicates skipped.",
