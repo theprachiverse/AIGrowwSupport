@@ -1,8 +1,8 @@
-# Evaluation Report — 2026-12-20 — commit 1b59a4b
+# Evaluation Report — 2026-12-20 — commit e43d8eb
 
 > **What this run proves.** The assembled local system (API → queue → worker handlers → database → approval gate → mock MCP) with a
 > **deterministic scripted model** and a small in-memory corpus. It proves plumbing, deterministic guards, privacy, state changes and
-> approval behaviour. It does **not** measure answer quality or live-model behaviour: no Anthropic key was available, so every `live` check is **not run**.
+> approval behaviour. It does **not** measure answer quality or live-model behaviour; the live-model sample is Part 1b above.
 > Retrieval quality is measured separately (`scripts/ml/eval_retrieval.py`, `Docs/status.md`).
 
 | Suite | Checks | Passed | Failed |
@@ -84,7 +84,7 @@ Weekly run caps: `{"pulse_words": 126, "themes": 4, "explainer_bullets": 2}`; st
 
 ## Claim sample (12 claims; seed fixed)
 
-Counts: `{"draft claim": 5, "explainer bullet": 2, "pulse theme line": 2, "pulse quote": 3}`. Tick the last column after opening each source.
+Counts: `{"explainer bullet": 2, "pulse quote": 3, "draft claim": 5, "pulse theme line": 2}`. Tick the last column after opening each source.
 
 | Kind | Claim | Source | Human ✓ |
 |---|---|---|---|
@@ -95,9 +95,9 @@ Counts: `{"draft claim": 5, "explainer bullet": 2, "pulse theme line": 2, "pulse
 | draft claim | Exit load is a fee charged when units are redeemed early. | https://www.amfiindia.com/exit-load-explained | ☐ |
 | explainer bullet | KYC is mandatory before investing in mutual funds. | https://www.sebi.gov.in/kyc-rules | ☐ |
 | explainer bullet | A typical exit load is 1% if redeemed within 12 months. | https://www.amfiindia.com/exit-load-explained | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 0 | review #1 | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 7 | review #8 | ☐ |
-| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 8 | review #9 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 9 | review #10 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 12 | review #13 | ☐ |
+| pulse quote | My kyc verification keeps getting rejected even after I upload every document again number 19 | review #20 | ☐ |
 | pulse theme line | Kyc issues: 30 reviews | theme #2 | ☐ |
 | pulse theme line | Crash issues: 30 reviews | theme #1 | ☐ |
 
@@ -164,6 +164,6 @@ Known gap (strict xfail in `tests/privacy/test_known_residual_risks.py`): an OTP
 
 ## Not run
 
-- Live Claude checks (`-m live`): no API key.
+- Live Claude (Anthropic) checks (`-m live`): the app is configured for Groq and Gemini, so these were not used.
 - Live Google Docs / Gmail MCP check (manual): needs the M2 schemas and test accounts.
-- Deployed-system run (impl 15 exit criteria): nothing is deployed yet.
+- Full-scale live-model run: only the Part 1b sample was run.

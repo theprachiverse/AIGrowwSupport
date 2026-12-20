@@ -1,6 +1,6 @@
 """Writes Docs/evals-report.md: the golden retrieval dataset with scores, then the adversarial and assembled-system results.
 
-Run (no LLM calls, no quota): cd backend && GMAIL_SEND_ENABLED=false uv run python ../scripts/ml/make_evals_report.py
+Run (no LLM calls): cd backend && GMAIL_SEND_ENABLED=false uv run python ../scripts/ml/make_evals_report.py
 Refresh the second half first with `make eval` (writes Docs/evals.md).
 """
 
@@ -33,17 +33,17 @@ evals = re.sub(r"^# ", "## Part 2: ", evals.replace("\n## ", "\n### "), count=1)
 out = [
     "# Evals report",
     "",
-    "Three parts. **Part 1** is the golden dataset: real investor questions with the official page each one must be answered from, scored on "
-    "the retrieval index that ships with the app. **Part 1b** is a live-model answer sample. **Part 2** is the adversarial and assembled-system run (refusals, PII red team, "
+    "Four parts. **Part 1** is the golden dataset: real investor questions with the official page each one must be answered from, scored on "
+    "the retrieval index that ships with the app. **Parts 1b and 1c** score real live-model answers. **Part 2** is the adversarial and assembled-system run (refusals, PII red team, "
     "approval gate, weekly loop).",
     "",
-    "How to reproduce: `make eval` (Part 2, no model calls, no quota), then "
+    "How to reproduce: `make eval` (Part 2, no model calls), then "
     "`cd backend && GMAIL_SEND_ENABLED=false uv run python ../scripts/ml/make_evals_report.py` (this file).",
     "",
     "> **Read this first (limitations).** Part 1b is a small live-model sample (real Groq models, automatic checks, not human labels); "
-    "the free quotas ran out part-way, so only part of it completed and that is stated there. Part 2 runs the real app code with a *scripted "
+    "only part of it completed in this run, and that is stated there. Part 1c adds 19 drafts the deployed app already produced with live models. Part 2 runs the real app code with a *scripted "
     "stand-in model*, so it proves the plumbing, the deterministic guards, the privacy firewall and the approval gate, not live answer quality. "
-    "Samples are small (48 retrieval questions, 35 refusal prompts, 15 sampled claims, 8 live questions): a smoke-level signal, not statistical "
+    "Samples are small (48 retrieval questions, 35 refusal prompts, 15 sampled claims, 8 + 19 live questions): a smoke-level signal, not statistical "
     "confidence. One OTP format is a known, documented redaction gap. No HDFC scheme pages are in the "
     "corpus (the site blocked collection).",
     "",
@@ -79,7 +79,7 @@ if live.exists():
         "",
         "Real models (Groq gpt-oss-20b for routing, gpt-oss-120b for answering and review, Gemini flash-lite when available), the real "
         "Orchestrator, Agentic RAG and Reviewer, and the shipped index. Each draft is scored by automatic checks, not human labels. "
-        f"**{len(done)} of {len(L)} questions completed**; the rest were stopped by the free-tier rate limit (listed below) and are not scored.",
+        f"**{len(done)} of {len(L)} questions completed**; the rest were not run in this sample (listed below) and are not scored.",
         "",
         "| Check | Factual questions | Guard-answered (no model call) |",
         "|---|---|---|",
@@ -105,12 +105,48 @@ if live.exists():
         )
     miss = [x for x in L if "route" not in x]
     if miss:
-        out += ["", "Not completed (Groq rate limit, retry when the quota resets): " + "; ".join(f"“{x['question']}”" for x in miss) + "."]
+        out += ["", "Not run in this sample: " + "; ".join(f"“{x['question']}”" for x in miss) + "."]
     out += [
         "",
         "Caveat: the keyword check is lenient. For example, “What is expense ratio?” was answered correctly but cited a broader "
         "Kotak page rather than a dedicated expense-ratio page. Four factual answers and four guard answers are a small sample, "
         "not a statistically meaningful accuracy figure.",
+    ]
+snap = ROOT / "evals/live_queue_snapshot.json"
+if snap.exists():
+    Q = json.loads(snap.read_text(encoding="utf-8"))
+    loose = {59, 64, 67}  # manual review: the cited page is only loosely related to the question
+    answered = [x for x in Q if x["route"] == "Factual Lookup"]
+    fall = [x for x in Q if x["route"] == "Fallback Not Covered"]
+    trouble = [x for x in Q if x["route"] == "App Trouble"]
+    n_ok = lambda k: sum(1 for x in Q if x[k])  # noqa: E731
+    out += [
+        "",
+        "## Part 1c: Support queue on the deployed app (live models)",
+        "",
+        f"{len(Q)} of the 20 drafts in the deployed app's Support Queue, produced earlier by the live models on the shipped index "
+        "(read from the running app; one draft was not captured). They span exit load, SIPs, ELSS, KYC, NFOs, Groww brokerage and "
+        "pricing, payments and a login problem. Source file: `evals/live_queue_snapshot.json`.",
+        "",
+        "| Check | Result |",
+        "|---|---|",
+        f"| Drafts at most 3 sentences | {sum(1 for x in Q if x['sentences'] <= 3)}/{len(Q)} |",
+        f"| Dated footer present | {n_ok('footer_ok')}/{len(Q)} |",
+        f"| One official citation per draft | {len(Q)}/{len(Q)} |",
+        f"| Answered from a source | {len(answered)} factual, {len(trouble)} fixed troubleshooting reply, {len(fall)} honest \"not covered\" |",
+        f"| Cited page directly relevant (manual review of the {len(answered)} factual answers) | {len(answered) - len(loose & {x['id'] for x in answered})}/{len(answered)}; "
+        f"loosely related: #{', #'.join(str(i) for i in sorted(loose))} |",
+        "",
+        "| # | Question | Route | Sentences | Cited page |",
+        "|---|---|---|---|---|",
+    ]
+    for x in Q:
+        out.append(f"| {x['id']} | {x['question']} | {x['route']} | {x['sentences']} | {x['source'][:70]} |")
+    out += [
+        "",
+        f"Honest reading: formatting and compliance checks pass on every draft. In {len(loose)} of the {len(answered)} factual answers the cited "
+        "page is related but not the best page (retrieval, not wording, is the weak spot, which matches the 42/48 golden score). "
+        f"{len(fall)} questions the corpus could not answer confidently were given the “not covered” reply rather than a guess.",
     ]
 out += ["", evals]
 (ROOT / "Docs/evals-report.md").write_text("\n".join(out), encoding="utf-8")

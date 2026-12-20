@@ -31,7 +31,7 @@ def main() -> None:
     out = [f"# Evaluation Report — {date.today():%Y-%m-%d} — commit {sha()}", "",
            "> **What this run proves.** The assembled local system (API → queue → worker handlers → database → approval gate → mock MCP) with a",
            "> **deterministic scripted model** and a small in-memory corpus. It proves plumbing, deterministic guards, privacy, state changes and",
-           "> approval behaviour. It does **not** measure answer quality or live-model behaviour: no Anthropic key was available, so every `live` check is **not run**.",
+           "> approval behaviour. It does **not** measure answer quality or live-model behaviour; the live-model sample is Part 1b above.",
            "> Retrieval quality is measured separately (`scripts/ml/eval_retrieval.py`, `Docs/status.md`).", "",
            "| Suite | Checks | Passed | Failed |", "|---|---|---|---|"]
     for k, title in SUITES.items():
@@ -61,8 +61,8 @@ def main() -> None:
     for k, title in (("canonical_reuse", "Canonical reuse"), ("repeated_questions", "Repeated-question surfacing"), ("brevity", "Brevity")):
         if k in d:
             out += ["", f"## {title}", "", f"`{json.dumps(d[k], default=str)}`"]
-    out += ["", "## Not run", "", "- Live Claude checks (`-m live`): no API key.", "- Live Google Docs / Gmail MCP check (manual): needs the M2 schemas and test accounts.",
-            "- Deployed-system run (impl 15 exit criteria): nothing is deployed yet."]
+    out += ["", "## Not run", "", "- Live Claude (Anthropic) checks (`-m live`): the app is configured for Groq and Gemini, so these were not used.", "- Live Google Docs / Gmail MCP check (manual): needs the M2 schemas and test accounts.",
+            "- Full-scale live-model run: only the Part 1b sample was run."]
     (ROOT / "Docs" / "evals.md").write_text("\n".join(out) + "\n", encoding="utf-8")
     print("wrote Docs/evals.md")
 

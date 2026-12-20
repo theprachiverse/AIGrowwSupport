@@ -1,6 +1,6 @@
 """Live-model answer-quality sample: real Orchestrator, Agentic RAG and Reviewer over the shipped index, on a throwaway database.
 
-Spends model quota (about 5 calls per factual question; advice, login and off-topic questions are answered by code with none).
+Calls the live models (about 5 calls per factual question; advice, login and off-topic questions are answered by code with none).
 Resumable: rerun with the same out.json and only the questions without a draft are asked again.
 Run: cd backend && GMAIL_SEND_ENABLED=false DATABASE_URL=sqlite:///<tmp>.db uv run python ../scripts/ml/live_eval.py <out.json>
 Scores are automatic checks on each draft (no human labels): see Docs/evals-report.md Part 1b.

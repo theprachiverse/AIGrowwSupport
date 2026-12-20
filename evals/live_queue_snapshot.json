@@ -1,0 +1,211 @@
+[
+ {
+  "id": 55,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "Is intraday trading available on Groww?",
+  "body": "Yes, intraday trading is available on Groww. You can switch from Delivery to Intraday mode by clicking on the '⌄' button while placing the order.",
+  "source": "groww.in/help/stocks/searchable/is-intraday-trading-available-on-groww",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 56,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "What payment methods are supported on Groww?",
+  "body": "On Groww, you can add funds using UPI, Groww UPI, Netbanking, and Bank Transfer (NEFT/RTGS). Credit/Debit Cards, Corporate Accounts, and NRI/NRE Accounts are unsupported payment methods.",
+  "source": "groww.in/help/my-account/ma-bank-accounts/what-payment-methods-are-supported-on-groww-2",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 57,
+  "route": "Fallback Not Covered",
+  "status": "Ready",
+  "question": "Apart from brokerage, what fees am I charged?",
+  "body": "I couldn't find this in the official documents I searched: sid sbi dynamic asset allocation active fof; sid sbi balanced advantage fundcc064b26bca8a; kim sbi dynamic asset allocation fund active fof. Please check the official material at the link below.",
+  "source": "sbimf.com/docs/default-source/lists/sid---sbi-dynamic-asset-allocation-active-fof.pdf",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 58,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "How much is the brokerage?",
+  "body": "Groww charges a brokerage fee for trading stocks, which is the lower of ₹20 or 0.1% of your trade value. The minimum charge is ₹5.",
+  "source": "groww.in/help/stocks/sx-demat-account/how-much-does-groww-charge-for-stocks-1",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 59,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "How do I track my mutual fund investments on a regular basis?",
+  "body": "Scheme performance-related information is available in the factsheet of the Mutual Fund House of the scheme in which investment has been made by the investor. Detailed consolidated and portfolio statements are also periodically sent to investors via post or email.",
+  "source": "kotakmf.com/Information/blogs/what-are-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 60,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "Does Groww do advisory for stocks or mutual funds?",
+  "body": "Groww objectively evaluates stocks and mutual funds and does not advise or recommend any stocks, mutual funds or portfolios. Investors shall invest at their own discretion, will and consent.",
+  "source": "groww.in/pricing",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 61,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "I have invested in an NFO. When will I see it on Groww?",
+  "body": "It typically takes 7 days after the subscription period closes for the NFO to convert into a mutual fund ready for regular investment. Once the NFO is listed for regular purchase, it may take up to 2 working days for the investment to reflect under your investments.",
+  "source": "groww.in/help/mutual-funds/discoverable/i-have-invested-in-an-nfo-when-will-i-be-able-to-see-on-groww",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 62,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "What is exit load in mutual funds?",
+  "body": "An exit load is a fee charged by a mutual fund when an investor redeems units before the specified holding period. It is deducted from the redemption proceeds and is intended to discourage premature withdrawals.",
+  "source": "kotakmf.com/Information/blogs/exit-load-in-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 63,
+  "route": "Fallback Not Covered",
+  "status": "Ready",
+  "question": "What is expense ratio, and how does it affect returns?",
+  "body": "I couldn't find this in the official documents I searched: What Is Expense Ratio in Mutual Funds and How Does It Impact Returns; What are Large Cap Funds – Meaning, Features, Taxation & Who Should; How to Invest in Mutual Funds Online and Offline – UTI MF. Please check the official material at the link below.",
+  "source": "utimf.com/articles/expense-ratio-in-mutual-funds",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 64,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "What is the difference between direct and regular plans?",
+  "body": "A direct plan lets you invest directly with the mutual fund house or AMC without a third-party distributor, whereas a regular plan involves investing through a broker, distributor, or intermediary. Because no fees or commissions are paid to a distributor in a direct plan, its expense ratio is lower than that of a regular plan. The NAVs of regular and direct plans differ due to the difference in their expense ratios.",
+  "source": "sbimf.com/financial-planning-calculators",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 3,
+  "footer_ok": true
+ },
+ {
+  "id": 65,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "What is ELSS and what is its lock-in period?",
+  "body": "An ELSS (Equity-Linked Savings Scheme) is a mutual fund that invests primarily in equities and equity-related instruments and helps save taxes under Section 80C of the Income Tax Act. The lock-in period for ELSS funds is three years, during which you cannot redeem or withdraw your investment.",
+  "source": "kotakmf.com/Information/blogs/what-are-elss-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 66,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "How do I complete KYC for mutual fund investment?",
+  "body": "First-time Mutual Fund investors need to complete their KYC, which is a one-time process. You can either approach a distributor or investment advisor to help you complete the KYC verification or you could do e-KYC online.",
+  "source": "mutualfundssahihai.com/en/how-start-investing-mutual-fund-schemes",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 67,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "Can a SIP be stopped?",
+  "body": "Yes, a SIP can be stopped (cancelled) permanently. When a SIP is cancelled, all future instalments stop completely and a new SIP setup is required to start investing again.",
+  "source": "kotakmf.com/Information/blogs/why-did-sip-installment-failed",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 69,
+  "route": "App Trouble",
+  "status": "Ready",
+  "question": "I am unable to login to Groww",
+  "body": "I can't see your account or fix technical faults from here. Please update the app to the latest version, close and reopen it, check your internet connection, and try again. If it still fails, contact support from the Help section inside the app, or use the link below for help with complaints.",
+  "source": "mutualfundssahihai.com/en/how-lodge-complaint-sebi",
+  "footer": "Last updated: 20 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 3,
+  "footer_ok": true
+ },
+ {
+  "id": 70,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "Can you explain what exit load means?",
+  "body": "An exit load is a fee charged by a mutual fund when an investor redeems units before the specified holding period, and it is deducted from the redemption proceeds to discourage premature withdrawals.",
+  "source": "kotakmf.com/Information/blogs/exit-load-in-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 1,
+  "footer_ok": true
+ },
+ {
+  "id": 71,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "What does exit load mean for mutual funds?",
+  "body": "An exit load is a fee charged by a mutual fund when an investor redeems units before the specified holding period. The fee is deducted from the redemption proceeds.",
+  "source": "kotakmf.com/Information/blogs/exit-load-in-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 72,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "Explain exit load in mutual funds",
+  "body": "An exit load is a fee charged by a mutual fund when an investor redeems units before the specified holding period. It is deducted from the redemption proceeds and is calculated by applying the applicable exit load percentage to the redemption value. The purpose is to discourage premature withdrawals.",
+  "source": "kotakmf.com/Information/blogs/exit-load-in-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 3,
+  "footer_ok": true
+ },
+ {
+  "id": 73,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "exit load meaning in mutual funds",
+  "body": "An exit load is a fee charged by a mutual fund when an investor redeems units before the specified holding period. It is deducted from the redemption proceeds and is intended to discourage premature withdrawals.",
+  "source": "kotakmf.com/Information/blogs/exit-load-in-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ },
+ {
+  "id": 74,
+  "route": "Factual Lookup",
+  "status": "Ready",
+  "question": "How does exit load work in a mutual fund?",
+  "body": "An exit load is a fee charged by a mutual fund when an investor redeems units before the specified holding period. It is deducted from the redemption proceeds and is intended to discourage premature withdrawals.",
+  "source": "kotakmf.com/Information/blogs/exit-load-in-mutual-funds",
+  "footer": "Last updated: 06 Dec 2026 · Facts only, not investment advice.",
+  "sentences": 2,
+  "footer_ok": true
+ }
+]
