@@ -90,7 +90,11 @@ def boot() -> Runtime:
     # database the owner configured (DATABASE_URL secret) is never replaced.
     tmp = Path(tempfile.gettempdir())
     ours = {f"sqlite:///{(tmp / name).as_posix()}" for name in ("growwai.db", f"growwai-{DB_EPOCH}.db")}
-    if not os.environ.get("DATABASE_URL") or os.environ["DATABASE_URL"] in ours or os.environ.get("GW_DB_DEFAULT") == "1":
+    if (
+        not os.environ.get("DATABASE_URL")
+        or os.environ["DATABASE_URL"] in ours
+        or os.environ.get("GW_DB_DEFAULT") == "1"
+    ):
         os.environ["DATABASE_URL"] = f"sqlite:///{(tmp / f'growwai-{DB_EPOCH}.db').as_posix()}"
         os.environ["GW_DB_DEFAULT"] = "1"
     sys.path.insert(0, str(BACKEND))
@@ -228,7 +232,11 @@ def gate() -> Identity:
                 st.button("Sign in with Google", type="primary", on_click=st.login, width="stretch")
         if codes:
             with st.form("code_login", border=False):
-                code = st.text_input("Access code", type="password", placeholder="Access code")
+                # "new-password" stops the browser filling a saved password: autofill paints its own pale field, and the access code is
+                # something people paste, not a saved login
+                code = st.text_input(
+                    "Access code", type="password", placeholder="Access code", autocomplete="new-password"
+                )
                 if st.form_submit_button("Continue", width="stretch", type="primary" if not google else "secondary"):
                     if _locked_out():
                         st.error("Too many wrong codes. Wait a few minutes and try again.")
