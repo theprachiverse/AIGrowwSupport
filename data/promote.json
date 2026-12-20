@@ -39,6 +39,24 @@
       "kind": "help_article",
       "tier": 1,
       "reason": "User-approved 2026-12-18: one of five Groww links to be citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/stocks/searchable/is-intraday-trading-available-on-groww",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-20: Groww help article that directly answers a top support question (platform feature / payment methods / NFO timing) the corpus could not answer; citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/my-account/ma-bank-accounts/what-payment-methods-are-supported-on-groww-2",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-20: Groww help article that directly answers a top support question (platform feature / payment methods / NFO timing) the corpus could not answer; citable (tier 1) and listed on the Sources page. Exact URL only."
+    },
+    {
+      "url": "https://groww.in/help/mutual-funds/discoverable/i-have-invested-in-an-nfo-when-will-i-be-able-to-see-on-groww",
+      "kind": "help_article",
+      "tier": 1,
+      "reason": "User-approved 2026-12-20: Groww help article that directly answers a top support question (platform feature / payment methods / NFO timing) the corpus could not answer; citable (tier 1) and listed on the Sources page. Exact URL only."
     }
   ]
 }
