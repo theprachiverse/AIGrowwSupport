@@ -22,6 +22,20 @@ import numpy as np
 from app.retrieval.search import INDEX_DIR, OFFTOPIC
 
 
+def _fetch_dates(corpus_file: Path) -> dict[str, str]:
+    """url -> the day the page was last fetched or re-verified, from the corpus file. The file time of an index is the day it
+    was REBUILT, which would claim a page is fresh when it was only re-embedded."""
+    out: dict[str, str] = {}
+    if corpus_file.exists():
+        with open(corpus_file, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    d = json.loads(line)
+                    if d.get("url") and d.get("fetched_at"):
+                        out[d["url"]] = str(d["fetched_at"])[:10]
+    return out
+
+
 def build(src: Path, out: Path, max_tier: int) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
     vectors: list[np.ndarray] = []
@@ -29,6 +43,7 @@ def build(src: Path, out: Path, max_tier: int) -> dict[str, int]:
     sources: set[str] = set()
     for npy in sorted(glob.glob(str(src / "*.npy"))):
         stamp = datetime.fromtimestamp(Path(npy).stat().st_mtime).date().isoformat()
+        fetched = _fetch_dates(src.parent / "corpus" / (Path(npy).stem + ".jsonl"))
         with open(npy[:-4] + ".meta.jsonl", encoding="utf-8") as f:
             rows = [json.loads(line) for line in f if line.strip()]
         vecs = np.load(npy)
@@ -42,7 +57,7 @@ def build(src: Path, out: Path, max_tier: int) -> dict[str, int]:
         if keep:
             sources.add(Path(npy).stem)
         vectors.append(vecs[keep].astype(np.float16))
-        kept_rows += [{**rows[i], "as_of": stamp} for i in keep]
+        kept_rows += [{**rows[i], "as_of": fetched.get(rows[i]["url"], stamp)} for i in keep]
     if not kept_rows:
         raise SystemExit("nothing to bundle: no rows at or below the requested tier")
     np.save(out / "index.npy", np.vstack(vectors))
