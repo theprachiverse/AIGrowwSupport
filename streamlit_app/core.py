@@ -21,6 +21,7 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
+DB_EPOCH = "2026-12-20"  # bump to start a fresh demo database; rows made by older rules are not carried over
 
 
 class ApiError(Exception):
@@ -84,8 +85,14 @@ def boot() -> Runtime:
     os.environ.setdefault("MCP_MODE", "mock")  # nothing reaches Google unless MCP_MODE=live and MCP_URL are set
     os.environ.setdefault("PYTHONUNBUFFERED", "1")
     os.environ.setdefault("PLAY_STORE_FETCH", "true")  # a week with no stored reviews is read from the Play Store
-    if not os.environ.get("DATABASE_URL"):  # ephemeral SQLite: fine for a demo, resets when the host restarts the app
-        os.environ["DATABASE_URL"] = f"sqlite:///{(Path(tempfile.gettempdir()) / 'growwai.db').as_posix()}"
+    # Ephemeral SQLite: fine for a demo, resets when the host restarts the app. The file name carries DB_EPOCH, so a deploy that
+    # changes how answers or pulses are made starts an empty database instead of mixing in rows made by the old rules. A
+    # database the owner configured (DATABASE_URL secret) is never replaced.
+    tmp = Path(tempfile.gettempdir())
+    ours = {f"sqlite:///{(tmp / name).as_posix()}" for name in ("growwai.db", f"growwai-{DB_EPOCH}.db")}
+    if not os.environ.get("DATABASE_URL") or os.environ["DATABASE_URL"] in ours or os.environ.get("GW_DB_DEFAULT") == "1":
+        os.environ["DATABASE_URL"] = f"sqlite:///{(tmp / f'growwai-{DB_EPOCH}.db').as_posix()}"
+        os.environ["GW_DB_DEFAULT"] = "1"
     sys.path.insert(0, str(BACKEND))
 
     from app import auth, worker
