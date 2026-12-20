@@ -510,3 +510,28 @@ def test_a_huge_praise_theme_never_takes_a_top_three_slot_in_the_finished_run(
         biggest = max(themes, key=lambda t: t.review_count)
         assert biggest.review_count >= 400 and not biggest.is_top3 and biggest.rank == len(themes)
         assert [t.is_top3 for t in themes] == [True, True, True] + [False] * (len(themes) - 3)
+
+
+def test_rate_limited_providers_stop_the_run_for_a_retry_instead_of_failing_the_week(
+    factory, store, allowlist, script, csv_path, monkeypatch
+):
+    """Found live: with free-tier quotas used up the confusion step raised ProviderUnavailable and the week was marked
+    'failed: error in step confusion'. It is a wait, not a failure, and the finished steps are kept."""
+    from app.llm.providers import ProviderUnavailable
+
+    write_csv(csv_path, reviews(30))
+    real = weekly_loop.STEP_FUNCS["confusion"]
+
+    def limited(*_a, **_k):
+        raise ProviderUnavailable("groq rate limited, quota resets in 864s")
+
+    monkeypatch.setitem(weekly_loop.STEP_FUNCS, "confusion", limited)
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        assert run.status == "needs_attention" and "rate limited at step confusion" in run.attention_reason
+        assert run.step == "rank" and s.scalar(select(func.count()).select_from(Theme)) > 0  # earlier steps kept
+    monkeypatch.setitem(weekly_loop.STEP_FUNCS, "confusion", real)
+    assert go(factory, store, allowlist) == rid
+    with factory() as s:
+        assert s.get(WeeklyRun, rid).status == "awaiting_approval"
