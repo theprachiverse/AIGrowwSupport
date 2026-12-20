@@ -59,7 +59,7 @@ const attr = () => page.evaluate(() => document.documentElement.getAttribute('da
 const lumOf = (css) => { const m = css.match(/[\d.]+/g).map(Number); const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
 const contrastOf = (a, b) => { const [hi, lo] = [lumOf(a), lumOf(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 await goto(''); await sleep(1500);
-check('theme defaults to light', (await attr()) === 'light', await attr());
+check('with nothing saved the theme follows the system (this browser reports light)', (await attr()) === 'light' && (await page.evaluate(() => document.documentElement.getAttribute('data-gw-pref'))) === 'system', await attr());
 check('Material icons and Inter are loaded; the mono font is served (no emoji or fallback fonts)', await page.evaluate(async () => { await document.fonts.ready; const mono = await fetch('app/static/fonts/jetbrains-mono-latin.woff2'); return ['16px "Material Symbols Rounded"', '16px "Inter"'].every((f) => document.fonts.check(f)) && [...document.fonts].some((f) => f.family.includes('Inter') && f.status === 'loaded') && mono.ok; }));
 for (const mode of ['dark', 'light']) {
   if ((await attr()) !== mode) { await toggle(mode); await sleep(400); }
@@ -81,6 +81,40 @@ check('the chosen theme survives a reload', (await attr()) === 'light', await at
 await toggle('dark');
 await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.st-key-topnav'); await idle();
 check('a dark choice also survives a reload', (await attr()) === 'dark', await attr());
+// ---------------------------------------------------------------- follow the system theme, with a Light / Dark / System switch
+console.log('== system theme');
+const sysPage = async (scheme, saved) => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: scheme });
+  if (saved) await ctx.addInitScript((v) => { try { if (!sessionStorage.getItem('gw-seeded')) { localStorage.setItem('growwai-theme', v); sessionStorage.setItem('gw-seeded', '1'); } } catch (e) {} }, saved);
+  const pg = await ctx.newPage();
+  await pg.goto(`${URL}/`, { waitUntil: 'domcontentloaded' }); await pg.waitForSelector('.st-key-topnav', { timeout: 180000 }); await sleep(1500);
+  return pg;
+};
+const state = (pg) => pg.evaluate(() => ({ shown: document.documentElement.getAttribute('data-gw'), pref: document.documentElement.getAttribute('data-gw-pref'), saved: localStorage.getItem('growwai-theme'), bg: getComputedStyle(document.querySelector('[data-testid="stMain"]')).backgroundColor, pressed: [...document.querySelectorAll('.gw-seg button[aria-pressed="true"]')].map((b) => b.dataset.mode) }));
+const pressBtn = (pg, label) => pg.getByRole('button', { name: label }).click();
+let sp = await sysPage('dark', null);
+let st = await state(sp);
+check('dark system, nothing saved: the app opens dark and System is the pressed choice', st.shown === 'dark' && st.pref === 'system' && st.pressed.join() === 'system' && lumOf(st.bg) < 0.1, JSON.stringify(st));
+const paint = await sp.evaluate(() => { const r = document.documentElement; const was = r.getAttribute('data-gw'); r.removeAttribute('data-gw'); const dark = getComputedStyle(r).getPropertyValue('--gw-bg').trim(); r.setAttribute('data-gw', 'light'); const light = getComputedStyle(r).getPropertyValue('--gw-bg').trim(); r.setAttribute('data-gw', was); return { dark, light }; });
+check('no flash: before the script has set a theme a dark system already gets the dark palette, and Light still wins when chosen', paint.dark === '#0e1110' && paint.light === '#f7f7f4', JSON.stringify(paint));
+await pressBtn(sp, 'Light theme'); await sleep(400); st = await state(sp);
+check('dark system, Light chosen: Light wins and is remembered', st.shown === 'light' && st.saved === 'light' && st.pressed.join() === 'light' && lumOf(st.bg) > 0.8, JSON.stringify(st));
+await sp.reload({ waitUntil: 'domcontentloaded' }); await sp.waitForSelector('.st-key-topnav'); await sleep(1500); st = await state(sp);
+check('...and the Light choice survives a reload on a dark system', st.shown === 'light' && st.pref === 'light', JSON.stringify(st));
+await pressBtn(sp, 'Match the system theme'); await sleep(400); st = await state(sp);
+check('System goes back to following the dark system and forgets the saved choice', st.shown === 'dark' && st.pref === 'system' && st.saved === null && st.pressed.join() === 'system', JSON.stringify(st));
+await sp.emulateMedia({ colorScheme: 'light' }); await sleep(500); st = await state(sp);
+check('while on System the page follows the operating system live (dark to light)', st.shown === 'light' && st.pref === 'system', JSON.stringify(st));
+await pressBtn(sp, 'Dark theme'); await sleep(300); await sp.emulateMedia({ colorScheme: 'dark' }); await sp.emulateMedia({ colorScheme: 'light' }); await sleep(400); st = await state(sp);
+check('a manual Dark choice ignores later system changes', st.shown === 'dark' && st.pref === 'dark', JSON.stringify(st));
+await sp.context().close();
+sp = await sysPage('light', null); st = await state(sp);
+check('light system, nothing saved: the app opens light', st.shown === 'light' && st.pref === 'system' && lumOf(st.bg) > 0.8, JSON.stringify(st));
+await sp.context().close();
+sp = await sysPage('light', 'dark'); st = await state(sp);
+check('light system, Dark saved earlier: the saved choice wins', st.shown === 'dark' && st.pref === 'dark' && st.pressed.join() === 'dark', JSON.stringify(st));
+await shot('theme-saved-dark-on-light-system');
+await sp.context().close();
 // ---------------------------------------------------------------- the top navigation bar (there is no sidebar)
 console.log('== top bar');
 await goto(''); await sleep(800);

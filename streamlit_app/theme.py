@@ -379,14 +379,15 @@ def nav_label(text: str) -> None:
 
 
 def theme_switch(compact: bool = False) -> None:
-    """Light / Dark. aria-pressed starts at light (the default); assets/gw.js keeps it in step with the saved choice.
+    """Light / Dark / System. aria-pressed starts at System (the default); assets/gw.js keeps it in step with the saved choice.
     `compact` (the top bar) shows icons only; the buttons keep their aria-labels, so screen readers still name them."""
     head = "" if compact else '<div class="gw-side-lab">Appearance</div>'
-    light, dark = ("", "") if compact else ("Light", "Dark")
+    light, dark, system = ("", "", "") if compact else ("Light", "Dark", "System")
     st.html(
         f'<div>{head}<div class="gw-seg{" compact" if compact else ""}" role="group" aria-label="Theme">'
-        f'<button type="button" data-mode="light" aria-pressed="true" aria-label="Light theme" title="Light theme">{icon("light_mode", size=16)}{light}</button>'
-        f'<button type="button" data-mode="dark" aria-pressed="false" aria-label="Dark theme" title="Dark theme">{icon("dark_mode", size=16)}{dark}</button></div></div>'
+        f'<button type="button" data-mode="light" aria-pressed="false" aria-label="Light theme" title="Light theme">{icon("light_mode", size=16)}{light}</button>'
+        f'<button type="button" data-mode="dark" aria-pressed="false" aria-label="Dark theme" title="Dark theme">{icon("dark_mode", size=16)}{dark}</button>'
+        f'<button type="button" data-mode="system" aria-pressed="true" aria-label="Match the system theme" title="Match the system theme">{icon("computer", size=16)}{system}</button></div></div>'
     )
 
 

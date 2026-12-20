@@ -188,11 +188,22 @@ def test_both_themes_define_the_same_tokens():
     assert light == dark, f"light only: {sorted(light - dark)}; dark only: {sorted(dark - light)}"
 
 
-def test_light_is_the_default_theme():
+def test_light_tokens_are_the_base_and_system_is_the_default_choice():
     css = _css()
-    assert "color-scheme: light" in re.search(r":root\s*\{(.*?)\n\}", css, re.S).group(1)
+    assert "color-scheme: light" in re.search(r":root\s*\{(.*?)\n\}", css, re.S).group(1)  # nothing matches: light
     js = (ASSETS / "gw.js").read_text(encoding="utf-8")
-    assert 'read() || root.getAttribute("data-gw") || "light"' in js
+    assert 'return v === "light" || v === "dark" ? v : "system"' in js  # nothing saved, or junk saved: follow the system
+    assert 'matchMedia("(prefers-color-scheme: dark)")' in js and "data-gw-pref" in js
+
+
+def test_dark_system_gets_the_dark_palette_from_the_first_paint():
+    """The media-query copy of the dark tokens must stay identical to the data-gw=dark block, and must not apply once the
+    user has chosen Light (otherwise a dark system could never show the light theme)."""
+    css = _css()
+    media = re.search(r'@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-gw="light"\]\) \{(.*?)\n  \}', css, re.S)
+    assert media, "missing prefers-color-scheme block"
+    assert dict(re.findall(r"--gw-([a-z0-9-]+):\s*([^;]+);", media.group(1))) == _tokens(THEMES["dark"])
+    assert "color-scheme: dark" in media.group(1)
 
 
 @pytest.mark.parametrize("theme_name", list(THEMES))
@@ -219,7 +230,9 @@ def test_stylesheet_is_safe_to_send_through_st_html():
 
 
 def test_theme_switch_and_fonts_are_shipped():
-    assert 'data-mode="light"' in _theme_switch_html() and 'data-mode="dark"' in _theme_switch_html()
+    html = _theme_switch_html()
+    assert all(f'data-mode="{m}"' in html for m in ("light", "dark", "system"))
+    assert html.count('aria-pressed="true"') == 1 and 'data-mode="system" aria-pressed="true"' in html  # System starts pressed
     js = (ASSETS / "gw.js").read_text(encoding="utf-8")
     assert "growwai-theme" in js and "data-gw" in js
     for f in ("inter-latin.woff2", "jetbrains-mono-latin.woff2"):

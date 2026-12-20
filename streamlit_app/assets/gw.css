@@ -1,6 +1,6 @@
 /* GrowwAI Support & Feedback Hub: design system for the Streamlit app.
 
-   Structure: tokens (light is the default; html[data-gw="dark"] is a separately tuned dark palette), then base and layout,
+   Structure: tokens (light is the default; html[data-gw="dark"], or a dark system with no explicit Light, is a separately tuned dark palette), then base and layout,
    sidebar, page furniture, components, and last the overrides that make Streamlit's own widgets follow the tokens.
    Class prefix gw- is our markup; st-key-* are Streamlit containers we give a key so they can be styled.
 
@@ -81,6 +81,42 @@ html[data-gw="dark"] {
   --gw-shadow-md: none;
   --gw-pop-shadow: 0 14px 36px rgba(0, 0, 0, .6);
   --gw-scrim: rgba(0, 0, 0, .6);
+}
+
+/* Same dark palette for someone whose system is dark and who has not picked Light: it applies from the first paint, before
+   gw.js has set data-gw (so there is no flash of light). Keep it identical to the block above; a test checks the tokens. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-gw="light"]) {
+    color-scheme: dark;
+    --gw-bg: #0e1110;
+    --gw-bg-side: #0a0d0c;
+    --gw-surface: #151918;
+    --gw-surface-2: #1b201f;
+    --gw-surface-3: #262c2a;
+    --gw-border: #242a28;
+    --gw-border-strong: #343c39;
+    --gw-text: #ecefec;
+    --gw-text-2: #a6aea9;
+    --gw-text-3: #8b938e;
+    --gw-accent: #36a698;
+    --gw-accent-hover: #4bb9ab;
+    --gw-accent-text: #66cfc1;
+    --gw-on-accent: #04211d;
+    --gw-accent-soft: rgba(63, 179, 164, .12);
+    --gw-accent-line: rgba(63, 179, 164, .34);
+    --gw-ok: #6fc67f;    --gw-ok-soft: rgba(111, 198, 127, .12);  --gw-ok-text: #93d9a0;
+    --gw-warn: #e5a54b;  --gw-warn-soft: rgba(229, 165, 75, .13); --gw-warn-text: #efc27f;
+    --gw-err: #ee7b6c;   --gw-err-soft: rgba(238, 123, 108, .13); --gw-err-text: #f4a094;
+    --gw-info: #8ea5c6;  --gw-info-soft: rgba(142, 165, 198, .14); --gw-info-text: #b3c4dd;
+    --gw-bar: #3fb3a4;   --gw-bar-dim: #3b4542;
+    --gw-nav-active: #1d2322;
+    --gw-mark-bg: #3fb3a4;
+    --gw-shadow-sm: none;
+    --gw-shadow-md: none;
+    --gw-pop-shadow: 0 14px 36px rgba(0, 0, 0, .6);
+    --gw-scrim: rgba(0, 0, 0, .6);
+  }
+  :root:not([data-gw="light"]) .gw-mark { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304211d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12.5h3.6l2.4-6.2 4 12 2.6-5.8H21'/%3E%3C/svg%3E"); box-shadow: none; }
 }
 
 /* ------------------------------------------------------------------ base */
@@ -177,7 +213,7 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
 .gw-fw { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gw-text-2); line-height: 1.3; }
 .gw-fw .gw-i { font-size: 16px; color: var(--gw-ok-text); }
 .gw-side-lab { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--gw-text-3); margin-bottom: 6px; }
-.gw-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border: 1px solid var(--gw-border); border-radius: var(--gw-r-sm); background: var(--gw-surface-3); }
+.gw-seg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; padding: 3px; border: 1px solid var(--gw-border); border-radius: var(--gw-r-sm); background: var(--gw-surface-3); }
 .gw-seg button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; border-radius: 6px;
   font-size: 12.5px; font-weight: 550; color: var(--gw-text-2); cursor: pointer; transition: background .12s, color .12s; }
 .gw-seg button:hover { color: var(--gw-text); }
@@ -553,7 +589,7 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
 .st-key-topnav a[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { display: none; }
 .st-key-topnav a[data-testid="stPageLink-NavLink"]:hover { color: var(--gw-text) !important; background: var(--gw-surface-2); text-decoration: none !important; }
 .st-key-topnav .gw-fw { white-space: nowrap; }
-.gw-seg.compact { grid-template-columns: auto auto; }
+.gw-seg.compact { grid-template-columns: auto auto auto; }
 .gw-seg.compact button { width: 30px; padding: 0; }
 .st-key-topnav button[data-testid="stPopoverButton"] { min-height: 34px; padding: 0 12px 0 8px; }
 .st-key-acct { gap: .75rem !important; }
