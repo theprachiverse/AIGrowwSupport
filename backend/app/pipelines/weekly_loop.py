@@ -188,6 +188,7 @@ def step_cluster(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
     stats = dict(run.stats)
     stats["terms"] = {}
     stats["themes"] = len(themes)
+    made: list[tuple[Theme, float]] = []
     for i, t in enumerate(themes, 1):
         th = Theme(
             weekly_run_id=ctx.run_id,
@@ -202,7 +203,42 @@ def step_cluster(s: Session, ctx: Ctx, run: WeeklyRun) -> None:
         stats["terms"][str(th.id)] = t.top_terms
         for m, d in zip(t.members, t.distances, strict=True):
             s.add(ThemeReview(theme_id=th.id, review_id=rows[m].id, distance=d))
+        made.append((th, _mean_rating_of([rows[m].rating for m in t.members])))
+    stats.update(_count_short_reviews(s, ctx, made))
     run.stats = stats
+
+
+SHORT_PRAISE_MIN_RATING = 4
+SHORT_DISTANCE = 2.0  # the largest cosine distance: a short review sorts after every real member of its theme
+
+
+def _mean_rating_of(ratings: list[int | None]) -> float:
+    rs = [float(r) for r in ratings if r]
+    return sum(rs) / len(rs) if rs else 3.0
+
+
+def _count_short_reviews(s: Session, ctx: Ctx, made: list[tuple[Theme, float]]) -> dict[str, int]:
+    """Account for the reviews under 4 words instead of dropping them.
+
+    Measured on a real week: 97% of them are 4-5 star praise ("good app", "nice") and the few low-rated ones ("slow",
+    "worst") sit too close to every theme in embedding space to be placed reliably. So short reviews rated 4-5 are
+    counted in the praise theme (the one with the highest mean rating, if that is at least 4); short reviews rated 1-3
+    stay unthemed and are reported separately. Short reviews never reach a prompt: `_theme_reviews` skips them."""
+    short = [r for r in ingest.reviews_for_week(s, ctx.iso_year, ctx.iso_week) if not is_substantive(str(r.text))]
+    praise = [r for r in short if (r.rating or 0) >= SHORT_PRAISE_MIN_RATING]
+    best = max(made, key=lambda m: m[1], default=None)
+    counted = 0
+    if best is not None and best[1] >= SHORT_PRAISE_MIN_RATING and praise:
+        for r in praise:
+            s.add(ThemeReview(theme_id=best[0].id, review_id=r.id, distance=SHORT_DISTANCE))
+        best[0].review_count += len(praise)
+        counted = len(praise)
+    s.flush()
+    return {
+        "short_praise": counted,
+        "short_excluded": len(short) - counted,
+        "reviews_analysed": sum(t.review_count for t, _ in made),
+    }
 
 
 def _theme_reviews(s: Session, theme_id: int, limit: int) -> list[tuple[int, str]]:
@@ -211,9 +247,9 @@ def _theme_reviews(s: Session, theme_id: int, limit: int) -> list[tuple[int, str
         .join(ThemeReview, ThemeReview.review_id == Review.id)
         .where(ThemeReview.theme_id == theme_id)
         .order_by(ThemeReview.distance)
-        .limit(limit)
+        .limit(limit * 2)  # short reviews (counted in the praise theme) sort last; they never reach a prompt
     )
-    return [(int(i), str(t)) for i, t in s.execute(q)]
+    return [(int(i), str(t)) for i, t in s.execute(q) if is_substantive(str(t))][:limit]
 
 
 MERGE_MAX_MEAN_RATING = 3.5  # only complaint themes merge; praise is never folded into a complaint
@@ -359,9 +395,10 @@ def render_pulse(
     st = run.stats
     low = " · low review volume" if st.get("low_volume") else ""
     short_low = f", {st['short_low_rated']} of them rated 1-3 stars" if st.get("short_low_rated") else ""
+    counted = f"{st['short_praise']} short praise counted in the praise theme, " if st.get("short_praise") else ""
     out = [
         f"Groww Weekly Product Pulse: Week {run.iso_week}, {week_range(run.iso_year, run.iso_week)}",
-        f"Reviews analysed: {st['reviews']} ({st['short_excluded']} too short to theme{short_low}) · Themes: {st.get('themes', len(top))}{low}", "", "Top themes",
+        f"Reviews analysed: {st['reviews']} ({counted}{st['short_excluded']} too short to theme{short_low}) · Themes: {st.get('themes', len(top))}{low}", "", "Top themes",
     ]  # fmt: skip
     out += [
         f"{i}. {t.label} ({t.review_count} reviews): {line}"

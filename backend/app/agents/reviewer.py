@@ -19,10 +19,22 @@ from app.scope.validators import count_sentences, count_urls, footer_ok, numbers
 from .prompts import load
 
 ANSWER_ROUTES = ("FACTUAL_LOOKUP", "CANONICAL_REUSE")
-POLICY_CODES = {
-    "implicit_advice", "suitability", "comparative", "forward_looking", "banned_phrase", "pii_in_draft", "source_not_allowed",
-}  # fmt: skip
-FIXABLE_CODES = {"too_long", "unsupported_number", "url_in_body"}
+POLICY_CODES = {"suitability", "comparative", "pii_in_draft", "source_not_allowed"}
+# Wording problems the drafter can usually fix: one regeneration with the reviewer's message, and only then a refusal
+# (forward_looking, implicit_advice) or a not-covered reply (unsupported_claim). The regenerated draft goes through the
+# whole review again, so nothing ships that the reviewer still flags. Found live: "how does expense ratio affect
+# returns" was refused outright because one sentence said a high ratio "drags on returns". Suitability, comparison and
+# PII and source checks are never retried: they refuse at once. A banned phrase gets the same single rewrite.
+FIXABLE_CODES = {
+    "too_long",
+    "unsupported_number",
+    "url_in_body",
+    "banned_phrase",
+    "forward_looking",
+    "implicit_advice",
+    "unsupported_claim",
+}
+REFUSE_IF_STILL_FLAGGED = {"banned_phrase", "forward_looking", "implicit_advice"}
 INFO_CODES = {"user_asked_for_advice", "pii_redacted"}
 
 
@@ -60,11 +72,17 @@ class ReviewOutcome:
             return "model_refused"
         if c & POLICY_CODES:
             return "refuse_advice"
-        if "unsupported_claim" in c:
-            return "not_covered"
         if c & FIXABLE_CODES:
             return "regenerate"
         return "ready"
+
+    @property
+    def final_action(self) -> Literal["ready", "refuse_advice", "not_covered", "model_refused"]:
+        """The action once the one regeneration has been spent: whatever is still fixable is no longer fixed."""
+        a = self.action
+        if a != "regenerate":
+            return a
+        return "refuse_advice" if self.codes & REFUSE_IF_STILL_FLAGGED else "not_covered"
 
 
 def deterministic_flags(draft: RenderedDraft, route: str, chunk_texts: list[str], allowlist: Allowlist) -> list[Flag]:
@@ -76,7 +94,13 @@ def deterministic_flags(draft: RenderedDraft, route: str, chunk_texts: list[str]
     if not allowlist.is_allowed(draft.citation_url):
         flags.append(Flag("source_not_allowed", "validator", "Citation is not on the allowlist"))
     if output_banned(draft.body):
-        flags.append(Flag("banned_phrase", "validator", "Banned phrase in body"))
+        flags.append(
+            Flag(
+                "banned_phrase",
+                "validator",
+                "Contains evaluative or return-implying wording: state only the neutral facts",
+            )
+        )
     if not footer_ok(draft.footer):
         flags.append(Flag("footer_invalid", "validator", "Footer format"))
     if route in ANSWER_ROUTES and numbers_grounded([draft.body], chunk_texts):

@@ -347,3 +347,33 @@ def test_other_questions_are_not_swallowed_by_the_app_trouble_route(text):
 def test_app_trouble_never_overrides_an_advice_refusal(factory, store, allowlist, script):
     _, d, _ = run(factory, store, allowlist, "I can't log in. Should I invest in a different fund meanwhile?")
     assert d.route == "REFUSE_ADVICE"
+
+
+def _flag_once(code):
+    """A reviewer that flags the first draft and passes the regenerated one."""
+    calls = {"n": 0}
+
+    def review(_d):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"compliant": False, "flags": [{"code": code, "message": "reword it"}]}
+        return {"compliant": True, "flags": []}
+
+    return review
+
+
+@pytest.mark.parametrize("code", ["forward_looking", "implicit_advice", "unsupported_claim"])
+def test_a_fixable_wording_flag_gets_one_regeneration_before_any_refusal(factory, store, allowlist, script, code):
+    script.review = _flag_once(code)
+    _, d, flags = run(factory, store, allowlist)
+    assert d.route == "FACTUAL_LOOKUP" and d.status == "ready" and flags == {}
+    assert script.calls.count("rag") >= 2  # the answer was regenerated once
+
+
+def test_forward_looking_that_survives_the_regeneration_is_refused(factory, store, allowlist, script):
+    script.review = lambda d: {
+        "compliant": False,
+        "flags": [{"code": "forward_looking", "message": "predicts returns"}],
+    }
+    _, d, flags = run(factory, store, allowlist)
+    assert d.route == "REFUSE_ADVICE" and d.status == "flagged" and "forward_looking" in flags

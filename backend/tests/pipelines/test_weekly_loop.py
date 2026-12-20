@@ -423,7 +423,9 @@ def test_empty_week_is_read_from_the_play_store_when_fetching_is_on(
 
     write_csv(csv_path, [["x", "2026-01-05", "2026-W02", "5", "great app for investing in funds", "1"]])
     monkeypatch.setattr(settings, "play_store_fetch", True)
-    monkeypatch.setattr(collector, "collect", lambda start, end, **kw: ([dict(zip(COLS, r, strict=True)) for r in reviews(30)], {}))
+    monkeypatch.setattr(
+        collector, "collect", lambda start, end, **kw: ([dict(zip(COLS, r, strict=True)) for r in reviews(30)], {})
+    )
     rid = go(factory, store, allowlist)
     with factory() as s:
         run = s.get(WeeklyRun, rid)
@@ -445,3 +447,41 @@ def test_a_play_store_failure_is_reported_not_raised(factory, store, allowlist, 
     with factory() as s:
         run = s.get(WeeklyRun, rid)
         assert run.status == "needs_attention" and "could not read the Play Store" in run.attention_reason
+
+
+def test_short_praise_is_counted_in_the_praise_theme_and_never_reaches_a_prompt(
+    factory, store, allowlist, script, csv_path
+):
+    praise = [
+        [
+            f"g{i}",
+            DAYS[i % 7],
+            "2026-W49",
+            5,
+            f"Great app and very smooth to use for my monthly investing number {i}",
+            "1.0",
+        ]
+        for i in range(30)
+    ]
+    short_praise = [[f"p{i}", DAYS[i % 7], "2026-W49", 5, "good app", "1.0"] for i in range(10)]
+    short_low = [[f"s{i}", DAYS[i % 7], "2026-W49", 1, "fraud app", "1.0"] for i in range(3)]
+    write_csv(csv_path, reviews(30, extra=praise + short_praise + short_low))
+    rid = go(factory, store, allowlist)
+    with factory() as s:
+        run = s.get(WeeklyRun, rid)
+        st = run.stats
+        assert (st["reviews"], st["clustered"]) == (163, 150)
+        assert (st["short_praise"], st["short_excluded"], st["short_low_rated"]) == (10, 3, 3)
+        assert st["reviews_analysed"] == 160  # every theme member, including the counted short praise
+        themes = s.scalars(select(Theme).where(Theme.weekly_run_id == rid)).all()
+        praise_theme = max(themes, key=lambda t: t.review_count)
+        assert praise_theme.review_count == 40
+        short_ids = set(s.scalars(select(Review.id).where(Review.external_review_id.like("p%"))))
+        assert len(short_ids) == 10
+        in_praise = set(s.scalars(select(ThemeReview.review_id).where(ThemeReview.theme_id == praise_theme.id)))
+        assert short_ids <= in_praise
+        assert all(
+            rid_ not in {i for i, _ in weekly_loop._theme_reviews(s, praise_theme.id, 500)} for rid_ in short_ids
+        )
+        body = s.scalars(select(Pulse)).one().body
+        assert "10 short praise counted in the praise theme, 3 too short to theme, 3 of them rated 1-3 stars" in body

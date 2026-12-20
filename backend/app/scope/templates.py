@@ -4,6 +4,7 @@ Every route renders a body, exactly ONE citation link and a footer, so one valid
 Template links come from config/policy.yaml `template_links` and must be allowlisted.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -50,6 +51,28 @@ class RenderedDraft:
     footer: str
 
 
+_TITLE_MAX = 70
+
+
+def clean_title(title: str) -> str:
+    """A document title made safe to list inside one sentence.
+
+    Page titles carry '?', '!', '. ' and leading '::', each of which the sentence counter reads as a sentence end: a
+    not-covered reply listing "How can i Stop my SIP in Mutual Fund? Easy 5 steps" came out as 4 sentences against the
+    cap of 3. Dashes keep the words and remove the stops."""
+    t = re.sub(r"\s+", " ", title).strip()
+    t = re.sub(r"^[\W_]+", "", t)  # leading '::', '|', quotes
+    t = re.sub(r"\s*[?!]+(?=\s*(\||$))", "", t)  # a closing mark: "Stop my SIP? | Groww" -> "Stop my SIP | Groww"
+    t = re.sub(r"\s*[?!]+\s*", " – ", t)  # a mark inside a title
+    t = re.sub(r"\.(?=\s|$)\s*", " – ", t)  # a full stop inside a title
+    t = re.sub(r"(\s*–\s*)+$", "", t).strip(" |:;,")
+    if len(t) > _TITLE_MAX:
+        t = (
+            t[:_TITLE_MAX].rsplit(" ", 1)[0].rstrip(" |:;,–-")
+        )  # cut on a word; titles are separated by ';' so no ellipsis
+    return t
+
+
 def footer_for(d: date) -> str:
     return FOOTER.format(date=d.strftime("%d %b %Y"))
 
@@ -64,7 +87,8 @@ def render_template(
 ) -> RenderedDraft:
     pol = policy or get_policy()
     if route == "FALLBACK_NOT_COVERED":
-        listed = "; ".join((docs or [])[:3]) or "the official corpus"
+        titles = [c for c in (clean_title(d) for d in (docs or [])) if c]
+        listed = "; ".join(dict.fromkeys(titles[:3])) or "the official corpus"
         body = NOT_COVERED.format(docs=listed)
     elif route == "MODEL_REFUSED":
         body = MODEL_REFUSED

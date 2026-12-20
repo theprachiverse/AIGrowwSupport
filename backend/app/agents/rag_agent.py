@@ -85,6 +85,15 @@ class RagResult:
     pii_skipped: int = 0  # chunks withheld from the model because the PII firewall would have blocked the prompt
 
 
+def _on_host(url: str, host: str) -> bool:
+    h = (urlsplit(url).hostname or "").lower()
+    return h == host or h.endswith("." + host)
+
+
+def _asks_about_groww(question: str) -> bool:
+    return "groww" in question.lower()
+
+
 def _pii_free(text: str) -> bool:
     return not find_pii(normalize(text))
 
@@ -99,14 +108,14 @@ class Toolbox:
 
     def __init__(self, store: Any, allowlist: Allowlist) -> None:
         self.store, self.allow = store, allowlist
-        self.docs: set[str] = set()
+        self.docs: dict[str, None] = {}  # titles in the order they were retrieved: best match first
         self.seen: dict[str, Hit] = {}
         self.pii_skipped = 0
 
     def _show(self, hits: list[Hit]) -> list[Hit]:
         ok = [h for h in hits if self.allow.is_allowed(h.url)]
         for h in ok:
-            self.docs.add(h.title)
+            self.docs.setdefault(h.title)
             self.seen[h.chunk_id] = h
         return ok
 
@@ -124,9 +133,13 @@ class Toolbox:
                 break
         return self._show(out)
 
-    def prefetch(self, query: str, scheme: str | None = None) -> str:
-        """The best chunks for `query`, ready to paste into the first prompt ('' when nothing usable)."""
-        hits = self._visible(self.store.search(query, k=8, scheme=scheme), PREFETCH_CHARS, PREFETCH_CHUNKS)
+    def prefetch(self, query: str, scheme: str | None = None, *, prefer_host: str | None = None) -> str:
+        """The best chunks for `query`, ready to paste into the first prompt ('' when nothing usable).
+        With `prefer_host`, chunks from that host (and its subdomains) come first, in their own ranking order."""
+        found = self.store.search(query, k=8, scheme=scheme)
+        if prefer_host:  # stable: only moves the host's chunks ahead of the rest
+            found = sorted(found, key=lambda h: not _on_host(h.url, prefer_host))
+        hits = self._visible(found, PREFETCH_CHARS, PREFETCH_CHUNKS)
         return "\n\n".join(f"[chunk_id: {h.chunk_id}] {h.title}\n{h.text[:PREFETCH_CHARS]}" for h in hits)
 
     def context(
@@ -185,7 +198,7 @@ class Toolbox:
             return json.dumps({"chunk_id": h.chunk_id, "title": h.title, "text": h.text,
                                "neighbours": [n.text[:600] for n in shown]})  # fmt: skip
         if name == "report_insufficient":
-            self.docs.update(str(d) for d in args.get("docs_searched", []))
+            self.docs.update(dict.fromkeys(str(d) for d in args.get("docs_searched", [])))
             return "recorded"
         return "unknown tool"
 
@@ -259,7 +272,9 @@ def answer(
     user = f"Question: {question}\nTopic: {cls.topic}\nContext: {context}"
     prefetched = 0
     if route == "FACTUAL_LOOKUP":
-        found = tb.prefetch(qtext, cls.scheme)
+        # a question about the platform itself ("what fees does Groww charge") is answered from the platform's own pages,
+        # not from a fund house's scheme document that happens to mention fees
+        found = tb.prefetch(qtext, cls.scheme, prefer_host="groww.in" if _asks_about_groww(question) else None)
         if found:
             prefetched = found.count("[chunk_id: ")
             user += (
@@ -292,7 +307,7 @@ def answer(
                 status="not_covered", answer_sentences=[], citation_chunk_id=None, claims=[], docs_searched=[]
             )
     assert ans is not None
-    ans.docs_searched = sorted(set(ans.docs_searched) | tb.docs)
+    ans.docs_searched = list(dict.fromkeys([*tb.docs, *ans.docs_searched]))  # retrieval order, not alphabetical
     final_route: Route = route if ans.status == "answered" else "FALLBACK_NOT_COVERED"
     cited = tb.seen.get(ans.citation_chunk_id or "")
     return RagResult(

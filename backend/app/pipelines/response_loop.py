@@ -145,8 +145,8 @@ def run_pipeline(
             reviewer.Flag("pii_blocked", "privacy", "Answer withheld: it contained personal-data patterns")
         )
 
-    if not refused and rev.action in ("refuse_advice", "not_covered", "regenerate"):
-        action = "not_covered" if rev.action == "regenerate" else rev.action  # still failing after one retry
+    if not refused and rev.final_action in ("refuse_advice", "not_covered"):
+        action = rev.final_action  # a fixable problem that survived the one regeneration
         draft, route = _safe_template(action, today)
         if action == "not_covered" and rag is not None:
             draft = render_template("FALLBACK_NOT_COVERED", today, docs=rag.answer.docs_searched)

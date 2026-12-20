@@ -71,6 +71,8 @@ output_banned:
   - '\b(is|are)\s+better\s+than\b'
   - '\bsuitable\s+for\s+(you|your)\b'
   - '\bbuy\s+now\b'
+  - '\b(likely|expected|potential)\s+returns?\b'
+  - '\bbetter\s+(it\s+is\s+)?for\s+(the\s+)?investors?\b'
 
 # One link per template (must be in the allowlist). Dev defaults point at tier-1 official education pages;
 # the owner replaces these with Groww help URLs in sources.yaml (Docs/backlog.md section F).
