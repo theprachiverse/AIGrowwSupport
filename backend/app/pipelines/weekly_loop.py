@@ -36,8 +36,7 @@ from app.db.models import (
     WeeklyRun,
 )
 from app.jobs.handlers import register
-from app.llm.client import LLMRefusal
-from app.llm.providers import ProviderUnavailable
+from app.llm.client import LLMRefusal, LLMUnavailable
 from app.pipelines import connect
 from app.pipelines.weekly import ingest
 from app.pipelines.weekly.cluster import PRAISE_MEAN_RATING, cluster_reviews, is_substantive, rank_score
@@ -667,7 +666,7 @@ def _run_weekly(
                 run = _run(s, run_id)
                 run.status, run.attention_reason = "needs_attention", f"model refused at step {name}"
             return run_id
-        except ProviderUnavailable:
+        except LLMUnavailable:
             # every model provider is rate limited or down (free-tier quotas): not a bug and not a failed week. The finished steps
             # are kept, so running the same week again resumes at this step.
             with factory() as s, s.begin():

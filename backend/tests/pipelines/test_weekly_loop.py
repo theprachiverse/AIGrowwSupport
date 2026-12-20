@@ -517,13 +517,13 @@ def test_rate_limited_providers_stop_the_run_for_a_retry_instead_of_failing_the_
 ):
     """Found live: with free-tier quotas used up the confusion step raised ProviderUnavailable and the week was marked
     'failed: error in step confusion'. It is a wait, not a failure, and the finished steps are kept."""
-    from app.llm.providers import ProviderUnavailable
+    from app.llm.client import LLMUnavailable
 
     write_csv(csv_path, reviews(30))
     real = weekly_loop.STEP_FUNCS["confusion"]
 
     def limited(*_a, **_k):
-        raise ProviderUnavailable("groq rate limited, quota resets in 864s")
+        raise LLMUnavailable("groq rate limited, quota resets in 864s")
 
     monkeypatch.setitem(weekly_loop.STEP_FUNCS, "confusion", limited)
     rid = go(factory, store, allowlist)
