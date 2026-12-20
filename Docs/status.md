@@ -8,6 +8,10 @@
 
 **What has still never run:** the Docker image build and `docker compose` (no Docker on this machine; Railway builds the image in its cloud); CI on GitHub; Google sign-in from a deployed Vercel domain (the client id and secret are not set); the Railway pgvector template. Live Docs/Gmail writes were verified on 2026-12-18 over stdio; the new HTTP transport to the MCP server is tested against a real Streamable-HTTP server, not against the deployed one.
 
+## Deployed state (2026-12-20)
+
+Live on Streamlit Community Cloud (`https://aigrowwsupport-fxhr5d9d5han8fjtykynyq.streamlit.app/`), checked end to end by a headless browser after the last reboot: all five pages load, the "Weeks at a glance" chart, Week-over-Week comparison, Trace dialog, pulse (themes, three verbatim quotes, three actions, 235/250 words) and Approvals (22 awaiting) work, and the dark theme applies. Tests: backend 508 passed (2 documented xfails), Streamlit 61 passed, browser UI suite 36/36, evals 41 passed. Added since 2026-12-19: Week-over-Week, weeks chart, New revision, send confirmation with editable recipients (migration 0004), rate-limit handling (`needs_attention`), top navigation. Submission documents: `Docs/evals-report.md`, `Docs/source-manifest.md`, `Docs/demo-5min.md`. Not verified live: sending an email (off by default; needs `GMAIL_SEND_ENABLED` and live MCP secrets set by the owner), and any live-model answer quality (free quotas exhausted).
+
 ## Phase table
 
 | Phase | Name | Status | Evidence / what is left |

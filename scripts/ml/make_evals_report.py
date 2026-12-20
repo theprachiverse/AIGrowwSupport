@@ -40,6 +40,12 @@ out = [
     "How to reproduce: `make eval` (Part 2, no model calls, no quota), then "
     "`cd backend && GMAIL_SEND_ENABLED=false uv run python ../scripts/ml/make_evals_report.py` (this file).",
     "",
+    "> **Read this first (limitations).** Part 2 runs the real app code with a *scripted stand-in model*, so it proves the plumbing, "
+    "the deterministic guards, the privacy firewall and the approval gate, not the quality of live-model answers: the free model quotas were "
+    "used up, so no live answer-quality score is claimed. Samples are small (48 retrieval questions, 35 refusal prompts, 15 sampled claims): "
+    "a smoke-level signal, not statistical confidence. One OTP format is a known, documented redaction gap. No HDFC scheme pages are in the "
+    "corpus (the site blocked collection).",
+    "",
     "## Part 1: Golden dataset (retrieval)",
     "",
     f"{n} questions (`data/eval/questions.jsonl`). A question passes when one of the top 5 official pages contains the expected "
