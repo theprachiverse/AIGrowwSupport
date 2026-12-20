@@ -592,3 +592,16 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
 
 /* the x on a selected tag (recipients in the send dialog, filters) must follow the tag text colour, not Streamlit's grey */
 [data-tag] button, [data-tag] button svg { color: var(--gw-on-accent) !important; opacity: .95; }
+
+/* multiselect (recipients in the send dialog): Streamlit 1.68 draws it with its own light surfaces, so field, input and
+   suggestion list take the theme colours here. Both themes use the same variables, nothing is dark-only. */
+[data-testid="stMultiSelect"] [role="group"] { background: var(--gw-surface-2) !important; border: 1px solid var(--gw-border-strong) !important; border-radius: var(--gw-r-sm) !important; color: var(--gw-text); }
+[data-testid="stMultiSelect"] [role="group"]:focus-within { border-color: var(--gw-accent) !important; }
+[data-testid="stMultiSelect"] [data-testid="stMultiSelectTagsContainer"] { background: transparent !important; }
+[data-testid="stMultiSelect"] input { color: var(--gw-text) !important; -webkit-text-fill-color: var(--gw-text); caret-color: var(--gw-text); background: transparent !important; }
+[data-testid="stMultiSelect"] input::placeholder { color: var(--gw-text-3) !important; -webkit-text-fill-color: var(--gw-text-3); opacity: 1; }
+[data-testid="stMultiSelect"] [role="group"] svg { color: var(--gw-text-3); }
+[data-testid="stMultiSelectDropdown"] { background: var(--gw-surface) !important; color: var(--gw-text) !important; border: 1px solid var(--gw-border-strong) !important; border-radius: var(--gw-r) !important; box-shadow: var(--gw-pop-shadow) !important; overflow: hidden; }
+[data-testid="stMultiSelectDropdown"] [role="listbox"], [data-testid="stMultiSelectDropdown"] [role="presentation"] { background: transparent !important; color: var(--gw-text) !important; }
+[data-testid="stMultiSelectDropdown"] [role="option"] { color: var(--gw-text) !important; -webkit-text-fill-color: var(--gw-text); background: transparent !important; }
+[data-testid="stMultiSelectDropdown"] [role="option"]:hover, [data-testid="stMultiSelectDropdown"] [role="option"][data-focused], [data-testid="stMultiSelectDropdown"] [role="option"][aria-selected="true"] { background: var(--gw-surface-2) !important; }
