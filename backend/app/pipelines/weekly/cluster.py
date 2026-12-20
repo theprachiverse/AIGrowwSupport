@@ -18,6 +18,9 @@ MAX_THEMES = 5
 MAX_NEGATIVE_THEMES = MAX_THEMES - 1  # the praise group takes the fifth slot
 MIN_WORDS = 4
 NEGATIVE_MAX_RATING = 3
+PRAISE_MEAN_RATING = (
+    3.5  # a theme whose reviews average above this is praise (same bound the weekly loop uses to merge)
+)
 MIN_NEGATIVE_TO_SPLIT = 12  # below this the split would leave themes too thin; cluster everything together
 
 
@@ -86,7 +89,10 @@ def cluster_reviews(X: np.ndarray, texts: list[str], ratings: list[int | None]) 
         labels = choose_labels(Xn)
         groups = [[i for i, label in enumerate(labels) if label == lab] for lab in sorted(set(labels.tolist()))]
     themes = [(_theme(Xn, g, texts), _mean_rating(g, ratings)) for g in groups]
-    themes.sort(key=lambda t: -rank_score(len(t[0].members), t[1]))
+    # A praise theme never outranks a complaint theme, however large: in a week where 85% of reviews are praise its volume would
+    # beat every real problem and the pulse would report "users like the app". Praise only fills a top-3 slot when there are
+    # fewer than three complaint themes.
+    themes.sort(key=lambda t: (t[1] > PRAISE_MEAN_RATING, -rank_score(len(t[0].members), t[1])))
     return [t for t, _ in themes]
 
 

@@ -63,3 +63,14 @@ def test_pulse_theme_lines_in_the_wrong_order_are_detected() -> None:
     ]
     assert misaligned_theme_lines(top, swapped)
     assert misaligned_theme_lines(top, ordered) == []
+
+
+def test_praise_never_outranks_small_complaint_themes_even_when_it_is_most_reviews():
+    """Found live on week 46: 632 of 713 reviews were praise, so its volume beat three real complaint themes of 50, 20 and 11
+    reviews and took a top-3 slot ("Top 3 cover 98% of reviews")."""
+    rng = np.random.default_rng(2)
+    X = np.vstack([_blob(0, 50, rng), _blob(1, 20, rng), _blob(2, 14, rng), _blob(3, 600, rng)])
+    ratings = [1] * 50 + [2] * 20 + [1] * 14 + [5] * 600
+    themes = cluster_reviews(X, [f"review text number {i} about topic" for i in range(len(ratings))], ratings)
+    assert all(all(ratings[m] <= 3 for m in t.members) for t in themes[:3])
+    assert all(ratings[m] >= 4 for m in themes[-1].members) and len(themes[-1].members) == 600
