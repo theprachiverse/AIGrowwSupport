@@ -116,6 +116,27 @@ check('light system, Dark saved earlier: the saved choice wins', st.shown === 'd
 await shot('theme-saved-dark-on-light-system');
 await sp.context().close();
 // ---------------------------------------------------------------- the top navigation bar (there is no sidebar)
+// ---------------------------------------------------------------- alignment: icons sit on the label's centre line, menu labels sit in the middle of their underline
+console.log('== alignment');
+const alignment = () => page.evaluate(() => {
+  const label = (el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, box = null; while ((n = w.nextNode())) { if (!n.textContent.trim() || n.parentElement.closest('.gw-i,[data-testid="stIconMaterial"]')) continue; const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width) box = box ? { l: Math.min(box.l, b.left), r: Math.max(box.r, b.right), t: Math.min(box.t, b.top), b: Math.max(box.b, b.bottom) } : { l: b.left, r: b.right, t: b.top, b: b.bottom }; } return box; };
+  const off = [];
+  for (const el of document.querySelectorAll('button, a[data-testid^="stPageLink"]')) {
+    if (el.closest('.st-key-topnav') && !el.matches('[data-testid="stPopoverButton"]')) continue;
+    const ic = el.querySelector('.gw-i, [data-testid="stIconMaterial"]'); const t = label(el); if (!ic || !t) continue;
+    const ib = ic.getBoundingClientRect(); if (!ib.width || !ib.height) continue;
+    const d = (t.t + t.b) / 2 - (ib.top + ib.bottom) / 2;
+    if (Math.abs(d) > 1.5) off.push(el.innerText.trim().replace(/\n/g, ' ').slice(0, 30) + ' (' + d.toFixed(1) + 'px)');
+  }
+  const nav = [...document.querySelectorAll('.st-key-topnav a[data-testid="stPageLink-NavLink"]')].map((a) => { const t = label(a); const b = a.getBoundingClientRect(); const cs = getComputedStyle(a); return { name: a.innerText.trim().slice(0, 20), left: +(t.l - b.left - parseFloat(cs.paddingLeft)).toFixed(1) }; });
+  return { off, nav };
+});
+for (const pg of ['', 'pulse', 'approvals', 'explainers']) {
+  await goto(pg); await sleep(1200);
+  const al = await alignment();
+  check(`/${pg || 'queue'}: every icon sits on its label's centre line (within 1.5px)`, al.off.length === 0, al.off.join('; '));
+  check(`/${pg || 'queue'}: menu labels start right at the link's left padding, so the underline is centred on them`, al.nav.length >= 5 && al.nav.every((n) => Math.abs(n.left) <= 1.5), JSON.stringify(al.nav.filter((n) => Math.abs(n.left) > 1.5)));
+}
 console.log('== top bar');
 await goto(''); await sleep(800);
 check('there is no sidebar and no open/close control', await page.evaluate(() => ['[data-testid="stSidebar"]', '[data-testid="stExpandSidebarButton"]', '[data-testid="stSidebarCollapseButton"]'].every((s) => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; })));

@@ -587,6 +587,14 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
   color: var(--gw-text-2) !important; font-size: 13.5px; font-weight: 550; line-height: 1; white-space: nowrap; text-decoration: none !important; transition: color .12s, background .12s; }
 .st-key-topnav a[data-testid="stPageLink-NavLink"] * { color: inherit !important; font-size: 13.5px; font-weight: inherit; margin: 0; }
 .st-key-topnav a[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { display: none; }
+/* the hidden icon still left an empty box and a gap in front of the label, which pushed the label right of the underline's middle */
+.st-key-topnav a[data-testid="stPageLink-NavLink"] > span:has(> [data-testid="stIconMaterial"]) { display: none !important; }
+/* icon and label share one centre line: Streamlit sets the label as an inline paragraph pinned to the bottom of a taller line box
+   (about 3px below the icon) and gives it an 8px bottom margin (about 4px above the icon in page links) */
+button[data-testid^="stBaseButton-"] [data-testid="stMarkdownContainer"] { display: flex !important; align-items: center; }
+button[data-testid^="stBaseButton-"] [data-testid="stMarkdownContainer"] p { display: block !important; line-height: 1.2 !important; vertical-align: baseline !important; }
+a[data-testid="stPageLink-NavLink"] { align-items: center !important; }
+a[data-testid="stPageLink-NavLink"] p { line-height: 1.2 !important; vertical-align: baseline !important; margin: 0 !important; }
 .st-key-topnav a[data-testid="stPageLink-NavLink"]:hover { color: var(--gw-text) !important; background: var(--gw-surface-2); text-decoration: none !important; }
 .st-key-topnav .gw-fw { white-space: nowrap; }
 .gw-seg.compact { grid-template-columns: auto auto auto; }
