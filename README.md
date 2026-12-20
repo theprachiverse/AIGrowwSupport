@@ -56,7 +56,7 @@ The app has a sticky top navigation: Support Queue, Weekly Pulse, Approvals, Can
 - Questions are clustered by topic and scheme (cosine 0.85) so repeated questions are counted.
 
 ### Weekly Pulse
-- Pick a year and ISO week. The app reads that week's **public Play Store reviews** (no CSV, no upload), redacts personal data, and runs a resumable 10-step pipeline: ingest, filter, embed, cluster, label themes, pick verbatim quotes, write the pulse, write the explainer, validate, draft the actions.
+- Pick the year and week to run (the "Reporting period" picker only chooses which finished week you are viewing). The app reads that week's **public Play Store reviews** (no CSV, no upload), redacts personal data, and runs a resumable 10-step pipeline: ingest, filter, embed, cluster, label themes, pick verbatim quotes, write the pulse, write the explainer, validate, draft the actions.
 - Output: up to 5 themes (low-rated reviews become pain themes, praise is one theme, ranking is pain-weighted), 3 real quotes, 3 action ideas, at most 250 words; an explainer of at most 6 bullets with 2 official links. An independent validator checks every limit.
 - **Run bar:** **Run weekly loop** for the chosen week, or create a **New revision** (approver only; the dialog warns about model quota and the four new approval items).
 - **Weeks at a glance:** a bar chart across recent analysed weeks (share of reviews about issues, average rating, top issue).

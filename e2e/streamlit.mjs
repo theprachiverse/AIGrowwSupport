@@ -100,7 +100,7 @@ console.log('== weekly loop');
 sqlite('update questions set iso_year=2026, iso_week=48');   // fixture: the questions are asked in the reviews' week
 await goto('pulse');
 await idle();
-const yr = page.getByLabel('ISO year'), wk = page.getByLabel('ISO week');
+const yr = page.getByLabel('Year to run'), wk = page.getByLabel('Week to run');
 await idle(); await yr.fill('2026'); await yr.press('Enter'); await idle(); await wk.fill('48'); await wk.press('Enter'); await idle();
 await page.getByRole('button', { name: 'Run weekly loop' }).click();
 await waitFor(async () => /Started the weekly loop for 2026-W48/.test(await body()), { timeout: 30000, what: 'queued toast' }).catch(() => {});

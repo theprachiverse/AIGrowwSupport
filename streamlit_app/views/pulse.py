@@ -688,8 +688,8 @@ with st.container(key="bar_run"):
     )  # set by "Prepare week N" in the comparison; applied before the boxes exist
     if prep:
         st.session_state["wk_year"], st.session_state["wk_week"] = prep
-    year = c_y.number_input("ISO year", 2020, 2100, default_week[0], key="wk_year")
-    week = c_w.number_input("ISO week", 1, 53, default_week[1], key="wk_week")
+    year = c_y.number_input("Year to run", 2020, 2100, default_week[0], key="wk_year")
+    week = c_w.number_input("Week to run", 1, 53, default_week[1], key="wk_week")
     with c_up.popover("Upload CSV", icon=":material/upload_file:", width="stretch"):
         st.caption(
             "Optional: use your own Play Store export instead of reading the public page. Columns: date/at, rating/score, text/content. Rows containing PII are dropped."
