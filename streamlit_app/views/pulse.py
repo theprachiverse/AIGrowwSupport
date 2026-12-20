@@ -14,6 +14,9 @@ import streamlit as st
 from streamlit_app import core, labels, theme
 from streamlit_app.core import ApiError
 
+me = core.identity()
+approver = me is not None and me.role == "approver"
+
 TERMINAL = {"awaiting_approval", "completed", "needs_attention", "failed"}
 SHORT_STATUS = {
     "awaiting_approval": "Awaiting",
@@ -481,6 +484,33 @@ def render_changes(detail: dict) -> None:
             st.caption("Matching used exact theme names only, so some themes may be unmatched.")
 
 
+@st.dialog("Generate a new revision?")
+def new_revision_dialog(detail: dict) -> None:
+    y, w, rev = detail["iso_year"], detail["iso_week"], detail["revision"]
+    st.write(
+        f"This runs the weekly loop again for week {w}, {y} and saves it as revision {rev + 1}. "
+        "The reviews already stored for that week are reused."
+    )
+    st.markdown(
+        "- It uses model quota (about 10-15k tokens on the free tier).\n"
+        "- It drafts a new pulse and explainer and adds four new approval items.\n"
+        f"- Revision {rev} stays as it is; nothing is sent or published until a person approves."
+    )
+    a, b = st.columns(2)
+    if b.button("Generate revision", type="primary", width="stretch", key=f"rev_go_{detail['id']}"):
+        try:
+            r = core.post("/weekly-runs", {"iso_year": y, "iso_week": w, "force": True})
+        except ApiError as e:
+            st.error(f"Could not queue the revision: {e}")
+            return
+        st.session_state["poll_until"] = time.time() + 900
+        st.session_state["poll_week"] = (r["iso_year"], r["iso_week"])
+        st.session_state["toast"] = ("success", f"Started revision {rev + 1} for {week_code(y, w)}.")
+        st.rerun()
+    if a.button("Cancel", width="stretch", key=f"rev_no_{detail['id']}"):
+        st.rerun()
+
+
 def render_detail(run_id: int, polling: bool) -> None:
     """Runs as a fragment. While the run is working it refreshes itself every 4 s without greying out the page."""
     detail = core.get(f"/weekly-runs/{run_id}")
@@ -489,11 +519,22 @@ def render_detail(run_id: int, polling: bool) -> None:
         st.rerun()  # finished: leave polling mode and refresh the sidebar counts
     actions = detail.get("actions") or []
     rev = f" · revision {detail['revision']}" if detail["revision"] > 1 else ""
-    theme.run_bar(
-        theme.status_chip(display_status(detail, actions)),
-        f"Week {detail['iso_week']}, {detail['iso_year']}",
-        theme.week_period(detail["iso_year"], detail["iso_week"]) + rev,
-    )
+    can_revise = approver and detail["status"] in TERMINAL
+    bar, act = st.columns([5, 1.6], vertical_alignment="center") if can_revise else (st.container(), None)
+    with bar:
+        theme.run_bar(
+            theme.status_chip(display_status(detail, actions)),
+            f"Week {detail['iso_week']}, {detail['iso_year']}",
+            theme.week_period(detail["iso_year"], detail["iso_week"]) + rev,
+        )
+    if act is not None and act.button(
+        "New revision",
+        key=f"rev_{detail['id']}",
+        icon=":material/autorenew:",
+        width="stretch",
+        help="Run this week again and save it as a new revision (approver only; uses model quota)",
+    ):
+        new_revision_dialog(detail)
     if detail["attention_reason"]:
         theme.notice("err", f"<b>Needs attention.</b> {theme.esc(detail['attention_reason'])}")
     if detail["status"] not in TERMINAL:

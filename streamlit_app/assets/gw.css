@@ -415,6 +415,8 @@ html[data-gw="dark"] .gw-mark { background-image: url("data:image/svg+xml,%3Csvg
     border-color: var(--gw-accent) !important; box-shadow: 0 0 0 3px var(--gw-accent-soft) !important; }
   /* the root draws the border and focus ring; the inner wrapper must not draw a second one (a teal line beside the eye button) */
   & [data-testid="stTextInputRootElement"] div:has(> input), & [data-testid="stTextInputRootElement"] div:has(> input):hover, & [data-testid="stTextInputRootElement"] div:has(> input):focus-within { border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
+  /* browser autofill paints its own light field and can leave the typed code unreadable on the dark theme */
+  & input:-webkit-autofill, & input:-webkit-autofill:hover, & input:-webkit-autofill:focus { -webkit-text-fill-color: var(--gw-text) !important; caret-color: var(--gw-text); box-shadow: 0 0 0 1000px var(--gw-surface) inset !important; transition: background-color 9999s ease-out 0s; }
   & [data-testid="stTextInput"] div:has(> input), & [data-testid="stNumberInputContainer"], & [data-testid="stSelectbox"] div:has(> input) { min-height: var(--gw-h); height: var(--gw-h); box-sizing: border-box; }
   & [data-testid="stTextInput"] input, & [data-testid="stNumberInput"] input, & [data-testid="stSelectbox"] input { height: calc(var(--gw-h) - 2px); padding-top: 0; padding-bottom: 0; }
   & input, & textarea { color: var(--gw-text) !important; -webkit-text-fill-color: var(--gw-text) !important; font-size: 14px !important; background: transparent !important; }
