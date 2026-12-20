@@ -46,6 +46,29 @@ def done(msg: str, kind: str = "success") -> None:
     st.rerun()
 
 
+@st.dialog("Send this pulse email now?")
+def confirm_send(a: dict) -> None:
+    """Sending is always a second, deliberate click: the approver sees who gets it and that it cannot be undone."""
+    d, w = a["destination"], a.get("weekly_run")
+    to = d.get("to") or []
+    st.markdown("**To**")
+    st.markdown("\n".join(f"- {r}" for r in to) if to else "_no recipients configured_")
+    if d.get("subject"):
+        st.markdown(f"**Subject**  \n{d['subject']}")
+    if w:
+        st.caption(f"Week {w.get('iso_week')}, {w.get('iso_year')}")
+    st.warning("This sends the reviewed email to everyone listed. It cannot be undone.")
+    c1, c2 = st.columns(2)
+    if c2.button("Send email now", type="primary", width="stretch", key=f"send_go_{a['id']}", disabled=not to):
+        try:
+            core.post(f"/actions/{a['id']}/send", {"payload_hash": a["payload_hash"]})
+            done("Send queued.")
+        except ApiError as e:
+            st.error(f"Send failed: {e}")
+    if c1.button("Cancel", width="stretch", key=f"send_no_{a['id']}"):
+        st.rerun()
+
+
 def card(a: dict, key: str) -> None:
     d, w = a["destination"], a.get("weekly_run")
     aid = a["id"]
@@ -130,12 +153,8 @@ def card(a: dict, key: str) -> None:
                             st.error(f"Verification failed: {e}")
             if send:
                 if s.get("can_send"):
-                    if st.button("Send Pulse Email to Growth Team", key=f"send_{key}_{aid}"):
-                        try:
-                            core.post(f"/actions/{aid}/send", {"payload_hash": a["payload_hash"]})
-                            done("Send queued.")
-                        except ApiError as e:
-                            st.error(f"Send failed: {e}")
+                    if st.button("Send Pulse Email…", key=f"send_{key}_{aid}", icon=":material/send:"):
+                        confirm_send(a)  # opens the confirmation; nothing is sent by this click
                 elif s.get("status"):
                     st.caption(f"Send status: {labels.status(s['status']).lower()}")
 
