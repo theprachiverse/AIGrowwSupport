@@ -170,6 +170,15 @@ The Streamlit app signs people in with **access codes** (`ACCESS_CODE_APPROVER`,
 ### Database
 Without `DATABASE_URL` the app uses a SQLite file that **resets whenever the app restarts**, so pulses, approvals and Week-over-Week history are lost. For anything you want to keep, create a free Postgres with the `vector` extension (Neon works, and is what the deployed app uses; see [Under the hood](#under-the-hood-what-neon-is-used-for)), set `DATABASE_URL` in Secrets, and the migrations run on start.
 
+### Weekly pulse on a schedule (GitHub Actions)
+The free Streamlit host sleeps, so the in-app scheduler never fires there. `.github/workflows/weekly-pulse.yml` runs `python -m app.scripts.run_weekly` every **Monday 09:00 IST** (03:30 UTC) against the same Neon database, for the week that just ended. The pulse then shows as **Awaiting approval** on the Weekly Pulse page. It creates pending actions only: nothing is sent or written to Google until an approver approves.
+
+1. In the repository go to **Settings → Secrets and variables → Actions** and add `DATABASE_URL` (the Neon string from the Streamlit Secrets) and `GROQ_API_KEY` and/or `GEMINI_API_KEY`.
+2. Test it once: **Actions → Weekly pulse → Run workflow** (leave year and week empty, or give both).
+3. Tuesday and Wednesday run the same job again. A finished week is left alone; a week that stopped on a free-quota limit resumes at its last finished step. A run that needs attention exits red, so GitHub emails the owner.
+
+Run it by hand: `cd backend && uv run python -m app.scripts.run_weekly --year 2026 --week 51` (exit 0 done, 2 needs attention, 1 failed). GitHub pauses scheduled workflows after 60 days without repository activity.
+
 ### Google Docs and Gmail (the MCP server)
 Deploy `github.com/theprachiverse/mcp_server` on Vercel (its `docs/vercel.md`). Then set in the app's Secrets:
 

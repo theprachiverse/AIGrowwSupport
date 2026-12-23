@@ -1,0 +1,90 @@
+name: Weekly pulse
+
+# Runs the weekly loop for the week that just ended, against the production database (Neon), with no server of ours
+# involved: the free Streamlit host sleeps, so the schedule has to live here. The result shows up on the app's Weekly
+# Pulse page as "Awaiting approval". Nothing is sent or written to Google: an approver still approves every action.
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   DATABASE_URL   the Neon connection string the Streamlit app uses
+#   GROQ_API_KEY   and/or GEMINI_API_KEY (the same free-tier keys the app uses)
+#
+# Mondays 09:00 IST is 03:30 UTC. Tuesday and Wednesday run the same job again: a week that is already done is left
+# alone, and a week that stopped on a free-quota limit resumes where it stopped. A run that needs attention exits red,
+# so GitHub emails the repository owner.
+# Scheduled workflows only run on the default branch, and GitHub pauses them after 60 days without repository activity.
+
+on:
+  schedule:
+    - cron: "30 3 * * MON"
+    - cron: "30 3 * * TUE,WED"
+  workflow_dispatch:
+    inputs:
+      year:
+        description: "ISO year (leave empty for the week that just ended)"
+        required: false
+        type: string
+      week:
+        description: "ISO week number (leave empty for the week that just ended)"
+        required: false
+        type: string
+
+concurrency:
+  group: weekly-pulse
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    env:
+      APP_ENV: prod
+      MCP_MODE: mock # this job never writes to Google or sends mail
+      PLAY_STORE_FETCH: "true" # read the public Play Store reviews for the week
+      RERANK: "false" # the same setting as the deployed app
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The DATABASE_URL secret is not set (use the Neon connection string from the Streamlit app's Secrets)."
+            exit 1
+          fi
+          if [ -z "$GROQ_API_KEY" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Set at least one of the GROQ_API_KEY and GEMINI_API_KEY secrets."
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen --no-dev
+
+      - name: Cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: .fastembed
+          key: fastembed-bge-small-v1
+
+      - name: Run the weekly loop
+        env:
+          IN_YEAR: ${{ inputs.year }}
+          IN_WEEK: ${{ inputs.week }}
+        run: |
+          args=()
+          if [ -n "$IN_YEAR" ] || [ -n "$IN_WEEK" ]; then
+            args+=(--year "$IN_YEAR" --week "$IN_WEEK")
+          fi
+          uv run python -m app.scripts.run_weekly "${args[@]}"
