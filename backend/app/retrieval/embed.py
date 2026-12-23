@@ -12,7 +12,7 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bg
 
 def _windows_dll_fix() -> None:
     """onnxruntime needs the venv-local MSVC runtime DLLs on Windows (`msvc-runtime` package). No-op elsewhere."""
-    if os.name == "nt":
+    if sys.platform == "win32":  # not os.name: mypy only narrows on sys.platform, and add_dll_directory is Windows-only
         for d in (sys.prefix, os.path.join(sys.prefix, "Scripts")):
             if os.path.isdir(d):
                 os.add_dll_directory(d)
